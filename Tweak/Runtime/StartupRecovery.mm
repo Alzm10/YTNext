@@ -137,6 +137,7 @@ NSString *YTNextStartupReport(void) {
          @"Previous launch: %@\nInterrupted startups: %u\nStorage available: %@\nRestore: %@",
         YTNextIsSafeLaunch ? @"yes" : @"no",
         YTNextNextLaunchSafeMode() ? @"yes" : @"no",
+        YTNextPreviousLaunchStatus(),
         YTNextLaunchState.interruptedLaunches,
         YTNextLaunchStorageAvailable ? @"yes" : @"no", YTNextRestoreStartupStatus];
 }

@@ -22,7 +22,7 @@ The runtime registry manages the settings recovery entry and haptics hooks. It r
 
 The linked FFmpeg archive inventory now identifies in-scope MOV/codec advisories and disabled components. Corresponding source, static relinking and host/asset rights remain release gates.
 
-System Health is accessible from both settings entry points and the safe-mode fallback. The screen displays versions, startup state, two managed module statuses, storage and privacy choices. Redacted export and a restart-based haptics module switch are implemented and await native and physical-device validation.
+System Health is accessible from both settings entry points and the safe-mode fallback. The screen displays versions, startup state, two managed module statuses, storage and privacy choices. Redacted export and a restart-based haptics module switch are implemented. Theos caught a missing startup report format argument. The argument is corrected, and direct Apple SDK checks now treat format warnings as errors.
 
 The [owner device checklist](docs/DEVICE_TESTING.md) is ready for an approved candidate and host.
 

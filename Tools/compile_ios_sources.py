@@ -106,7 +106,7 @@ def main() -> int:
     print(subprocess.check_output([clang, "--version"], text=True).splitlines()[0], flush=True)
     common = [
         clang, "-target", f"arm64-apple-ios{minimum}", "-isysroot", sdk,
-        "-fobjc-arc", "-fblocks", "-Wall", "-Wextra", "-Werror=return-type",
+        "-fobjc-arc", "-fblocks", "-Wall", "-Wextra", "-Werror=return-type", "-Werror=format",
         "-Wno-module-import-in-extern-c", "-DYTKACE_COMBINED_SABR=1",
         f'-DYTKACE_VERSION_STRING="{version}"',
         f"-I{ROOT / 'Vendor/FFmpeg/include'}", f"-I{ROOT / 'Vendor/DuoKit'}",
