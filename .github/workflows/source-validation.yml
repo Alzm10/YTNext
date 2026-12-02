@@ -10,6 +10,10 @@ on:
           - macos-26-intel
           - macos-26
         default: macos-26-intel
+      qualify_ffmpeg:
+        description: Build and link the pinned FFmpeg maintenance candidate
+        type: boolean
+        default: false
   pull_request:
     branches: [develop]
   push:
@@ -60,7 +64,7 @@ jobs:
 
   ios-sources:
     runs-on: ${{ inputs.macos_host || (github.event_name == 'push' && contains(github.event.head_commit.message, '[macos-arm64]') && 'macos-26') || 'macos-26-intel' }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -87,6 +91,9 @@ jobs:
       - name: Verify the pinned Theos Makefile build
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         run: bash Scripts/verify-theos-build.sh
+      - name: Qualify FFmpeg 8.1.4 in an isolated source tree
+        if: ${{ matrix.revision == 'candidate' && (inputs.qualify_ffmpeg || (github.event_name == 'push' && contains(github.event.head_commit.message, '[ffmpeg-candidate]'))) }}
+        run: bash Scripts/qualify-ffmpeg.sh
       - name: Test backup validation with Foundation
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:

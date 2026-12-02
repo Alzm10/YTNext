@@ -25,3 +25,11 @@ December 2, 2026. This review applies to the four arm64 archives in the source S
 NVD returned 203 version-level candidates. Remaining candidates and exact affected-function/patch ancestry checks are open. Static code presence by itself establishes review scope. It does not establish exploitability. The current maintenance candidate is [FFmpeg 8.1.4](https://ffmpeg.org/download.html). Keep the 8.1.2 lock until verified corresponding source, a reproducible rebuild, strict linker checks, and owned media import, remuxing, artwork and subtitle regression fixtures demonstrate the relevant security and compatibility results.
 
 Sources: [FFmpeg security advisories](https://ffmpeg.org/security.html), [NVD CPE API](https://nvd.nist.gov/developers/vulnerabilities), [CVE-2026-52297](https://nvd.nist.gov/vuln/detail/CVE-2026-52297), [CVE-2026-96611](https://nvd.nist.gov/vuln/detail/CVE-2026-96611), [CVE-2026-107678](https://nvd.nist.gov/vuln/detail/CVE-2026-107678).
+
+## 8.1.4 build qualification
+
+The upstream 8.1.4 xz tarball was verified against its release signature using the published primary key fingerprint `FCF986EA15E6E293A5644F10B4322F04D67658D8`. The verified SHA-256 is `8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac`. The upstream tag peels to `b591b1fc0f69af869a2462963b96ef8aeeb456b6`. Release-branch history includes additional MOV and IAMF fixes. A branch comparison alone does not close individual advisory dispositions.
+
+Run `bash Scripts/qualify-ffmpeg.sh` on the pinned macOS toolchain. CI can also run it through Source validation's `qualify_ffmpeg` input when available, or by pushing a candidate commit containing `[ffmpeg-candidate]`. The job verifies the checksum, rebuilds the four iOS archives in a temporary tree, compares the configure scope to the checked-in libraries and compiles and links YTNext with the rebuilt archives. The checked-in dependency remains 8.1.2 during this experiment. Upgrade eligibility still requires exact security dispositions, owned media regressions and licensing materials.
+
+[Official release verification and downloads](https://ffmpeg.org/download.html#verify) · [Upstream release comparison](https://github.com/FFmpeg/FFmpeg/compare/n8.1.2...n8.1.4)
