@@ -10,3 +10,5 @@ Only the owner can approve public publication or consequential production change
 - Publish only after explicit owner approval and verify public files against the approved manifest.
 
 A failing or unavailable required check keeps the candidate in development. Stable and beta channels remain unconfigured until a candidate completes development and owner review.
+
+Generate the source SBOM with `python3 Tools/supply_chain.py sbom`, artifact manifests with `python3 Tools/supply_chain.py checksums PATH...`, and draft changelog entries with `bash Tools/changelog_since.sh BASE_REVISION`. Review open advisory candidates and licenses. The manifest generation commands do not sign, upload, or publish anything.

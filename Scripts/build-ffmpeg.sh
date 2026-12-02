@@ -12,6 +12,15 @@ if [[ ! -x "$TOOLCHAIN/clang" ]] || ! "$TOOLCHAIN/clang" --version >/dev/null 2>
     TOOLCHAIN="$(dirname "$(xcrun -sdk iphoneos -f clang)")"
 fi
 VERSION="${FFMPEG_VERSION:-8.1.2}"
+if [[ "$VERSION" == "8.1.2" ]]; then
+    pin="464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c"
+else
+    pin="${FFMPEG_SHA256:?Set FFMPEG_SHA256 for an alternate FFmpeg version}"
+fi
+if [[ ! "$pin" =~ ^[[:xdigit:]]{64}$ ]]; then
+    echo "Expected a 64-character FFmpeg SHA-256 digest" >&2
+    exit 2
+fi
 MINOS="${FFMPEG_MIN_IOS:-15.0}"
 BUILD="$ROOT/.build/ffmpeg"
 SOURCE="$BUILD/ffmpeg-$VERSION"
@@ -19,12 +28,21 @@ OUTPUT="$ROOT/Vendor/FFmpeg"
 JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)}"
 
 mkdir -p "$BUILD" "$OUTPUT/lib"
-if [[ ! -f "$BUILD/ffmpeg-$VERSION.tar.xz" ]]; then
-    curl -L --fail "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz" \
-        -o "$BUILD/ffmpeg-$VERSION.tar.xz"
+archive="$BUILD/ffmpeg-$VERSION.tar.xz"
+if [[ ! -f "$archive" ]]; then
+    curl -L --fail "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz" -o "$archive"
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$archive" | cut -d' ' -f1)"
+else
+    actual="$(shasum -a 256 "$archive" | cut -d' ' -f1)"
+fi
+if [[ "$(printf '%s' "$pin" | tr '[:upper:]' '[:lower:]')" != "$actual" ]]; then
+    echo "FFmpeg archive failed SHA-256 verification: $archive" >&2
+    exit 1
 fi
 if [[ ! -d "$SOURCE" ]]; then
-    tar -xf "$BUILD/ffmpeg-$VERSION.tar.xz" -C "$BUILD"
+    tar -xf "$archive" -C "$BUILD"
 fi
 
 build_arch() {

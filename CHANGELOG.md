@@ -8,3 +8,4 @@
 - Reject settings backups that contain keys outside the inherited enhancement namespace. Preserve existing media on individual file replacement and report restore failures.
 - Add manual and automatic launch recovery with a local, redacted report, and stop first-launch Cast discovery.
 - Apply YTNext branding to settings, onboarding and the enhancement tab while keeping legacy settings and paths compatible.
+- Add vendored dependency locks, source SBOM, advisory and secret checks, static analysis, manifest checksums, and changelog tooling.

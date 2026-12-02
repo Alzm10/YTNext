@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile iOS translation units with Xcode without linking, signing or packaging."""
 
+import argparse
 import concurrent.futures
 import os
 from pathlib import Path
@@ -18,6 +19,9 @@ def xcrun(*args: str) -> str:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--analyze", nargs="+", metavar="SOURCE")
+    args = parser.parse_args()
     if sys.platform != "darwin":
         print("This check requires Xcode and the iPhoneOS SDK.", file=sys.stderr)
         return 2
@@ -28,6 +32,11 @@ def main() -> int:
     sources = source_block[1].replace("\\", "").split()
     if not sources or len(sources) != len(set(sources)):
         raise ValueError("Empty or duplicate iOS source list")
+    sources.append("SafariExtension/SafariWebExtensionHandler.m")
+    if args.analyze:
+        if not set(args.analyze).issubset(sources):
+            parser.error("--analyze requires source files listed by this build check")
+        sources = args.analyze
     version = re.search(r"^Version:\s*(\S+)$", (ROOT / "control").read_text(), re.M)[1]
     minimum = re.search(r"^TARGET\s*=\s*iphone:clang:latest:([\d.]+)$", makefile, re.M)[1]
     sdk = xcrun("--show-sdk-path")
@@ -48,7 +57,10 @@ def main() -> int:
             flags = ["-std=c++17"] if source.endswith(".mm") else []
             if source.endswith(".c"):
                 flags = ["-std=c11"]
-            command = [*common, *flags, "-c", source, "-o", f"{temp}/{index}.o"]
+            if source.startswith("SafariExtension/"):
+                flags.append("-fapplication-extension")
+            action = ["--analyze", "-Xanalyzer", "-analyzer-output=text"] if args.analyze else ["-c"]
+            command = [*common, *flags, *action, source, "-o", f"{temp}/{index}.o"]
             return source, subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
 
         failed = 0
@@ -57,7 +69,8 @@ def main() -> int:
                 if result.returncode or result.stderr:
                     print(f"{source}:\n{result.stderr}", file=sys.stderr, end="")
                 failed += result.returncode != 0
-    print(f"iOS translation units compiled: {len(sources) - failed}/{len(sources)}")
+    action = "analyzed" if args.analyze else "compiled"
+    print(f"iOS translation units {action}: {len(sources) - failed}/{len(sources)}")
     return int(failed != 0)
 
 

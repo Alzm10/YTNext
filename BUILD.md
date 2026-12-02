@@ -11,3 +11,7 @@ The inherited `control` continues to identify the baseline as 1.2.0. It is not a
 Run `bash Scripts/verify-source.sh` locally. On a Mac with pinned Xcode 26.5 build 17F42, run `DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer python3 Tools/compile_ios_sources.py`. The compile check produces temporary arm64 objects and reports the SDK build. It does not claim linking or bit-for-bit package reproducibility.
 
 The new source-only workflow uses read-only permissions and pinned checkout v6. The inherited IPA, DEB and Pages jobs were removed from the development branch. Their original definitions remain in Git history for comparison.
+
+`python3 Tools/supply_chain.py verify` checks the tracked vendored group hashes and notices. `python3 Tools/supply_chain.py sbom` generates a CycloneDX 1.6 source SBOM for the three vendored groups. `python3 Tools/supply_chain.py checksums PATH...` generates SHA-256 for explicitly named files. `bash Tools/changelog_since.sh BASE_REVISION` generates candidate changelog entries from the Git history. CI runs Gitleaks 8.30.1 with its published archive digest, reports FFmpeg CPE matches from NVD and runs Apple Clang static analysis on changed foundation modules. Dependency review still requires human verification of applicable configuration and distribution rights.
+
+The FFmpeg source rebuild uses a SHA-256 pin for the fetched 8.1.2 tarball. An alternate FFmpeg version requires its own expected digest. The checked-in FFmpeg archives are independently covered by the vendored component lock.

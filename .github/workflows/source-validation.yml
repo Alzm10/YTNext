@@ -19,6 +19,36 @@ jobs:
           persist-credentials: false
       - run: bash Scripts/verify-source.sh
 
+  supply-chain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify component inputs and generate metadata
+        run: |
+          python3 Tools/supply_chain.py sbom > "${RUNNER_TEMP}/ytnext-source-sbom.cdx.json"
+          python3 Tools/supply_chain.py checksums "${RUNNER_TEMP}/ytnext-source-sbom.cdx.json"
+          bash Tools/changelog_since.sh 2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4
+      - name: Scan tracked source for secrets
+        run: |
+          scan_dir="$(mktemp -d)"
+          trap 'rm -rf "$scan_dir"' EXIT
+          archive="$scan_dir/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+            'https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz' \
+            -o "$archive"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$scan_dir" gitleaks
+          mkdir "$scan_dir/source"
+          git archive HEAD | tar -xf - -C "$scan_dir/source"
+          "$scan_dir/gitleaks" dir --redact=100 --no-banner "$scan_dir/source"
+      - name: Report FFmpeg advisory candidates
+        if: ${{ !cancelled() }}
+        run: python3 Tools/check_ffmpeg_advisories.py
+
   ios-sources:
     runs-on: macos-26
     timeout-minutes: 20
@@ -55,3 +85,11 @@ jobs:
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation Tests/test_backup_settings.m -o "$fixture_dir/test-backup"
           "$fixture_dir/test-backup"
+      - name: Run Apple Clang static analysis for foundation code
+        if: ${{ !cancelled() && matrix.revision == 'candidate' }}
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+        run: |
+          python3 Tools/compile_ios_sources.py --analyze \
+            Tweak/Runtime/StartupRecovery.mm Tweak/Settings/YTNextRecoveryController.mm \
+            Tweak/Settings/SettingsEntry.mm Tweak/Features/Downloads/YTKACEBackupManager.mm

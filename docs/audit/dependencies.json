@@ -1,0 +1,35 @@
+{
+  "components": [
+    {
+      "name": "FFmpeg",
+      "version": "8.1.2",
+      "path": "Vendor/FFmpeg",
+      "source": "https://git.ffmpeg.org/ffmpeg.git",
+      "license": "LGPL-2.1-or-later",
+      "notice": "## FFmpeg",
+      "review": "Static relinking materials and source distribution still under review",
+      "license_files": [
+        "Vendor/FFmpeg/COPYING.LGPLv2.1",
+        "Vendor/FFmpeg/COPYING.LGPLv3"
+      ],
+      "tree_sha256": "1f9476266c322a5d0372d67928a0b5ae3a2fbd0627bdafc15778654761b42a5b"
+    },
+    {
+      "name": "DuoKit",
+      "version": "98a79dc846ebb9577afa3a0ebc56f140b371562e",
+      "path": "Vendor/DuoKit",
+      "notice": "## YTNext distribution review",
+      "review": "Origin and redistribution terms still under review",
+      "tree_sha256": "9320031282633121394613dc6934aad261541145373fdea1a649b5267881cd19"
+    },
+    {
+      "name": "yt-dlp EJS and bundled parsers",
+      "version": "0.8.0",
+      "path": "Resources/YTKACE.bundle/ejs",
+      "source": "https://github.com/yt-dlp/ejs",
+      "notice": "## yt-dlp EJS challenge solver",
+      "review": "Inherited Unlicense, ISC and MIT notices. Host stream use still under authorization review",
+      "tree_sha256": "fd05668a128cf06f290574abb82e9946c5ebac6c714bc8c7df2aff805923d4f1"
+    }
+  ]
+}

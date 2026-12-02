@@ -9,3 +9,5 @@ Untrusted inputs include imported media and backup files, host renderer objects,
 The launch state and source-only tools contain no credentials. Review dependency provenance before restoring artifact distribution. Treat media parsers, arbitrary preference writes, incomplete restores, stale hook signatures and mutable CI code as high-risk areas.
 
 See [the audit](CODE_AUDIT.md), [the privacy inventory](PRIVACY.md) and [release gates](RELEASE_PROCESS.md).
+
+The NVD advisory query returned 203 version-level matches for FFmpeg 8.1.2 in the initial review. Thirty-three descriptions mention formats or codecs present in the vendored build configuration. Those are investigation candidates. Verify affected functions against the linked archive and FFmpeg's maintenance branches before processing untrusted media in a supported release. See the [NVD CVE API](https://nvd.nist.gov/developers/vulnerabilities) and [FFmpeg security notices](https://ffmpeg.org/security.html).
