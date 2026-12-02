@@ -1,9 +1,12 @@
 #import "YTKACEBackupManager.h"
 #import "BackupSettingsValidation.h"
+#import "BackupArchiveValidation.h"
 #import "DownloadLog.h"
 #import "../../Runtime/Preferences.h"
 #import "../../Runtime/Localization.h"
 
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <zlib.h>
 
 static NSString * const YTKACEBackupErrorDomain = @"YTKACEBackup";
@@ -63,20 +66,6 @@ static void YTKACEAppend64(NSMutableData *data, uint64_t value) {
         (uint8_t)(value >> 48), (uint8_t)(value >> 56)
     };
     [data appendBytes:bytes length:sizeof(bytes)];
-}
-
-static uint16_t YTKACERead16(const uint8_t *bytes) {
-    return (uint16_t)(bytes[0] | (bytes[1] << 8));
-}
-
-static uint32_t YTKACERead32(const uint8_t *bytes) {
-    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
-        ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
-}
-
-static uint64_t YTKACERead64(const uint8_t *bytes) {
-    return (uint64_t)YTKACERead32(bytes) |
-        ((uint64_t)YTKACERead32(bytes + 4) << 32);
 }
 
 static NSString *YTKACERelativePath(NSURL *URL, NSURL *baseURL) {
@@ -142,19 +131,24 @@ static void YTKACEApplyBackupSettings(NSDictionary *settings) {
 static uint32_t YTKACECRCAndSize(NSURL *URL, uint64_t *size, NSError **error) {
     NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:URL error:error];
     if (handle == nil) return 0;
+    __strong NSError *failure = nil;
     uLong crc = crc32(0L, Z_NULL, 0);
     uint64_t total = 0;
     while (true) {
         @autoreleasepool {
-            NSData *chunk = YTKACEReadData(handle, 4 * 1024 * 1024, error);
-            if (chunk == nil || chunk.length == 0) break;
+            NSError *readError = nil;
+            NSData *chunk = YTKACEReadData(handle, 4 * 1024 * 1024, &readError);
+            failure = readError;
+            if (chunk.length == 0) break;
             crc = crc32(crc, (const Bytef *)chunk.bytes, (uInt)chunk.length);
             total += chunk.length;
         }
-        if (error != NULL && *error != nil) break;
     }
     [handle closeFile];
-    if (error != NULL && *error != nil) return 0;
+    if (failure != nil) {
+        if (error) *error = failure;
+        return 0;
+    }
     *size = total;
     return (uint32_t)crc;
 }
@@ -162,16 +156,19 @@ static uint32_t YTKACECRCAndSize(NSURL *URL, uint64_t *size, NSError **error) {
 static BOOL YTKACECopyFileToHandle(NSURL *URL, NSFileHandle *output, NSError **error) {
     NSFileHandle *input = [NSFileHandle fileHandleForReadingFromURL:URL error:error];
     if (input == nil) return NO;
+    __strong NSError *failure = nil;
     while (true) {
         @autoreleasepool {
-            NSData *chunk = YTKACEReadData(input, 4 * 1024 * 1024, error);
-            if (chunk == nil || chunk.length == 0) break;
-            if (!YTKACEWriteData(output, chunk, error)) break;
+            NSError *operationError = nil;
+            NSData *chunk = YTKACEReadData(input, 4 * 1024 * 1024, &operationError);
+            if (chunk.length != 0) YTKACEWriteData(output, chunk, &operationError);
+            failure = operationError;
+            if (chunk.length == 0 || failure != nil) break;
         }
-        if (error != NULL && *error != nil) break;
     }
     [input closeFile];
-    return error == NULL || *error == nil;
+    if (failure != nil && error) *error = failure;
+    return failure == nil;
 }
 
 static BOOL YTKACEWriteZip(NSURL *outputURL,
@@ -357,177 +354,139 @@ static BOOL YTKACEHasBackupSpace(NSURL *URL,
     return NO;
 }
 
-static NSArray<NSDictionary *> *YTKACEBackupEntries(BOOL includeDownloads, NSError **error) {
+static NSArray<NSDictionary *> *YTKACEBackupEntries(BOOL includeDownloads, NSURL *staging,
+                                                    NSError **error) {
     NSFileManager *manager = NSFileManager.defaultManager;
     NSURL *root = YTKACEApplicationSupportDirectory();
-    NSURL *settingsURL = [root URLByAppendingPathComponent:@"SettingsBackup.plist"];
-    if (![YTKACEBackupSettings() writeToURL:settingsURL atomically:YES]) {
-        if (error != NULL) *error = YTKACEBackupError(6, @"Settings could not be saved");
+    NSURL *settingsURL = [staging URLByAppendingPathComponent:@"SettingsBackup.plist"];
+    NSData *settings = [NSPropertyListSerialization dataWithPropertyList:YTKACEBackupSettings()
+        format:NSPropertyListXMLFormat_v1_0 options:0 error:error];
+    if (settings == nil) return nil;
+    if (settings.length > YTNextMaximumSettingsBytes) {
+        if (error) *error = YTKACEBackupError(6, @"Settings exceed the backup archive limits.");
         return nil;
     }
+    if (![settings writeToURL:settingsURL options:NSDataWritingAtomic error:error]) return nil;
     NSMutableArray<NSDictionary *> *entries = [NSMutableArray arrayWithObject:@{
         @"url": settingsURL, @"name": @"SettingsBackup.plist"
     }];
     if (!includeDownloads) return entries;
     NSURL *downloads = [root URLByAppendingPathComponent:@"Downloads" isDirectory:YES];
+    if (![manager fileExistsAtPath:downloads.path]) return entries;
+    __block NSError *walkError = nil;
     NSDirectoryEnumerator<NSURL *> *items = [manager enumeratorAtURL:downloads
-        includingPropertiesForKeys:@[NSURLIsRegularFileKey]
-                           options:NSDirectoryEnumerationSkipsHiddenFiles
-                      errorHandler:nil];
+        includingPropertiesForKeys:@[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey]
+        options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:^BOOL(NSURL *URL, NSError *failure) {
+            (void)URL;
+            walkError = failure;
+            return NO;
+        }];
+    NSMutableSet *files = [NSMutableSet set];
+    NSMutableDictionary *directories = [NSMutableDictionary dictionary];
     for (NSURL *URL in items) {
-        NSNumber *regular = nil;
-        [URL getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil];
+        NSNumber *regular = nil, *link = nil;
+        if (![URL getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:error] ||
+            ![URL getResourceValue:&regular forKey:NSURLIsRegularFileKey error:error]) return nil;
+        if (link.boolValue) {
+            if (error) *error = YTKACEBackupError(10, @"The media library contains a symbolic link.");
+            return nil;
+        }
         if (!regular.boolValue) continue;
         NSString *relative = YTKACERelativePath(URL, downloads);
-        if (relative.length == 0) continue;
-        [entries addObject:@{
-            @"url": URL,
-            @"name": [@"Downloads" stringByAppendingPathComponent:relative]
-        }];
+        NSString *name = relative.length ? [@"Downloads" stringByAppendingPathComponent:relative] : nil;
+        NSData *encoded = [name dataUsingEncoding:NSUTF8StringEncoding];
+        NSString *target = encoded.length <= 4096 ? YTNextBackupArchivePath(encoded) : nil;
+        if (target == nil || !YTNextZipRecordPath(target, files, directories)) {
+            if (error) *error = YTKACEBackupError(10, @"The media library contains an unsupported or duplicate backup path.");
+            return nil;
+        }
+        [entries addObject:@{@"url": URL, @"name": name}];
+        if (entries.count > YTNextMaximumArchiveEntries) {
+            if (error) *error = YTKACEBackupError(14, @"This library contains too many backup files.");
+            return nil;
+        }
+    }
+    if (walkError || items == nil) {
+        if (error) *error = walkError ?: YTKACEBackupError(17, @"The media library could not be read.");
+        return nil;
     }
     return entries;
 }
 
-static BOOL YTKACEExtractStoredZip(NSURL *URL, NSURL *destination, NSError **error) {
-    NSFileHandle *input = [NSFileHandle fileHandleForReadingFromURL:URL error:error];
-    if (input == nil) return NO;
-    NSFileManager *manager = NSFileManager.defaultManager;
-    while (true) {
-        NSData *fixed = [input readDataOfLength:30];
-        if (fixed.length == 0) break;
-        if (fixed.length < 4) {
-            if (error != NULL) *error = YTKACEBackupError(7, @"The backup is incomplete");
-            [input closeFile];
-            return NO;
-        }
-        const uint8_t *bytes = (const uint8_t *)fixed.bytes;
-        uint32_t signature = YTKACERead32(bytes);
-        if (signature == 0x02014b50 || signature == 0x06054b50) break;
-        if (signature != 0x04034b50 || fixed.length != 30) {
-            if (error != NULL) *error = YTKACEBackupError(8, @"This is not a YTKACE backup");
-            [input closeFile];
-            return NO;
-        }
-        uint16_t flags = YTKACERead16(bytes + 6);
-        uint16_t method = YTKACERead16(bytes + 8);
-        uint32_t expectedCRC = YTKACERead32(bytes + 14);
-        uint32_t compressedSize32 = YTKACERead32(bytes + 18);
-        uint32_t size32 = YTKACERead32(bytes + 22);
-        uint16_t nameLength = YTKACERead16(bytes + 26);
-        uint16_t extraLength = YTKACERead16(bytes + 28);
-        if ((flags & 0x0008) != 0 || method != 0) {
-            if (error != NULL) *error = YTKACEBackupError(9, @"Unsupported ZIP compression");
-            [input closeFile];
-            return NO;
-        }
-        NSData *nameData = YTKACEReadData(input, nameLength, error);
-        if (nameData == nil || nameData.length != nameLength) {
-            if (error != NULL && *error == nil) {
-                *error = YTKACEBackupError(11, @"The backup is incomplete");
+static BOOL YTNextStageBackupEntry(NSFileHandle *input, NSDictionary *entry, NSURL *root,
+                                   NSError **error) {
+    NSURL *file = [root URLByAppendingPathComponent:entry[@"path"] isDirectory:NO];
+    if (![NSFileManager.defaultManager createDirectoryAtURL:file.URLByDeletingLastPathComponent
+        withIntermediateDirectories:YES attributes:nil error:error]) return NO;
+
+    int descriptor = open(file.fileSystemRepresentation, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (descriptor == -1) {
+        if (error) *error = YTKACEBackupError(13, @"A temporary restore file could not be created.");
+        return NO;
+    }
+    NSFileHandle *output = [[NSFileHandle alloc] initWithFileDescriptor:descriptor closeOnDealloc:YES];
+    if (![input seekToOffset:[entry[@"offset"] unsignedLongLongValue] error:error]) return NO;
+    uint64_t remaining = [entry[@"size"] unsignedLongLongValue];
+    uLong crc = crc32(0L, Z_NULL, 0);
+    __strong NSError *failure = nil;
+    while (remaining) {
+        @autoreleasepool {
+            NSError *operationError = nil;
+            NSUInteger amount = (NSUInteger)MIN(1024ULL * 1024, remaining);
+            NSData *chunk = [input readDataUpToLength:amount error:&operationError];
+            if (chunk.length != amount) {
+                failure = operationError ?: YTKACEBackupError(11, @"The backup data is incomplete.");
+                break;
             }
-            [input closeFile];
-            return NO;
-        }
-        NSString *name = [[NSString alloc] initWithData:nameData encoding:NSUTF8StringEncoding];
-        NSData *extra = extraLength == 0 ? NSData.data :
-            YTKACEReadData(input, extraLength, error);
-        if (extra == nil || extra.length != extraLength) {
-            if (error != NULL && *error == nil) {
-                *error = YTKACEBackupError(11, @"The backup is incomplete");
+            if (![output writeData:chunk error:&operationError]) {
+                failure = operationError;
+                break;
             }
-            [input closeFile];
-            return NO;
-        }
-        uint64_t compressedSize = compressedSize32;
-        uint64_t size = size32;
-        if (compressedSize32 == UINT32_MAX || size32 == UINT32_MAX) {
-            const uint8_t *extraBytes = (const uint8_t *)extra.bytes;
-            NSUInteger cursor = 0;
-            BOOL parsedSize = size32 != UINT32_MAX;
-            BOOL parsedCompressedSize = compressedSize32 != UINT32_MAX;
-            while (cursor + 4 <= extra.length) {
-                uint16_t identifier = YTKACERead16(extraBytes + cursor);
-                uint16_t length = YTKACERead16(extraBytes + cursor + 2);
-                cursor += 4;
-                if (cursor + length > extra.length) break;
-                if (identifier == 0x0001) {
-                    NSUInteger valueCursor = cursor;
-                    if (size32 == UINT32_MAX && valueCursor + 8 <= cursor + length) {
-                        size = YTKACERead64(extraBytes + valueCursor);
-                        valueCursor += 8;
-                        parsedSize = YES;
-                    }
-                    if (compressedSize32 == UINT32_MAX &&
-                        valueCursor + 8 <= cursor + length) {
-                        compressedSize = YTKACERead64(extraBytes + valueCursor);
-                        valueCursor += 8;
-                        parsedCompressedSize = YES;
-                    }
-                    break;
-                }
-                cursor += length;
-            }
-            if (!parsedSize || !parsedCompressedSize) {
-                if (error != NULL) *error = YTKACEBackupError(9, @"Invalid ZIP64 backup");
-                [input closeFile];
-                return NO;
-            }
-        }
-        if (compressedSize != size) {
-            if (error != NULL) *error = YTKACEBackupError(9, @"Unsupported ZIP compression");
-            [input closeFile];
-            return NO;
-        }
-        NSString *clean = name.stringByStandardizingPath;
-        BOOL allowed = [clean isEqualToString:@"SettingsBackup.plist"] ||
-            [clean hasPrefix:@"Downloads/"];
-        if (!allowed || [clean isEqualToString:@".."] ||
-            [clean hasPrefix:@"/"] || [clean containsString:@"../"]) {
-            if (error != NULL) *error = YTKACEBackupError(10, @"The backup contains an unsafe path");
-            [input closeFile];
-            return NO;
-        }
-        NSURL *outputURL = [destination URLByAppendingPathComponent:clean];
-        [manager createDirectoryAtURL:outputURL.URLByDeletingLastPathComponent
-          withIntermediateDirectories:YES attributes:nil error:nil];
-        [manager createFileAtPath:outputURL.path contents:nil attributes:nil];
-        NSFileHandle *output = [NSFileHandle fileHandleForWritingToURL:outputURL error:error];
-        if (output == nil) {
-            [input closeFile];
-            return NO;
-        }
-        uint64_t remaining = size;
-        uLong crc = crc32(0L, Z_NULL, 0);
-        while (remaining != 0) {
-            @autoreleasepool {
-                NSUInteger amount = (NSUInteger)MIN((uint64_t)(1024 * 1024), remaining);
-                NSData *chunk = YTKACEReadData(input, amount, error);
-                if (chunk.length != amount) {
-                    [output closeFile];
-                    [input closeFile];
-                    if (error != NULL && *error == nil) {
-                        *error = YTKACEBackupError(11, @"The backup is incomplete");
-                    }
-                    return NO;
-                }
-                if (!YTKACEWriteData(output, chunk, error)) {
-                    [output closeFile];
-                    [input closeFile];
-                    return NO;
-                }
-                crc = crc32(crc, (const Bytef *)chunk.bytes, (uInt)chunk.length);
-                remaining -= chunk.length;
-            }
-        }
-        [output closeFile];
-        if ((uint32_t)crc != expectedCRC) {
-            [input closeFile];
-            if (error != NULL) *error = YTKACEBackupError(12, @"A backup file is damaged");
-            return NO;
+            crc = crc32(crc, (const Bytef *)chunk.bytes, (uInt)amount);
+            remaining -= amount;
         }
     }
-    [input closeFile];
-    return YES;
+    if (remaining != 0 || (uint32_t)crc != [entry[@"crc"] unsignedIntValue]) {
+        if (error) *error = failure ?: YTKACEBackupError(12, @"A backup file failed its checksum.");
+        return NO;
+    }
+    return [output closeAndReturnError:error];
+}
+
+static BOOL YTKACEExtractStoredZip(NSURL *URL, NSURL *destination, NSError **error) {
+    if (!URL.isFileURL) {
+        if (error) *error = YTKACEBackupError(8, @"Select a local YTNext backup file.");
+        return NO;
+    }
+    int descriptor = open(URL.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (descriptor == -1) {
+        if (error) *error = YTKACEBackupError(8, @"The backup file could not be opened.");
+        return NO;
+    }
+    NSFileHandle *input = [[NSFileHandle alloc] initWithFileDescriptor:descriptor closeOnDealloc:YES];
+    struct stat info;
+    if (fstat(descriptor, &info) == -1 || !S_ISREG(info.st_mode) || info.st_size < 0) {
+        if (error) *error = YTKACEBackupError(8, @"The backup must be a regular file.");
+        return NO;
+    }
+    uint64_t required = 0;
+    NSArray<NSDictionary *> *entries = YTNextReadBackupArchive(input, (uint64_t)info.st_size,
+                                                               &required, error);
+    if (entries == nil) return NO;
+    NSNumber *available = nil;
+    if (![destination getResourceValue:&available forKey:NSURLVolumeAvailableCapacityKey error:nil] ||
+        available == nil || available.longLongValue < 0) {
+        if (error) *error = YTKACEBackupError(14, @"Free storage could not be checked.");
+        return NO;
+    }
+    if (!YTNextHasRestoreSpace(available.unsignedLongLongValue, required)) {
+        if (error) *error = YTKACEBackupError(14, @"Not enough free storage to stage this backup.");
+        return NO;
+    }
+    for (NSDictionary *entry in entries) {
+        if (!YTNextStageBackupEntry(input, entry, destination, error)) return NO;
+    }
+    return [input closeAndReturnError:error];
 }
 
 static BOOL YTKACERestoreDownloads(NSURL *source, NSURL *destination, NSError **error) {
@@ -622,15 +581,19 @@ static dispatch_queue_t YTNextBackupQueue(void) {
                 NSString *name = [NSString stringWithFormat:@"YTKACE-%@-%@.zip",
                     includeDownloads ? @"Backup" : @"Settings", [formatter stringFromDate:NSDate.date]];
                 URL = error == nil ? [backups URLByAppendingPathComponent:name] : nil;
-                NSArray *entries = error == nil ? YTKACEBackupEntries(includeDownloads, &error) : nil;
+                NSArray *entries = error == nil ? YTKACEBackupEntries(includeDownloads, backups, &error) : nil;
                 uint64_t size = entries == nil ? 0 : YTKACEBackupSize(entries);
-                if (entries != nil && !YTKACEHasBackupSpace(backups, size, &error)) {
+                if (entries.count > YTNextMaximumArchiveEntries ||
+                    size > YTNextMaximumArchiveBytes - entries.count * 8400 - 98) {
+                    error = YTKACEBackupError(14, @"This library exceeds the backup archive limits.");
+                }
+                if (error != nil || (entries != nil && !YTKACEHasBackupSpace(backups, size, &error))) {
                     entries = nil;
                 }
-                if (entries != nil && !YTKACEWriteZip(URL, entries, &error)) {
-                    [manager removeItemAtURL:URL error:nil];
-                    URL = nil;
-                }
+                if (entries != nil && !YTKACEWriteZip(URL, entries, &error)) URL = nil;
+                [manager removeItemAtURL:[backups URLByAppendingPathComponent:@"SettingsBackup.plist"]
+                                   error:nil];
+                if (URL == nil || error != nil) [manager removeItemAtURL:backups error:nil];
             } @catch (NSException *exception) {
                 error = YTKACEBackupException(exception);
                 if (URL != nil) [manager removeItemAtURL:URL error:nil];
@@ -650,9 +613,9 @@ static dispatch_queue_t YTNextBackupQueue(void) {
         NSURL *temporary = [YTKACEApplicationSupportDirectory()
             URLByAppendingPathComponent:[@"Restore-" stringByAppendingString:NSUUID.UUID.UUIDString]
                              isDirectory:YES];
-        [manager createDirectoryAtURL:temporary withIntermediateDirectories:YES
-                           attributes:nil error:nil];
-        if (YTKACEExtractStoredZip(URL, temporary, &error)) {
+        if ([manager createDirectoryAtURL:temporary withIntermediateDirectories:NO
+            attributes:@{NSFilePosixPermissions: @0700} error:&error] &&
+            YTKACEExtractStoredZip(URL, temporary, &error)) {
             NSURL *settingsURL = [temporary URLByAppendingPathComponent:@"SettingsBackup.plist"];
             NSDictionary *settings = nil;
             if ([manager fileExistsAtPath:settingsURL.path]) {
