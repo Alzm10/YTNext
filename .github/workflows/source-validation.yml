@@ -120,6 +120,9 @@ jobs:
             -framework Foundation -framework CoreFoundation Tests/test_bookmark_store.m \
             Tweak/Product/YTNextBookmarkStore.m -o "$fixture_dir/test-bookmarks"
           "$fixture_dir/test-bookmarks"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation Tests/test_settings_organization.m -o "$fixture_dir/test-settings-organization"
+          "$fixture_dir/test-settings-organization"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:

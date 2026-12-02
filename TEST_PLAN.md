@@ -27,3 +27,5 @@ Use an owned UIKit fixture without either private settings class to verify the p
 The local content rule fixture exercises channel allowlist and blocklist precedence, exact title rules, keyword matches and unknown channel handling. The owned Foundation profile fixture covers deterministic JSON round trips, schema rejection, duplicate Unicode rules and preview decisions. Host feed integration is a separate check.
 
 The bookmark fixture creates owned timestamp records, searches title and note text, edits and deletes by ID, and verifies that concurrent saves persist. It also checks a damaged store is preserved and redacted summary output contains only the schema and record count.
+
+Verify settings organization with an isolated defaults domain. Test malformed lists, duplicate keys, ordering, capacity and no-op edits. On device, add and remove a favorite from an options or search result page by long press and with VoiceOver, reopen both settings entries, change an option, and check that its shortcut opens the original settings page.

@@ -3,6 +3,7 @@
 #import "YTKACEDownloadsController.h"
 #import "../UI/OverlayButtonHost.h"
 #import "YTKACESettingsSearch.h"
+#import "YTNextSettingsOrganization.h"
 #import "../Features/Downloads/SABRDownloader.h"
 #import "YTKACERootOptionsController.h"
 #import "YTKACETabEditorController.h"
@@ -416,9 +417,15 @@ void YTKACEShowRestartNotice(UIViewController *controller) {
     });
 }
 
+static void YTNextSetUserSetting(NSString *key, id value) {
+    id previous = YTKACEPreferenceObject(key);
+    YTKACESetPreferenceObject(key, value);
+    YTNextRecordSettingsChange(NSUserDefaults.standardUserDefaults, key, previous, YTKACEPreferenceObject(key));
+}
+
 static void YTKACEStorePickerValue(NSString *key, id value,
                                    __unused NSUInteger index) {
-    YTKACESetPreferenceObject(key, value);
+    YTNextSetUserSetting(key, value);
 }
 
 static UIImage *YTKACEBlankChoiceIcon(void) {
@@ -596,11 +603,17 @@ NSString *YTKACEPickerSummary(NSString *key,
 
 @end
 
+static NSArray<NSArray<NSDictionary *> *> *YTNextOrganizedSettingsSections(void);
+static NSArray<NSString *> *YTNextOrganizedSettingsTitles(void);
+
 @interface YTKACEOptionsController : UITableViewController
     <UIDocumentPickerDelegate, UIColorPickerViewControllerDelegate>
 - (instancetype)initWithTitle:(NSString *)title
                       sections:(NSArray<NSArray<NSDictionary *> *> *)sections
                 sectionTitles:(NSArray<NSString *> *)sectionTitles;
+@property(nonatomic) BOOL showsOrganizedSettings;
+- (NSString *)favoriteActionTitleForKey:(NSString *)key;
+- (BOOL)toggleFavoriteForSetting:(NSString *)key;
 - (void)replaceSections:(NSArray<NSArray<NSDictionary *> *> *)sections
           sectionTitles:(NSArray<NSString *> *)sectionTitles;
 @end
@@ -650,7 +663,12 @@ NSString *YTKACEPickerSummary(NSString *key,
     }
     YTKACEApplyAppearance(self);
     self.tableView.backgroundColor = YTKACESettingsBackground();
-    [self.tableView reloadData];
+    if (self.showsOrganizedSettings) {
+        [self replaceSections:YTNextOrganizedSettingsSections()
+               sectionTitles:YTNextOrganizedSettingsTitles()];
+    } else {
+        [self.tableView reloadData];
+    }
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -1069,14 +1087,68 @@ willDisplayHeaderView:(UIView *)view
     } else {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
+    NSString *favoriteKey = item[@"favoriteKey"] ?: item[@"key"];
+    cell.accessibilityCustomActions = nil;
+    if (YTNextIsOrganizableSetting(favoriteKey)) {
+        __weak YTKACEOptionsController *weakSelf = self;
+        UIAccessibilityCustomAction *action = [[UIAccessibilityCustomAction alloc]
+            initWithName:[self favoriteActionTitleForKey:favoriteKey]
+            actionHandler:^BOOL(__unused UIAccessibilityCustomAction *selected) {
+                return [weakSelf toggleFavoriteForSetting:favoriteKey];
+            }];
+        cell.accessibilityCustomActions = @[action];
+    }
     return cell;
+}
+
+- (NSString *)favoriteActionTitleForKey:(NSString *)key {
+    NSArray *favorites = YTNextOrderedSettings(NSUserDefaults.standardUserDefaults,
+                                               YTNextFavoritesKey, YTNextFavoritesLimit);
+    return YTKACELocalized([favorites containsObject:key] ? @"Remove from Favorites" : @"Add to Favorites");
+}
+
+- (BOOL)toggleFavoriteForSetting:(NSString *)key {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    BOOL alreadyFavorite = [YTNextOrderedSettings(defaults, YTNextFavoritesKey, YTNextFavoritesLimit) containsObject:key];
+    if (!YTNextSetFavoriteSetting(defaults, key, !alreadyFavorite)) {
+        YTKACEShowNotice(YTKACELocalized(@"Favorites is full. Remove a favorite to add another."));
+        return NO;
+    }
+    if (self.showsOrganizedSettings) {
+        [self replaceSections:YTNextOrganizedSettingsSections()
+               sectionTitles:YTNextOrganizedSettingsTitles()];
+    } else {
+        [self.tableView reloadData];
+    }
+    return YES;
+}
+
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tableView
+    contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point {
+    (void)tableView;
+    (void)point;
+    NSDictionary *item = _sections[(NSUInteger)indexPath.section][(NSUInteger)indexPath.row];
+    NSString *key = item[@"favoriteKey"] ?: item[@"key"];
+    if (!YTNextIsOrganizableSetting(key)) return nil;
+    __weak YTKACEOptionsController *weakSelf = self;
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggestedActions) {
+            (void)suggestedActions;
+            YTKACEOptionsController *controller = weakSelf;
+            if (controller == nil) return [UIMenu menuWithTitle:@"" children:@[]];
+            UIAction *action = [UIAction actionWithTitle:[controller favoriteActionTitleForKey:key]
+                image:[UIImage systemImageNamed:@"star"] identifier:nil handler:^(__unused UIAction *selected) {
+                    [weakSelf toggleFavoriteForSetting:key];
+                }];
+            return [UIMenu menuWithTitle:@"" children:@[action]];
+        }];
 }
 
 - (void)segmentChanged:(UISegmentedControl *)sender {
     NSDictionary *item = objc_getAssociatedObject(sender, YTKACEItemAssociation);
     NSArray *values = item[@"values"];
     if ((NSUInteger)sender.selectedSegmentIndex < values.count) {
-        YTKACESetPreferenceObject(item[@"key"], values[(NSUInteger)sender.selectedSegmentIndex]);
+        YTNextSetUserSetting(item[@"key"], values[(NSUInteger)sender.selectedSegmentIndex]);
         if (YTKACEPreferenceNeedsRestart(item[@"key"])) {
             YTKACEShowRestartNotice(self);
         }
@@ -1086,7 +1158,9 @@ willDisplayHeaderView:(UIView *)view
 - (void)toggleChanged:(UISwitch *)sender {
     NSDictionary *item = objc_getAssociatedObject(sender, YTKACEItemAssociation);
     NSString *key = item[@"key"];
+    id previous = YTKACEPreferenceObject(key);
     YTKACESetPreference(key, sender.isOn);
+    YTNextRecordSettingsChange(NSUserDefaults.standardUserDefaults, key, previous, YTKACEPreferenceObject(key));
     if ([key isEqualToString:YTKACEOLEDKey]) {
         YTKACEApplyAppearance(self);
         self.tableView.backgroundColor = YTKACESettingsBackground();
@@ -1100,7 +1174,7 @@ willDisplayHeaderView:(UIView *)view
 - (void)stepperChanged:(UIStepper *)sender {
     NSDictionary *item = objc_getAssociatedObject(sender, YTKACEItemAssociation);
     UITableViewCell *cell = objc_getAssociatedObject(sender, YTKACEValueLabelAssociation);
-    YTKACESetPreferenceObject(item[@"key"], @(sender.value));
+    YTNextSetUserSetting(item[@"key"], @(sender.value));
     cell.textLabel.text = YTKACEStepperText(item, sender.value);
 }
 
@@ -1122,7 +1196,7 @@ willDisplayHeaderView:(UIView *)view
     UILabel *label = objc_getAssociatedObject(sender, YTKACEValueLabelAssociation);
     double step = MAX(0.01, [item[@"step"] doubleValue]);
     double value = round(round(sender.value / step) * step * 100.0) / 100.0;
-    YTKACESetPreferenceObject(item[@"key"], @(value));
+    YTNextSetUserSetting(item[@"key"], @(value));
     label.text = YTKACESliderValueText(item, value);
 }
 
@@ -1172,7 +1246,7 @@ willDisplayHeaderView:(UIView *)view
                                                 handler:^(__unused UIAlertAction *action) {
             NSString *text = [weakAlert.textFields.firstObject.text
                 stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-            YTKACESetPreferenceObject(item[@"key"], text ?: @"");
+            YTNextSetUserSetting(item[@"key"], text ?: @"");
             [self.tableView reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationNone];
         }]];
         [self presentViewController:alert animated:YES completion:nil];
@@ -1246,7 +1320,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                      continuously:(BOOL)continuously {
     (void)continuously;
     if (_colorKey.length == 0 || color == nil) return;
-    YTKACESetPreferenceObject(_colorKey, YTKACEHexFromColor(color));
+    YTNextSetUserSetting(_colorKey, YTKACEHexFromColor(color));
     if (_colorPath != nil) {
         [self.tableView reloadRowsAtIndexPaths:@[_colorPath]
                               withRowAnimation:UITableViewRowAnimationNone];
@@ -1255,7 +1329,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
 - (void)colorPickerViewControllerDidFinish:(UIColorPickerViewController *)viewController {
     if (_colorKey.length != 0) {
-        YTKACESetPreferenceObject(_colorKey, YTKACEHexFromColor(viewController.selectedColor));
+        YTNextSetUserSetting(_colorKey, YTKACEHexFromColor(viewController.selectedColor));
         if (_colorPath != nil) {
             [self.tableView reloadRowsAtIndexPaths:@[_colorPath]
                                   withRowAnimation:UITableViewRowAnimationNone];
@@ -2526,6 +2600,7 @@ NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
     }
     return @[
         @{@"header": @"YTNext", @"rows": @[
+            @{@"id": @"organized-settings", @"title": @"Favorites and Recent Changes", @"detail": @"Shortcuts to pinned and recently edited settings", @"symbol": @"star"},
             @{@"id": @"system-health", @"title": @"System Health", @"detail": @"Compatibility, launch recovery, and diagnostics", @"symbol": @"heart.text.square"},
             @{@"id": @"media-library", @"title": @"Media Library", @"detail": @"Find and play saved video and audio", @"symbol": @"books.vertical"},
             @{@"id": @"about", @"title": @"About and Updates", @"detail": @"Release history, source and attribution", @"symbol": @"info.circle"}
@@ -2571,7 +2646,57 @@ static NSDictionary *YTKACEDefinitionForPage(NSString *pageID) {
     return nil;
 }
 
+static NSArray<NSString *> *YTNextOrganizedSettingsTitles(void) {
+    return YTKACELocalizedList(@[@"Favorites", @"Recent Changes"]);
+}
+
+static NSArray<NSArray<NSDictionary *> *> *YTNextOrganizedSettingsSections(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSArray<NSArray<NSString *> *> *lists = @[
+        YTNextOrderedSettings(defaults, YTNextFavoritesKey, YTNextFavoritesLimit),
+        YTNextOrderedSettings(defaults, YTNextRecentSettingsKey, YTNextRecentSettingsLimit)
+    ];
+    NSMutableDictionary<NSString *, NSDictionary *> *destinations = [NSMutableDictionary dictionary];
+    for (NSDictionary *page in YTKACEAllPageDefinitions()) {
+        NSString *pageID = page[@"id"];
+        NSString *pageTitle = YTKACELocalized(page[@"title"]);
+        [page[@"sections"] enumerateObjectsUsingBlock:^(NSArray<NSDictionary *> *rows, NSUInteger section,
+                                                         __unused BOOL *stop) {
+            [rows enumerateObjectsUsingBlock:^(NSDictionary *item, NSUInteger row, __unused BOOL *stopRow) {
+                NSString *key = item[@"key"];
+                if (!YTNextIsOrganizableSetting(key) || destinations[key] != nil) return;
+                NSDictionary *record = @{@"pageID": pageID, @"section": @(section), @"row": @(row)};
+                NSMutableDictionary *shortcut = [YTKACEActionDetail(item[@"en"] ?: item[@"title"], pageTitle,
+                    ^(UIViewController *presenter) { YTKACEOpenSettingsRecord(record, presenter); }) mutableCopy];
+                shortcut[@"favoriteKey"] = key;
+                destinations[key] = shortcut;
+            }];
+        }];
+    }
+    NSMutableArray<NSArray<NSDictionary *> *> *sections = [NSMutableArray arrayWithCapacity:lists.count];
+    NSArray<NSString *> *emptyTitles = @[@"Press and hold a setting to add it to Favorites.",
+                                        @"Changes you make in Settings appear here."];
+    for (NSUInteger index = 0; index < lists.count; index++) {
+        NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
+        for (NSString *key in lists[index]) {
+            NSDictionary *row = destinations[key];
+            if (row != nil) [rows addObject:row];
+        }
+        if (rows.count == 0) {
+            [rows addObject:@{@"type": @"text", @"title": YTKACELocalized(emptyTitles[index])}];
+        }
+        [sections addObject:rows];
+    }
+    return sections;
+}
+
 UIViewController *YTKACEMakeSettingsPage(NSString *pageID) {
+    if ([pageID isEqualToString:@"organized-settings"]) {
+        YTKACEOptionsController *page = YTKACEPage(@"Favorites and Recent Changes",
+            YTNextOrganizedSettingsSections(), YTNextOrganizedSettingsTitles());
+        page.showsOrganizedSettings = YES;
+        return page;
+    }
     if ([pageID isEqualToString:@"system-health"]) return YTNextMakeRecoveryController(NO);
     if ([pageID isEqualToString:@"media-library"]) {
         YTKACEDownloadsController *controller = [YTKACEDownloadsController new];
