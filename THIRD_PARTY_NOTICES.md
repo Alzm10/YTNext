@@ -8,7 +8,7 @@ YTKACE statically links FFmpeg 8.1.2 for local media processing. It is built fro
 
 ## SponsorBlock and DeArrow
 
-SponsorBlock and DeArrow community data is provided by the SponsorBlock service under CC BY-NC-SA 4.0. See https://sponsor.ajay.app/. The shield image shipped in `YTKACE.bundle` is SponsorBlock's artwork, taken from the same site and used to mark the integration.
+SponsorBlock and DeArrow community data is provided by the SponsorBlock service under CC BY-NC-SA 4.0. See [SponsorBlock's database and API license](https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License) and the [DeArrow project](https://dearrow.ajay.app/). Verify terms and attribution for any use or redistribution of DeArrow thumbnails and derived data separately. The shield image in the inherited resource bundle has two conflicting provenance statements. Its redistribution requires a documented origin or an independently created replacement. See [asset provenance](docs/ASSET_PROVENANCE.md).
 
 ## AiSList
 
@@ -54,4 +54,11 @@ YTKACE uses UIKit, AVFoundation and SF Symbols supplied by iOS. SF Symbols artwo
 
 ## YTNext distribution review
 
-Before distributing an FFmpeg-linked artifact, record the corresponding source, exact build configuration, applicable notices and relinking path for the chosen distribution method. See [FFmpeg's compliance guidance](https://ffmpeg.org/legal.html). Reconcile the SponsorBlock shield description with [the upstream asset provenance note](docs/ASSET_PROVENANCE.md). Confirm DuoKit and Safari artwork provenance for any YTNext release. A passing source inventory does not resolve these items.
+| Component | Release evidence required |
+| --- | --- |
+| Statically linked FFmpeg | Preserve notices and the applicable LGPL text. Provide exact corresponding FFmpeg source, any changes, and build instructions. Verify that recipients can replace FFmpeg and relink the distributed combination using the required application source or object materials and can exercise the LGPL rights associated with that process. Keep access to the matching materials with the distributed version. |
+| SponsorBlock, DeArrow and AiSList | Preserve author, data and license attribution at use. Review noncommercial and share-alike terms, where applicable, and obtain separate terms before use outside those grants. Verify requests and reports against the applicable service policy. |
+| DuoKit, screenshots, Safari and SponsorBlock images | Verify a per-file grant or prepare owned replacements for release. DuoKit's vendored files have no separately identified upstream source or license in the reviewed tree. |
+| Host and inherited playback integrations | Record the permission basis for the exact host and candidate. Review inherited integrations before enabling them in a distributed build. Keep any proprietary host executable and credentials out of source CI and public release artifacts. |
+
+References: [FFmpeg's legal guidance](https://ffmpeg.org/legal.html), [LGPL 2.1 section 6](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), [YouTube terms](https://www.youtube.com/t/terms), and [asset provenance](docs/ASSET_PROVENANCE.md).

@@ -10,4 +10,4 @@ The launch state and source-only tools contain no credentials. Review dependency
 
 See [the audit](CODE_AUDIT.md), [the privacy inventory](PRIVACY.md) and [release gates](RELEASE_PROCESS.md).
 
-The NVD advisory query returned 203 version-level matches for FFmpeg 8.1.2 in the initial review. Thirty-three descriptions mention formats or codecs present in the vendored build configuration. Those are investigation candidates. Verify affected functions against the linked archive and FFmpeg's maintenance branches before processing untrusted media in a supported release. See the [NVD CVE API](https://nvd.nist.gov/developers/vulnerabilities) and [FFmpeg security notices](https://ffmpeg.org/security.html).
+The 8.1.2 archive review identifies linked, potentially reachable local media components and disabled components. The [FFmpeg applicability review](docs/FFMPEG_REVIEW.md) records the evidence and open patch checks. Treat the linked media parser as an unresolved release blocker.

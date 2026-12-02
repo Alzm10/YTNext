@@ -4,11 +4,11 @@
 | --- | --- | --- | --- | --- |
 | F-01 | P0 | Pin and audit the baseline | Upstream source | Inventory matches commit; named issues mapped and testing gaps recorded |
 | F-02 | P0 | Source-only verification and workflow retirement | F-01, Apple SDK runner for native jobs | Intel baseline and candidate compilation and strict Apple SDK linking passed. Verify the Theos build and Apple Silicon runner. CI publishes source check results only |
-| F-03 | P0 | Validate restored settings; make media restore transactional | Existing restore and import path | ZIP metadata fixture passed. Whole-library swap, settings journal and restart recovery implemented. Verify native transaction fixtures, actual low storage and process termination on device |
-| F-04 | P0 | Clear upstream license, source/relinking and host authorization | Owner and component evidence | Per-component disposition and distribution evidence, then decide allowed package contents |
+| F-03 | P0 | Validate restored settings; make media restore transactional | Existing restore and import path | ZIP metadata fixture passed. Native ZIP and transaction fixtures passed. Verify actual low storage, payload CRC corruption and process termination on device |
+| F-04 | P0 | Clear upstream license, source/relinking and host authorization | Owner and component evidence | Archive and service review recorded. Verify exact FFmpeg fixes and complete static relinking, host and artwork rights before release |
 | F-05 | P1 | Minimal startup recovery and local diagnostics | F-01, native fixture required for completion | Two interrupted startups select safe mode; recovery controls stay reachable and ordinary exits stay ambiguous |
 | F-06 | P1 | Branding and preference continuity | F-01 | Visible settings and identity update; old keys and library paths remain usable; test localization/search and VoiceOver |
-| F-07 | P1 | Hook compatibility registry | F-02 | Registry and ABI probes implemented for recovery settings and haptics. Run owned fixtures, add broader authorized coverage and expose module controls and results |
+| F-07 | P1 | Hook compatibility registry | F-02 | Registry and ABI probes implemented for recovery settings and haptics. Owned fixtures passed. Add broader authorized coverage and expose module controls and results |
 | F-08 | P1 | Defer external activity and redact diagnostics | F-01, service-specific review | No onboarding discovery without a user action; review every raw export and consent path |
 | F-09 | P1 | Complete source supply chain checks | F-02, F-04 | Authoritative dependency advisory databases, FFmpeg relink materials, SBOM validation, independent hash verification, changelog and provenance |
 | F-10 | P1 | Device validation and launch performance | F-02, F-04, F-05 | Owner's device and approved host pass the checklist with recorded cold/warm launch and accessibility results |
