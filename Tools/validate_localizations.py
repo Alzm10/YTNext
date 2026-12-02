@@ -17,6 +17,8 @@ TOKEN = re.compile(
 YTNEXT_KEYS = {
     "Launch Recovery",
     "System Health",
+    "Welcome to YTNext",
+    "About and Updates",
     "Share Redacted Report",
     "Restore Scheduled",
     "Choose Backup",

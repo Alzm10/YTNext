@@ -1,5 +1,7 @@
 # YTNext
 
+<img src="Resources/YTKACE.bundle/YTNextMark.png" width="96" alt="YTNext logo">
+
 YTNext is an iOS viewing enhancement and local media project based on [YTKACE](https://github.com/itzzace/ytkace). Development starts from the upstream `v1.2.0` source. YTNext has no stable release or supported installer yet.
 
 - [Development status](DEVELOPMENT_STATUS.md), [roadmap](ROADMAP.md) and [implementation backlog](docs/BACKLOG.md)

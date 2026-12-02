@@ -2476,6 +2476,32 @@ UIViewController *YTKACEMakeTabBarOptionsController(void) {
     return [YTKACETabEditorController new];
 }
 
+static YTKACEAction YTNextOpenAboutLink(NSString *URLString) {
+    return ^(__unused UIViewController *controller) {
+        NSURL *URL = [NSURL URLWithString:URLString];
+        [UIApplication.sharedApplication openURL:URL options:@{} completionHandler:nil];
+    };
+}
+
+static NSDictionary *YTNextAboutDefinition(void) {
+    return YTKACEPageDefinition(@"about", @"About and Updates", @[
+        @[
+            YTKACEInfo(@"YTNext Version", ^NSString *{ return YTKACELocalized(YTNextDisplayVersion); }),
+            YTKACEInfo(@"Upstream Baseline", ^NSString *{ return @"YTKACE v1.2.0"; }),
+            YTKACEActionDetail(@"Upstream Project", @"Created by itzzace and YTKACE contributors.",
+                YTNextOpenAboutLink(@"https://github.com/itzzace/ytkace"))
+        ],
+        @[
+            YTKACEActionDetail(@"YTNext Source", @"Source code and project contributors.",
+                YTNextOpenAboutLink(@"https://github.com/Alzm10/YTNext")),
+            YTKACEActionDetail(@"Third-Party Notices", @"Component licenses and attribution.",
+                YTNextOpenAboutLink(@"https://github.com/Alzm10/YTNext/blob/develop/THIRD_PARTY_NOTICES.md")),
+            YTKACEActionDetail(@"GitHub Releases", @"Open the project's release history.",
+                YTNextOpenAboutLink(@"https://github.com/Alzm10/YTNext/releases"))
+        ]
+    ], @[YTKACELocalized(@"ABOUT"), YTKACELocalized(@"PROJECT")]);
+}
+
 NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
     NSMutableArray *look = [NSMutableArray arrayWithArray:@[
         @{@"id": @"watch", @"title": @"Watch Page", @"detail": @"Comments, suggestions, and the button row", @"symbol": @"rectangle.on.rectangle"},
@@ -2489,7 +2515,8 @@ NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
     }
     return @[
         @{@"header": @"YTNext", @"rows": @[
-            @{@"id": @"system-health", @"title": @"System Health", @"detail": @"Compatibility, launch recovery, and diagnostics", @"symbol": @"heart.text.square"}
+            @{@"id": @"system-health", @"title": @"System Health", @"detail": @"Compatibility, launch recovery, and diagnostics", @"symbol": @"heart.text.square"},
+            @{@"id": @"about", @"title": @"About and Updates", @"detail": @"Release history, source and attribution", @"symbol": @"info.circle"}
         ]},
         @{@"header": @"PLAYBACK", @"rows": @[
             @{@"id": @"player", @"title": @"Player", @"detail": @"Buttons, speed, background audio, and controls", @"symbol": @"play.rectangle"},
@@ -2508,6 +2535,7 @@ NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
 }
 
 static NSDictionary *YTKACEDefinitionForPage(NSString *pageID) {
+    if ([pageID isEqualToString:@"about"]) return YTNextAboutDefinition();
     if ([pageID isEqualToString:@"sponsorblock"]) return YTKACESponsorBlockDefinition();
     if ([pageID isEqualToString:@"player"]) return YTKACEPlayerDefinition();
     if ([pageID isEqualToString:@"quality"]) return YTKACEQualityDefinition();
@@ -2569,21 +2597,5 @@ NSArray<NSDictionary *> *YTKACEAllPageDefinitions(void) {
 }
 
 UIViewController *YTKACEMakeCreditsController(void) {
-    UILabel *label = [UILabel new];
-    label.text = YTKACELocalized(@"YTNext is based on YTKACE by itzzace and upstream contributors. YTNext development is maintained in the Alzm10/YTNext repository.");
-    label.numberOfLines = 0;
-    label.textAlignment = NSTextAlignmentCenter;
-    label.textColor = UIColor.secondaryLabelColor;
-    UIViewController *controller = [UIViewController new];
-    controller.title = YTKACELocalized(@"Credits");
-    controller.view.backgroundColor = YTKACESettingsBackground();
-    label.translatesAutoresizingMaskIntoConstraints = NO;
-    [controller.view addSubview:label];
-    [NSLayoutConstraint activateConstraints:@[
-        [label.centerXAnchor constraintEqualToAnchor:controller.view.centerXAnchor],
-        [label.centerYAnchor constraintEqualToAnchor:controller.view.centerYAnchor],
-        [label.leadingAnchor constraintGreaterThanOrEqualToAnchor:controller.view.leadingAnchor constant:24.0],
-        [label.trailingAnchor constraintLessThanOrEqualToAnchor:controller.view.trailingAnchor constant:-24.0]
-    ]];
-    return controller;
+    return YTKACEMakeSettingsPage(@"about");
 }

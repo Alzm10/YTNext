@@ -45,7 +45,7 @@ static NSString *YTNextPrivacyFlag(NSString *key) {
 static NSString *YTNextHealthReport(void) {
     NSMutableArray<NSString *> *lines = [NSMutableArray arrayWithArray:@[
         @"YTNext system health report (schema 1)",
-        @"YTNext release: 1.0 development",
+        [@"YTNext release: " stringByAppendingString:YTNextDisplayVersion],
         @"Upstream: YTKACE 1.2.0 (2e97fd5ed774)",
         [@"Host version: " stringByAppendingString:YTNextHostVersion()],
         [@"iOS version: " stringByAppendingString:UIDevice.currentDevice.systemVersion],
@@ -101,7 +101,7 @@ static NSString *YTNextHealthReport(void) {
               @"Close and reopen the app for the change to take effect."]
         ],
         @[
-            @[@"YTNext Version", @"1.0 development"],
+            @[@"YTNext Version", YTNextDisplayVersion],
             @[@"Upstream Baseline", @"YTKACE 1.2.0 · 2e97fd5ed774"],
             @[@"Host App Version", YTNextHostVersion()],
             @[@"iOS Version", UIDevice.currentDevice.systemVersion],

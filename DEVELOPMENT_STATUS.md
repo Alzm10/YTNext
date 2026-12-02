@@ -29,3 +29,5 @@ The [owner device checklist](docs/DEVICE_TESTING.md) is ready for an approved ca
 The backup checksum helper now verifies the bytes copied during both export and restore. Owned fixtures for damaged payload bytes and write errors await the next macOS run.
 
 The first independent product model provides versioned viewing profiles and a deterministic local filter preview. Portable C++ tests pass for channel and title decisions. The Apple Foundation serialization fixture awaits CI. Host feed integration is gated by compatibility testing.
+
+YTNext has an original settings mark, a consistent development version, UIKit onboarding, and a shared About and Updates page with upstream credit and links. Native appearance and accessibility checks are pending.

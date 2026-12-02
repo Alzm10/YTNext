@@ -225,6 +225,7 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
 @property(nonatomic, assign) BOOL headerTopLocked;
 @property(nonatomic, strong) UIButton *closeButton;
 @property(nonatomic, strong) UIButton *applyButton;
+@property(nonatomic, strong) UIImageView *brandMark;
 @property(nonatomic, strong) UILabel *titleLabel;
 @property(nonatomic, strong) UILabel *versionLabel;
 @property(nonatomic, assign) BOOL listUsesBarColumn;
@@ -326,7 +327,11 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
     self.closeButton.frame = CGRectMake(left + inset, inset, 40.0, 40.0);
     self.applyButton.frame = CGRectMake(width - right - inset - 40.0, inset, 40.0, 40.0);
     const CGFloat textWidth = MAX(0.0, width - left - right - 112.0);
-    self.titleLabel.frame = CGRectMake(left + 56.0, 55.0, textWidth, 34.0);
+    CGFloat titleWidth = MIN(textWidth, ceil(self.titleLabel.intrinsicContentSize.width));
+    CGFloat artworkWidth = self.brandMark.image ? 38.0 : 0.0;
+    CGFloat brandLeft = left + (width - left - right - titleWidth - artworkWidth) * 0.5;
+    self.brandMark.frame = CGRectMake(brandLeft, 56.0, 32.0, 32.0);
+    self.titleLabel.frame = CGRectMake(brandLeft + artworkWidth, 55.0, titleWidth, 34.0);
     self.versionLabel.frame = CGRectMake(left + 56.0, 89.0, textWidth, 20.0);
     self.searchPill.frame = CGRectMake(left + 20.0, 120.0,
                                        MAX(0.0, width - left - right - 40.0), 38.0);
@@ -388,6 +393,12 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
     [header addSubview:apply];
     self.applyButton = apply;
 
+    UIImageView *mark = [[UIImageView alloc] initWithImage:YTKACEAssetImage(@"YTNextMark", nil)];
+    mark.contentMode = UIViewContentModeScaleAspectFit;
+    mark.isAccessibilityElement = NO;
+    [header addSubview:mark];
+    self.brandMark = mark;
+
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(56.0, 55.0, width - 112.0, 34.0)];
     title.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     title.text = @"YTNext";
@@ -399,7 +410,7 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
 
     UILabel *version = [[UILabel alloc] initWithFrame:CGRectMake(56.0, 89.0, width - 112.0, 20.0)];
     version.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    version.text = [NSString stringWithFormat:@"v%@", YTKACEVersion];
+    version.text = YTKACELocalized(YTNextDisplayVersion);
     version.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
     version.textAlignment = NSTextAlignmentCenter;
     version.textColor = UIColor.secondaryLabelColor;

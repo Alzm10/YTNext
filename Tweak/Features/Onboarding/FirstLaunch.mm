@@ -1,5 +1,4 @@
 #import "../../YTKACE.h"
-#import "../../UI/Notice.h"
 #import "../../Runtime/Localization.h"
 
 #import <UIKit/UIKit.h>
@@ -33,14 +32,6 @@ static UIViewController *YTKACEFirstLaunchPresenter(void) {
 
 @implementation YTKACEFirstLaunchFlow
 
-- (void)showSponsorBlockNotice {
-    if (!YTKACEShowYouTubeDialog(
-        YTKACELocalized(@"SponsorBlock"),
-        YTKACELocalized(@"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0."))) {
-        YTKACEShowNotice(YTKACELocalized(@"SponsorBlock data: CC BY-NC-SA 4.0"));
-    }
-}
-
 - (void)show {
     UIViewController *presenter = YTKACEFirstLaunchPresenter();
     if (presenter == nil || presenter.view.window == nil) {
@@ -51,23 +42,14 @@ static UIViewController *YTKACEFirstLaunchPresenter(void) {
         }
         return;
     }
-    [NSUserDefaults.standardUserDefaults setBool:YES forKey:YTKACEOnboardingKey];
-    if (YTKACEShowYouTubeDialog(
-        @"YTNext",
-        YTKACELocalized(@"To change these, open the YTKACE tab and use the gear icon above."))) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
-            dispatch_get_main_queue(), ^{
-                UIViewController *nextPresenter = YTKACEFirstLaunchPresenter();
-                if (nextPresenter != nil) [self showSponsorBlockNotice];
-            });
-        return;
-    }
-    YTKACEShowNotice(YTKACELocalized(@"Settings live in the YTKACE tab, behind the gear icon."));
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 300 * NSEC_PER_MSEC),
-        dispatch_get_main_queue(), ^{
-            UIViewController *nextPresenter = YTKACEFirstLaunchPresenter();
-            if (nextPresenter != nil) [self showSponsorBlockNotice];
-        });
+    UIAlertController *welcome = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Welcome to YTNext")
+        message:YTKACELocalized(@"Open the gear or the host settings to find YTNext. System Health includes launch recovery, compatibility and a redacted report.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    [welcome addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Continue")
+        style:UIAlertActionStyleDefault handler:nil]];
+    [presenter presentViewController:welcome animated:YES completion:^{
+        [NSUserDefaults.standardUserDefaults setBool:YES forKey:YTKACEOnboardingKey];
+    }];
 }
 
 @end

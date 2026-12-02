@@ -4,6 +4,7 @@
 
 | Asset | Repository evidence |
 | --- | --- |
+| `YTNextMark.png` | Original AI-generated mark commissioned for YTNext in this development session. The authored transparent artwork was scaled to a 256-pixel PNG for the settings bundle. |
 | `sponsorblock_shield_template@3x.png` | Entered the upstream tree as of YTKACE 0.8.0. An upstream note credits the project owner and inherited third-party notices attributed the mark to SponsorBlock. Obtain the original work record or replace the asset before release. |
 | Safari extension icons and toolbar artwork | Entered the upstream tree with the Safari extension. No separate source design or grant was verified. |
 | Screenshot assets and phone frames | Inherited baseline assets. Keep attribution and verify rights before reusing them as YTNext marketing artwork. |

@@ -10,6 +10,7 @@ NS_ASSUME_NONNULL_BEGIN
 void YTKACERouteSpeedMenuItem(id _Nullable renderers, id _Nullable actions, UIView *_Nullable view, id _Nullable responder);
 
 FOUNDATION_EXPORT NSString * const YTKACEVersion;
+FOUNDATION_EXPORT NSString * const YTNextDisplayVersion;
 
 void YTKACEInstallAdsHooks(void);
 NSArray *YTKACEFilterAdSections(NSArray *sections);

@@ -1296,3 +1296,18 @@ Licensed under CC BY-NC-SA 4.0.";
 "Dependency unavailable" = "Dependency unavailable";
 "Initialization failed" = "Initialization failed";
 "YTNext is based on YTKACE by itzzace and upstream contributors. YTNext development is maintained in the Alzm10/YTNext repository." = "YTNext is based on YTKACE by itzzace and upstream contributors. YTNext development is maintained in the Alzm10/YTNext repository.";
+
+/* YTNext branding and About */
+"Welcome to YTNext" = "Welcome to YTNext";
+"Open the gear or the host settings to find YTNext. System Health includes launch recovery, compatibility and a redacted report." = "Open the gear or the host settings to find YTNext. System Health includes launch recovery, compatibility and a redacted report.";
+"About and Updates" = "About and Updates";
+"Release history, source and attribution" = "Release history, source and attribution";
+"Upstream Project" = "Upstream Project";
+"Created by itzzace and YTKACE contributors." = "Created by itzzace and YTKACE contributors.";
+"YTNext Source" = "YTNext Source";
+"Source code and project contributors." = "Source code and project contributors.";
+"Third-Party Notices" = "Third-Party Notices";
+"Component licenses and attribution." = "Component licenses and attribution.";
+"GitHub Releases" = "GitHub Releases";
+"Open the project's release history." = "Open the project's release history.";
+"PROJECT" = "PROJECT";
