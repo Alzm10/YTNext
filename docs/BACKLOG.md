@@ -8,7 +8,7 @@
 | F-04 | P0 | Clear upstream license, source/relinking and host authorization | Owner and component evidence | Per-component disposition and distribution evidence, then decide allowed package contents |
 | F-05 | P1 | Minimal startup recovery and local diagnostics | F-01, native fixture required for completion | Two interrupted startups select safe mode; recovery controls stay reachable and ordinary exits stay ambiguous |
 | F-06 | P1 | Branding and preference continuity | F-01 | Visible settings and identity update; old keys and library paths remain usable; test localization/search and VoiceOver |
-| F-07 | P1 | Hook compatibility registry | F-02 | Validate ABI, dependencies, conflicts and idempotence using owned Objective-C fixtures |
+| F-07 | P1 | Hook compatibility registry | F-02 | Registry and ABI probes implemented for recovery settings and haptics. Run owned fixtures, add broader authorized coverage and expose module controls and results |
 | F-08 | P1 | Defer external activity and redact diagnostics | F-01, service-specific review | No onboarding discovery without a user action; review every raw export and consent path |
 | F-09 | P1 | Complete source supply chain checks | F-02, F-04 | Authoritative dependency advisory databases, FFmpeg relink materials, SBOM validation, independent hash verification, changelog and provenance |
 | F-10 | P1 | Device validation and launch performance | F-02, F-04, F-05 | Owner's device and approved host pass the checklist with recorded cold/warm launch and accessibility results |

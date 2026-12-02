@@ -6,6 +6,7 @@
 #import "Runtime/Preferences.h"
 #import "Runtime/StartupRecovery.h"
 #import "Runtime/Localization.h"
+#import "Runtime/ModuleRegistry.h"
 #import "UI/Notice.h"
 
 #import <UIKit/UIKit.h>
@@ -16,7 +17,28 @@
 
 NSString * const YTKACEVersion = @YTKACE_VERSION_STRING;
 
-static void YTKACEInstallModules(void) {
+static NSString *const YTNextRecoveryModuleID = @"settings.recovery";
+static NSString *const YTNextHapticsModuleID = @"interface.haptics";
+
+static YTNextModuleRegistry *YTNextRegisterStartupModules(BOOL safeMode) {
+    YTNextModuleRegistry *registry = YTNextStartModuleRegistry(safeMode);
+    YTNextModule *recovery = [[YTNextModule alloc] initWithIdentifier:YTNextRecoveryModuleID
+        initialize:^{ return YTKACEInstallSettingsEntryHooks(); }];
+    recovery.safeModeAllowed = YES;
+    [registry registerModule:recovery];
+    YTNextModule *haptics = [[YTNextModule alloc] initWithIdentifier:YTNextHapticsModuleID
+        initialize:^{ return YTKACEInstallHapticHooks(); }];
+    haptics.preferenceKey = @"YTKACE.Preference.Module.HapticsEnabled";
+    haptics.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
+    haptics.compatible = ^BOOL{
+        return YTNextMethodMatches(@"UIImpactFeedbackGenerator", @"impactOccurred", NO, "v@:") ||
+            YTNextMethodMatches(@"UISelectionFeedbackGenerator", @"selectionChanged", NO, "v@:");
+    };
+    [registry registerModule:haptics];
+    return registry;
+}
+
+static void YTKACEInstallModules(YTNextModuleRegistry *registry) {
     YTKACEInstallSideloadCompatibilityHooks();
     YTKACEInstallCastCompatibilityHooks();
     YTKACEInstallAdsHooks();
@@ -34,7 +56,7 @@ static void YTKACEInstallModules(void) {
     YTKACEInstallPreviousNextSeekHooks();
     YTKACEInstallSponsorMenu();
     YTKACEInstallLinkCleaningHooks();
-    YTKACEInstallHapticHooks();
+    [registry initializeModule:YTNextHapticsModuleID];
     YTKACEInstallAutoplayHooks();
     YTKACEInstallCaptionHooks();
     YTKACEInstallAirPlayCaptionHooks();
@@ -75,20 +97,23 @@ static void YTKACEInstallModules(void) {
     YTKACEInstallPostImageSaverHooks();
     YTKACEInstallNativeShareHooks();
     YTKACEInstallReturnDislikeHooks();
-    YTKACEInstallSettingsEntryHooks();
+    [registry initializeModule:YTNextRecoveryModuleID];
     YTKACEInstallNativeSettingsHooks();
 }
 
 static void YTNextCompleteStartup(void) {
     YTKACERegisterDefaults();
-    if (YTNextStartupSafeMode()) {
-        YTKACEInstallSettingsEntryHooks();
+    BOOL safeMode = YTNextStartupSafeMode();
+    YTNextModuleRegistry *registry = YTNextRegisterStartupModules(safeMode);
+    if (safeMode) {
+        [registry initializeModule:YTNextRecoveryModuleID];
+        [registry initializeModule:YTNextHapticsModuleID];
         return;
     }
     YTKACEClearDownloadLog();
     YTKACEPerformStartupMaintenance();
     YTKACEScheduleFirstLaunch();
-    YTKACEInstallModules();
+    YTKACEInstallModules(registry);
 }
 
 static void YTNextShowRestoreNotice(NSString *message) {

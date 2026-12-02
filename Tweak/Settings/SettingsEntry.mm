@@ -1,5 +1,6 @@
 #import "../YTKACE.h"
 #import "../Runtime/Hooking.h"
+#import "../Runtime/ModuleRegistry.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/StartupRecovery.h"
 #import "../Features/Interface/NavigationVisibility.h"
@@ -7,8 +8,6 @@
 #import "YTKACERootOptionsController.h"
 
 #import <objc/runtime.h>
-#include <stdlib.h>
-#include <string.h>
 
 static IMP OriginalPivotViewDidAppear;
 static IMP OriginalRightButtonsLayoutSubviews;
@@ -153,31 +152,16 @@ static void YTKACERightButtonsLayoutSubviews(UIView *receiver, SEL selector) {
     }
 }
 
-static BOOL YTNextMatchesSettingsMethod(NSString *className, NSString *selectorName,
-                                        const char *argumentType) {
-    Method method = class_getInstanceMethod(NSClassFromString(className),
-                                             NSSelectorFromString(selectorName));
-    if (method == NULL || method_getNumberOfArguments(method) != (argumentType ? 3u : 2u)) {
-        return NO;
-    }
-    char *result = method_copyReturnType(method);
-    char *argument = argumentType == NULL ? NULL : method_copyArgumentType(method, 2);
-    BOOL matches = result != NULL && strcmp(result, @encode(void)) == 0 &&
-        (argumentType == NULL || (argument != NULL && strcmp(argument, argumentType) == 0));
-    free(result);
-    free(argument);
-    return matches;
-}
-
-void YTKACEInstallSettingsEntryHooks(void) {
+BOOL YTKACEInstallSettingsEntryHooks(void) {
+    NSString *pivotTypes = [NSString stringWithFormat:@"v@:%s", @encode(BOOL)];
     NSString *pivotClass = @"YTPivotBarViewController";
     NSString *pivotSelector = @"viewDidAppear:";
-    BOOL pivotAvailable = YTNextMatchesSettingsMethod(pivotClass, pivotSelector, @encode(BOOL)) &&
+    BOOL pivotAvailable = YTNextMethodMatches(pivotClass, pivotSelector, NO, pivotTypes.UTF8String) &&
         YTKACEInstallInstanceHook(pivotClass, pivotSelector, (IMP)YTKACEPivotViewDidAppear,
                                  &OriginalPivotViewDidAppear);
     NSString *buttonsClass = @"YTRightNavigationButtons";
     NSString *buttonsSelector = @"layoutSubviews";
-    BOOL buttonsAvailable = YTNextMatchesSettingsMethod(buttonsClass, buttonsSelector, NULL) &&
+    BOOL buttonsAvailable = YTNextMethodMatches(buttonsClass, buttonsSelector, NO, "v@:") &&
         YTKACEInstallInstanceHook(buttonsClass, buttonsSelector,
                                  (IMP)YTKACERightButtonsLayoutSubviews,
                                  &OriginalRightButtonsLayoutSubviews);
@@ -191,5 +175,7 @@ void YTKACEInstallSettingsEntryHooks(void) {
                 [presenter presentRecoveryOnActivation:nil];
             }
         });
+        return YES;
     }
+    return pivotAvailable || buttonsAvailable;
 }

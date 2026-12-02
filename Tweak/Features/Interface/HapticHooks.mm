@@ -1,5 +1,6 @@
 #import "../../YTKACE.h"
 #import "../../Runtime/Hooking.h"
+#import "../../Runtime/ModuleRegistry.h"
 #import "../../Runtime/Preferences.h"
 #import "../Downloads/DownloadLog.h"
 
@@ -53,7 +54,10 @@ static void YTKACEHapticTypeLocation(id receiver, SEL selector, NSInteger type, 
     }
 }
 
-static BOOL YTKACEInstallHapticHook(NSString *className, NSString *selectorName, IMP replacement) {
+static BOOL YTKACEInstallHapticHook(NSString *className, NSString *selectorName,
+                                     NSString *arguments, IMP replacement) {
+    NSString *types = [@"v@:" stringByAppendingString:arguments];
+    if (!YTNextMethodMatches(className, selectorName, NO, types.UTF8String)) return NO;
     IMP original = NULL;
     if (!YTKACEInstallInstanceHook(className, selectorName, replacement, &original) || original == NULL) {
         return NO;
@@ -63,30 +67,35 @@ static BOOL YTKACEInstallHapticHook(NSString *className, NSString *selectorName,
     return YES;
 }
 
-void YTKACEInstallHapticHooks(void) {
+BOOL YTKACEInstallHapticHooks(void) {
     if (YTKACEHapticOriginals == nil) YTKACEHapticOriginals = [NSMutableDictionary dictionary];
     NSString *impact = @"UIImpactFeedbackGenerator";
     NSString *selection = @"UISelectionFeedbackGenerator";
     NSString *notification = @"UINotificationFeedbackGenerator";
     NSString *canvas = @"UICanvasFeedbackGenerator";
-    BOOL impactPlain = YTKACEInstallHapticHook(impact, @"impactOccurred", (IMP)YTKACEHapticPlain);
-    BOOL impactIntensity = YTKACEInstallHapticHook(impact, @"impactOccurredWithIntensity:",
+    NSString *intensity = [NSString stringWithUTF8String:@encode(CGFloat)];
+    NSString *point = [NSString stringWithUTF8String:@encode(CGPoint)];
+    NSString *type = [NSString stringWithUTF8String:@encode(NSInteger)];
+    BOOL impactPlain = YTKACEInstallHapticHook(impact, @"impactOccurred", @"", (IMP)YTKACEHapticPlain);
+    BOOL impactIntensity = YTKACEInstallHapticHook(impact, @"impactOccurredWithIntensity:", intensity,
                                                    (IMP)YTKACEHapticIntensity);
-    BOOL impactLocation = YTKACEInstallHapticHook(impact, @"impactOccurredAtLocation:",
+    BOOL impactLocation = YTKACEInstallHapticHook(impact, @"impactOccurredAtLocation:", point,
                                                   (IMP)YTKACEHapticLocation);
-    BOOL impactBoth = YTKACEInstallHapticHook(impact, @"impactOccurredWithIntensity:atLocation:",
+    BOOL impactBoth = YTKACEInstallHapticHook(impact, @"impactOccurredWithIntensity:atLocation:", [intensity stringByAppendingString:point],
                                               (IMP)YTKACEHapticIntensityLocation);
-    BOOL selectionPlain = YTKACEInstallHapticHook(selection, @"selectionChanged", (IMP)YTKACEHapticPlain);
-    BOOL selectionLocation = YTKACEInstallHapticHook(selection, @"selectionChangedAtLocation:",
+    BOOL selectionPlain = YTKACEInstallHapticHook(selection, @"selectionChanged", @"", (IMP)YTKACEHapticPlain);
+    BOOL selectionLocation = YTKACEInstallHapticHook(selection, @"selectionChangedAtLocation:", point,
                                                      (IMP)YTKACEHapticLocation);
-    BOOL notificationPlain = YTKACEInstallHapticHook(notification, @"notificationOccurred:",
+    BOOL notificationPlain = YTKACEInstallHapticHook(notification, @"notificationOccurred:", type,
                                                      (IMP)YTKACEHapticType);
-    BOOL notificationLocation = YTKACEInstallHapticHook(notification, @"notificationOccurred:atLocation:",
+    BOOL notificationLocation = YTKACEInstallHapticHook(notification, @"notificationOccurred:atLocation:", [type stringByAppendingString:point],
                                                         (IMP)YTKACEHapticTypeLocation);
-    BOOL canvasAlignment = YTKACEInstallHapticHook(canvas, @"alignmentOccurredAtLocation:",
+    BOOL canvasAlignment = YTKACEInstallHapticHook(canvas, @"alignmentOccurredAtLocation:", point,
                                                    (IMP)YTKACEHapticLocation);
-    BOOL canvasPath = YTKACEInstallHapticHook(canvas, @"pathCompletedAtLocation:", (IMP)YTKACEHapticLocation);
+    BOOL canvasPath = YTKACEInstallHapticHook(canvas, @"pathCompletedAtLocation:", point, (IMP)YTKACEHapticLocation);
     YTKACEDownloadLog(@"haptics", @"hooks impact=%d/%d/%d/%d selection=%d/%d notification=%d/%d canvas=%d/%d",
                       impactPlain, impactIntensity, impactLocation, impactBoth, selectionPlain, selectionLocation,
                       notificationPlain, notificationLocation, canvasAlignment, canvasPath);
+    return impactPlain || impactIntensity || impactLocation || impactBoth || selectionPlain ||
+        selectionLocation || notificationPlain || notificationLocation || canvasAlignment || canvasPath;
 }

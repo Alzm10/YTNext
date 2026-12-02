@@ -89,6 +89,17 @@ jobs:
             -framework Foundation -framework CoreFoundation Tests/test_backup_transaction.m \
             Tweak/Features/Downloads/BackupRestoreTransaction.m -o "$fixture_dir/test-transaction"
           "$fixture_dir/test-transaction"
+      - name: Test runtime compatibility with owned Objective-C classes
+        if: ${{ !cancelled() && matrix.revision == 'candidate' }}
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+        run: |
+          fixture_dir="$(mktemp -d)"
+          trap 'rm -rf "$fixture_dir"' EXIT
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation Tests/test_module_registry.m Tweak/Runtime/ModuleRegistry.m \
+            -o "$fixture_dir/test-modules"
+          "$fixture_dir/test-modules"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:
@@ -97,4 +108,4 @@ jobs:
           python3 Tools/compile_ios_sources.py --analyze \
             Tweak/Runtime/StartupRecovery.mm Tweak/Settings/YTNextRecoveryController.mm \
             Tweak/Settings/SettingsEntry.mm Tweak/Features/Downloads/YTKACEBackupManager.mm \
-            Tweak/Features/Downloads/BackupRestoreTransaction.m
+            Tweak/Features/Downloads/BackupRestoreTransaction.m Tweak/Runtime/ModuleRegistry.m

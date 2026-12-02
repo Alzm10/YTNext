@@ -9,6 +9,7 @@ LIBRARY_NAME = YTKACE
 YTKACE_FILES = \
 	Tweak/Entry.mm \
 	Tweak/Runtime/Hooking.mm \
+	Tweak/Runtime/ModuleRegistry.m \
 	Tweak/Runtime/Availability.mm \
 	Tweak/Runtime/StartupRecovery.mm \
 	Tweak/Runtime/Preferences.mm \
