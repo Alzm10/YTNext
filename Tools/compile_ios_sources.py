@@ -33,7 +33,7 @@ def run_link(command: list[str], output: Path) -> None:
     print(f"Linking {output.name}", flush=True)
     try:
         subprocess.run(command, cwd=ROOT, check=True)
-        subprocess.run(["xcrun", "lipo", "-verify_arch", "arm64", str(output)], check=True)
+        subprocess.run(["xcrun", "lipo", str(output), "-verify_arch", "arm64"], check=True)
         subprocess.run(["xcrun", "vtool", "-show-build", str(output)], check=True)
         subprocess.run(["xcrun", "otool", "-L", str(output)], check=True)
     except subprocess.CalledProcessError as exc:
@@ -55,7 +55,7 @@ def link_sources(makefile: str, common: list[str], objects: list[Path]) -> None:
         raise ValueError("Expected Makefile framework, system library and static archive inputs")
     for archive in archives:
         print(f"Checking arm64 archive {archive.relative_to(ROOT)}", flush=True)
-        subprocess.run(["xcrun", "lipo", "-verify_arch", "arm64", str(archive)], check=True)
+        subprocess.run(["xcrun", "lipo", str(archive), "-verify_arch", "arm64"], check=True)
 
     arguments = [clangxx, *common[1:5], "-Wl,-fatal_warnings"]
     dylib = objects[0].parent / "YTKACE.dylib"
