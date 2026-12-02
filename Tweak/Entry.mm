@@ -1,9 +1,12 @@
 #import "YTKACE.h"
 #import "Features/Downloads/SABRDownloader.h"
+#import "Features/Downloads/BackupRestoreTransaction.h"
 #import "Features/Downloads/DownloadLog.h"
 #import "Features/SponsorBlock/DeArrow.h"
 #import "Runtime/Preferences.h"
 #import "Runtime/StartupRecovery.h"
+#import "Runtime/Localization.h"
+#import "UI/Notice.h"
 
 #import <UIKit/UIKit.h>
 
@@ -76,18 +79,63 @@ static void YTKACEInstallModules(void) {
     YTKACEInstallNativeSettingsHooks();
 }
 
+static void YTNextCompleteStartup(void) {
+    YTKACERegisterDefaults();
+    if (YTNextStartupSafeMode()) {
+        YTKACEInstallSettingsEntryHooks();
+        return;
+    }
+    YTKACEClearDownloadLog();
+    YTKACEPerformStartupMaintenance();
+    YTKACEScheduleFirstLaunch();
+    YTKACEInstallModules();
+}
+
+static void YTNextShowRestoreNotice(NSString *message) {
+    if (message.length == 0) return;
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+        YTKACEShowNotice(YTKACELocalized(message));
+        return;
+    }
+    __block id observer;
+    observer = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *notification) {
+            [NSNotificationCenter.defaultCenter removeObserver:observer];
+            observer = nil;
+            YTKACEShowNotice(YTKACELocalized(message));
+        }];
+}
+
 __attribute__((constructor))
 static void YTKACEEntryPoint(void) {
     @autoreleasepool {
         YTNextBeginStartup();
-        YTKACERegisterDefaults();
-        if (YTNextStartupSafeMode()) {
-            YTKACEInstallSettingsEntryHooks();
+        NSURL *workspace = YTNextRestoreWorkspace();
+        if (!YTNextRestoreIsPending(workspace)) {
+            YTNextCompleteStartup();
             return;
         }
-        YTKACEClearDownloadLog();
-        YTKACEPerformStartupMaintenance();
-        YTKACEScheduleFirstLaunch();
-        YTKACEInstallModules();
+
+        // Resolve a prior transaction before starting modules that use the library.
+        BOOL allowQueuedRestore = !YTNextStartupSafeMode();
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSString *notice = nil;
+            NSError *error = nil;
+            NSURL *library = [YTKACEStorageRootURL() URLByAppendingPathComponent:@"Downloads"
+                                                                    isDirectory:YES];
+            BOOL restored = YTNextFinishPendingRestore(workspace, library,
+                NSBundle.mainBundle.bundleIdentifier, allowQueuedRestore, &notice, &error);
+            BOOL pending = YTNextRestoreIsPending(workspace);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                BOOL blocked = !restored && pending;
+                YTNextSetRestoreStartupState(blocked, restored && !pending);
+                YTNextCompleteStartup();
+                if (blocked) {
+                    YTNextShowRestoreNotice(@"Restore recovery needs attention. Reopen the app to retry.");
+                } else {
+                    YTNextShowRestoreNotice(notice ?: error.localizedDescription);
+                }
+            });
+        });
     }
 }

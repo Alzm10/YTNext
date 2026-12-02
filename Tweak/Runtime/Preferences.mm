@@ -440,12 +440,15 @@ NSUInteger YTKACEPurgeSystemCaches(void) {
     return freed;
 }
 
+NSURL *YTKACEStorageRootURL(void) {
+    NSURL *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory
+        inDomains:NSUserDomainMask].firstObject;
+    return [documents URLByAppendingPathComponent:@"YTKACE" isDirectory:YES];
+}
+
 NSURL *YTKACEApplicationSupportDirectory(void) {
     NSFileManager *manager = NSFileManager.defaultManager;
-    NSURL *documents = [manager URLsForDirectory:NSDocumentDirectory
-                                        inDomains:NSUserDomainMask].firstObject;
-    NSURL *directory = [documents URLByAppendingPathComponent:@"YTKACE"
-                                                   isDirectory:YES];
+    NSURL *directory = YTKACEStorageRootURL();
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         NSURL *support = [manager URLsForDirectory:NSApplicationSupportDirectory

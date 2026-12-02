@@ -1221,8 +1221,8 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
                 for (NSURL *URL in scoped) [URL stopAccessingSecurityScopedResource];
                 self->_restoreRunning = NO;
                 [self setBackupProgressVisible:NO message:nil];
-                [self showResult:error == nil ? YTKACELocalized(@"Backup Restored") : YTKACELocalized(@"Restore Failed")
-                          message:error.localizedDescription];
+                [self showResult:error == nil ? YTKACELocalized(@"Restore Scheduled") : YTKACELocalized(@"Restore Failed")
+                    message:error.localizedDescription ?: YTKACELocalized(@"Close and reopen the app to finish restoring this backup.")];
             }];
         _pickerMode = 0;
         return;
@@ -1388,12 +1388,24 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
 - (void)beginRestore {
     if (_restoreRunning) return;
-    _pickerMode = 1;
-    UTType *zip = [UTType typeWithFilenameExtension:@"zip"] ?: UTTypeData;
-    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
-        initForOpeningContentTypes:@[zip] asCopy:YES];
-    picker.delegate = self;
-    [self presentViewController:picker animated:YES completion:nil];
+    UIAlertController *confirmation = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Restore")
+        message:YTKACELocalized(@"The backup can replace your YTNext preferences and add media after restarting. If existing media has the same name and different contents, the restore will stop.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    [confirmation addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel")
+        style:UIAlertActionStyleCancel handler:nil]];
+    __weak YTKACEOptionsController *weakSelf = self;
+    [confirmation addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Choose Backup")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            YTKACEOptionsController *controller = weakSelf;
+            if (controller == nil) return;
+            controller->_pickerMode = 1;
+            UTType *zip = [UTType typeWithFilenameExtension:@"zip"] ?: UTTypeData;
+            UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+                initForOpeningContentTypes:@[zip] asCopy:YES];
+            picker.delegate = controller;
+            [controller presentViewController:picker animated:YES completion:nil];
+        }]];
+    [self presentViewController:confirmation animated:YES completion:nil];
 }
 
 - (void)beginImportForCategory:(NSString *)category {

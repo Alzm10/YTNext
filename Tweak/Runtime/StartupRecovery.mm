@@ -9,6 +9,7 @@ static NSURL *YTNextLaunchStateURL;
 static YTNextStartupState YTNextLaunchState;
 static BOOL YTNextIsSafeLaunch;
 static BOOL YTNextLaunchStorageAvailable;
+static NSString *YTNextRestoreStartupStatus = @"None";
 static id YTNextActiveObserver;
 static id YTNextBackgroundObserver;
 
@@ -98,6 +99,12 @@ void YTNextBeginStartup(void) {
     });
 }
 
+void YTNextSetRestoreStartupState(BOOL blocked, BOOL finished) {
+    NSCAssert(NSThread.isMainThread, @"Startup recovery updates require the main thread");
+    YTNextRestoreStartupStatus = blocked ? @"Recovery required" : (finished ? @"Finished" : @"Pending or failed");
+    if (blocked) YTNextIsSafeLaunch = YES;
+}
+
 BOOL YTNextStartupSafeMode(void) {
     return YTNextIsSafeLaunch;
 }
@@ -120,9 +127,9 @@ NSString *YTNextStartupReport(void) {
     NSCAssert(NSThread.isMainThread, @"Launch diagnostics require the main thread");
     return [NSString stringWithFormat:
         @"YTNext launch report\nSchema: 1\nSafe mode: %@\nNext launch safe mode: %@\n"
-         @"Interrupted startups: %u\nStorage available: %@",
+         @"Interrupted startups: %u\nStorage available: %@\nRestore: %@",
         YTNextIsSafeLaunch ? @"yes" : @"no",
         YTNextNextLaunchSafeMode() ? @"yes" : @"no",
         YTNextLaunchState.interruptedLaunches,
-        YTNextLaunchStorageAvailable ? @"yes" : @"no"];
+        YTNextLaunchStorageAvailable ? @"yes" : @"no", YTNextRestoreStartupStatus];
 }

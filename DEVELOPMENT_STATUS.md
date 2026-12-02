@@ -12,7 +12,7 @@ Last reviewed December 2, 2026. Current foundation work starts from `2e97fd5ed77
 
 The [backlog](docs/BACKLOG.md) identifies acceptance criteria and dependencies. The active risks are authorization and licensing for inherited features, reliable native validation, privacy on startup, and file and settings restore safety.
 
-Launch recovery, initial interface branding and backup namespace checks are implemented on `develop`. The portable startup-state fixture passes. The Apple Foundation backup-settings fixture passed on the Intel runner. Recovery has a UIKit fallback when both settings hooks are unavailable. No device behavior is verified. Stored ZIP and ZIP64 preflight, bounded extraction and CRC verification are implemented. The expanded archive fixture awaits CI. A whole-library transaction and launch-time rollback remain open.
+Launch recovery, initial interface branding and backup namespace checks are implemented on `develop`. The portable startup-state fixture passes. The Apple Foundation backup-settings fixture passed on the Intel runner. Recovery has a UIKit fallback when both settings hooks are unavailable. No device behavior is verified. Stored ZIP and ZIP64 preflight, bounded extraction and CRC verification are implemented. The expanded archive metadata fixture passed on macOS. Restart-based whole-library exchange and journaled settings recovery are implemented and await native fixture and device verification.
 
 The source-only workflow now includes deterministic component hashes, a source SBOM, checksums, a changelog helper, a redacted secret scan, an FFmpeg advisory query and scoped Apple Clang analysis. A version-level advisory match is a review candidate. Binary dependency release approval and source/relink requirements remain open.
 

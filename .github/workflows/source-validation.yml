@@ -61,7 +61,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Compile Objective-C and Objective-C++ for iPhoneOS
+      - name: Compile and link iPhoneOS targets
         env:
           TARGET_REVISION: ${{ matrix.revision }}
           DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
@@ -85,6 +85,10 @@ jobs:
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation Tests/test_backup_settings.m -o "$fixture_dir/test-backup"
           "$fixture_dir/test-backup"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation -framework CoreFoundation Tests/test_backup_transaction.m \
+            Tweak/Features/Downloads/BackupRestoreTransaction.m -o "$fixture_dir/test-transaction"
+          "$fixture_dir/test-transaction"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:
@@ -92,4 +96,5 @@ jobs:
         run: |
           python3 Tools/compile_ios_sources.py --analyze \
             Tweak/Runtime/StartupRecovery.mm Tweak/Settings/YTNextRecoveryController.mm \
-            Tweak/Settings/SettingsEntry.mm Tweak/Features/Downloads/YTKACEBackupManager.mm
+            Tweak/Settings/SettingsEntry.mm Tweak/Features/Downloads/YTKACEBackupManager.mm \
+            Tweak/Features/Downloads/BackupRestoreTransaction.m

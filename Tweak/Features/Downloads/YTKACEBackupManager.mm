@@ -1,5 +1,6 @@
 #import "YTKACEBackupManager.h"
 #import "BackupSettingsValidation.h"
+#import "BackupRestoreTransaction.h"
 #import "BackupArchiveValidation.h"
 #import "DownloadLog.h"
 #import "../../Runtime/Preferences.h"
@@ -103,29 +104,6 @@ static NSDictionary *YTKACEBackupSettings(void) {
     YTKACEDownloadLog(@"backup", @"captured %lu settings",
                       (unsigned long)settings.count);
     return settings;
-}
-
-static void YTKACEApplyBackupSettings(NSDictionary *settings) {
-    if (settings == nil) return;
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    // A restore replaces YTKACE's settings: ones the backup doesn't have go
-    // back to their defaults instead of staying as they were.
-    NSUInteger cleared = 0;
-    for (NSString *key in [defaults dictionaryRepresentation].allKeys) {
-        if (YTNextBackupOwnsPreferenceKey(key) && settings[key] == nil) {
-            [defaults removeObjectForKey:key];
-            cleared++;
-        }
-    }
-    __block NSUInteger applied = 0;
-    [settings enumerateKeysAndObjectsUsingBlock:^(NSString *key, id value, BOOL *stop) {
-        (void)stop;
-        [defaults setObject:value forKey:key];
-        applied++;
-    }];
-    [defaults synchronize];
-    YTKACEDownloadLog(@"backup", @"restored %lu of %lu settings, cleared %lu",
-                      (unsigned long)applied, (unsigned long)settings.count, (unsigned long)cleared);
 }
 
 static uint32_t YTKACECRCAndSize(NSURL *URL, uint64_t *size, NSError **error) {
@@ -394,6 +372,10 @@ static NSArray<NSDictionary *> *YTKACEBackupEntries(BOOL includeDownloads, NSURL
         if (!regular.boolValue) continue;
         NSString *relative = YTKACERelativePath(URL, downloads);
         NSString *name = relative.length ? [@"Downloads" stringByAppendingPathComponent:relative] : nil;
+        if (name == nil) {
+            if (error) *error = YTKACEBackupError(10, @"The media file is outside the backup library.");
+            return nil;
+        }
         NSData *encoded = [name dataUsingEncoding:NSUTF8StringEncoding];
         NSString *target = encoded.length <= 4096 ? YTNextBackupArchivePath(encoded) : nil;
         if (target == nil || !YTNextZipRecordPath(target, files, directories)) {
@@ -489,63 +471,6 @@ static BOOL YTKACEExtractStoredZip(NSURL *URL, NSURL *destination, NSError **err
     return [input closeAndReturnError:error];
 }
 
-static BOOL YTKACERestoreDownloads(NSURL *source, NSURL *destination, NSError **error) {
-    NSFileManager *manager = NSFileManager.defaultManager;
-    __block NSError *enumerationError = nil;
-    NSDirectoryEnumerator<NSURL *> *items = [manager enumeratorAtURL:source
-        includingPropertiesForKeys:@[NSURLIsDirectoryKey] options:0
-        errorHandler:^BOOL(NSURL *URL, NSError *failure) {
-            (void)URL;
-            enumerationError = failure;
-            return NO;
-        }];
-    for (NSURL *URL in items) {
-        NSNumber *directory = nil;
-        [URL getResourceValue:&directory forKey:NSURLIsDirectoryKey error:nil];
-        if (directory.boolValue) continue;
-        NSString *relative = YTKACERelativePath(URL, source);
-        NSArray<NSString *> *components = relative.pathComponents;
-        NSUInteger categoryIndex = NSNotFound;
-        NSString *category = nil;
-        for (NSUInteger index = 0; index < components.count; index++) {
-            for (NSString *candidate in @[@"Video", @"Audio", @"Shorts"]) {
-                if ([components[index] caseInsensitiveCompare:candidate] == NSOrderedSame) {
-                    categoryIndex = index;
-                    category = candidate;
-                    break;
-                }
-            }
-            if (categoryIndex != NSNotFound) break;
-        }
-        if (categoryIndex == NSNotFound || categoryIndex + 1 >= components.count) continue;
-        NSURL *target = [destination URLByAppendingPathComponent:category isDirectory:YES];
-        for (NSUInteger index = categoryIndex + 1; index < components.count; index++) {
-            target = [target URLByAppendingPathComponent:components[index]];
-        }
-        if (![manager createDirectoryAtURL:target.URLByDeletingLastPathComponent
-               withIntermediateDirectories:YES attributes:nil error:error]) return NO;
-        BOOL isDirectory = NO;
-        if ([manager fileExistsAtPath:target.path isDirectory:&isDirectory]) {
-            if (isDirectory) {
-                if (error != NULL) *error = YTKACEBackupError(16,
-                    @"A restored file conflicts with an existing library folder");
-                return NO;
-            }
-            if (![manager replaceItemAtURL:target withItemAtURL:URL
-                backupItemName:nil options:NSFileManagerItemReplacementUsingNewMetadataOnly
-                resultingItemURL:NULL error:error]) return NO;
-        } else if (![manager moveItemAtURL:URL toURL:target error:error]) {
-            return NO;
-        }
-    }
-    if (enumerationError != nil || items == nil) {
-        if (error != NULL) *error = enumerationError ?:
-            YTKACEBackupError(17, @"The restored library could not be read");
-        return NO;
-    }
-    return YES;
-}
-
 static dispatch_queue_t YTNextBackupQueue(void) {
     static dispatch_queue_t queue;
     static dispatch_once_t once;
@@ -609,44 +534,49 @@ static dispatch_queue_t YTNextBackupQueue(void) {
                   completion:(YTKACEBackupRestoreCompletion)completion {
     dispatch_async(YTNextBackupQueue(), ^{
         NSFileManager *manager = NSFileManager.defaultManager;
+        NSURL *workspace = YTNextRestoreWorkspace();
+        NSURL *incoming = [workspace URLByAppendingPathComponent:@"Incoming" isDirectory:YES];
         NSError *error = nil;
-        NSURL *temporary = [YTKACEApplicationSupportDirectory()
-            URLByAppendingPathComponent:[@"Restore-" stringByAppendingString:NSUUID.UUID.UUIDString]
-                             isDirectory:YES];
-        if ([manager createDirectoryAtURL:temporary withIntermediateDirectories:NO
-            attributes:@{NSFilePosixPermissions: @0700} error:&error] &&
-            YTKACEExtractStoredZip(URL, temporary, &error)) {
-            NSURL *settingsURL = [temporary URLByAppendingPathComponent:@"SettingsBackup.plist"];
-            NSDictionary *settings = nil;
-            if ([manager fileExistsAtPath:settingsURL.path]) {
-                settings = [NSDictionary dictionaryWithContentsOfURL:settingsURL];
-                if (!YTNextBackupSettingsAreValid(settings)) {
-                    error = YTKACEBackupError(15,
-                        YTKACELocalized(@"The backup has invalid or non-YTNext settings"));
+        if (YTNextRestoreIsPending(workspace)) {
+            error = YTKACEBackupError(16, @"A restore is already scheduled. Reopen the app to finish it.");
+        } else {
+            BOOL hasJournal = NO;
+            @try {
+                // An unfinished extraction never publishes a journal or changes the live library.
+                struct stat info;
+                if (lstat(workspace.fileSystemRepresentation, &info) == 0 &&
+                    ![manager removeItemAtURL:workspace error:&error]) {
+                    dispatch_async(dispatch_get_main_queue(), ^{ completion(error); });
+                    return;
                 }
-            }
-            if (error == nil) {
-                NSURL *restoredDownloads = [temporary URLByAppendingPathComponent:@"Downloads"
-                                                                       isDirectory:YES];
-                NSURL *downloads = [YTKACEApplicationSupportDirectory()
-                    URLByAppendingPathComponent:@"Downloads" isDirectory:YES];
-                if ([manager fileExistsAtPath:restoredDownloads.path]) {
-                    if ([manager createDirectoryAtURL:downloads withIntermediateDirectories:YES
-                                          attributes:nil error:&error]) {
-                        YTKACERestoreDownloads(restoredDownloads, downloads, &error);
+                if ([manager createDirectoryAtURL:workspace withIntermediateDirectories:YES
+                    attributes:@{NSFilePosixPermissions: @0700} error:&error] &&
+                    [manager createDirectoryAtURL:incoming withIntermediateDirectories:NO
+                    attributes:@{NSFilePosixPermissions: @0700} error:&error] &&
+                    YTKACEExtractStoredZip(URL, incoming, &error)) {
+                    NSURL *settings = [incoming URLByAppendingPathComponent:@"SettingsBackup.plist"];
+                    NSURL *downloads = [incoming URLByAppendingPathComponent:@"Downloads" isDirectory:YES];
+                    BOOL hasSettings = [manager fileExistsAtPath:settings.path];
+                    BOOL hasMedia = [manager fileExistsAtPath:downloads.path];
+                    if (hasSettings &&
+                        !YTNextBackupSettingsAreValid([NSDictionary dictionaryWithContentsOfURL:settings])) {
+                        error = YTKACEBackupError(15,
+                            YTKACELocalized(@"The backup has invalid or non-YTNext settings"));
+                    } else {
+                        hasJournal = YTNextQueueRestore(workspace, hasSettings, hasMedia, &error);
                     }
                 }
-                if (error == nil) YTKACEApplyBackupSettings(settings);
+            } @catch (NSException *exception) {
+                error = YTKACEBackupException(exception);
+            }
+            if (!hasJournal && !YTNextRestoreIsPending(workspace)) {
+                [manager removeItemAtURL:workspace error:nil];
+            }
+            if (!hasJournal && error == nil) {
+                error = YTKACEBackupError(17, @"The backup could not be staged for restoration.");
             }
         }
-        [manager removeItemAtURL:temporary error:nil];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (error == nil) {
-                [NSNotificationCenter.defaultCenter
-                    postNotificationName:@"YTKACEDownloadLibraryChanged" object:nil];
-            }
-            completion(error);
-        });
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(error); });
     });
 }
 

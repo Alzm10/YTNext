@@ -1251,3 +1251,13 @@ Licensed under CC BY-NC-SA 4.0.";
 "The backup has invalid or non-YTNext settings" = "The backup has invalid or non-YTNext settings";
 "Use Normal Mode Next Launch" = "Use Normal Mode Next Launch";
 "Use Safe Mode Next Launch" = "Use Safe Mode Next Launch";
+
+
+/* Transactional backup restore */
+"Restore Scheduled" = "Restore Scheduled";
+"Choose Backup" = "Choose Backup";
+"Close and reopen the app to finish restoring this backup." = "Close and reopen the app to finish restoring this backup.";
+"The backup can replace your YTNext preferences and add media after restarting. If existing media has the same name and different contents, the restore will stop." = "The backup can replace your YTNext preferences and add media after restarting. If existing media has the same name and different contents, the restore will stop.";
+"Backup restoration finished." = "Backup restoration finished.";
+"An interrupted restore was rolled back. Your original library and settings were recovered." = "An interrupted restore was rolled back. Your original library and settings were recovered.";
+"Restore recovery needs attention. Reopen the app to retry." = "Restore recovery needs attention. Reopen the app to retry.";
