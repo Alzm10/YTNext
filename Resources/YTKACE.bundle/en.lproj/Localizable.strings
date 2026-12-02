@@ -1335,3 +1335,6 @@ Licensed under CC BY-NC-SA 4.0.";
 "Favorites is full. Remove a favorite to add another." = "Favorites is full. Remove a favorite to add another.";
 "Press and hold a setting to add it to Favorites." = "Press and hold a setting to add it to Favorites.";
 "Changes you make in Settings appear here." = "Changes you make in Settings appear here.";
+"OLED Module" = "OLED Module";
+"Enable OLED Module Next Launch" = "Enable OLED Module Next Launch";
+"Allows OLED appearance hooks to load after restarting." = "Allows OLED appearance hooks to load after restarting.";

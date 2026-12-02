@@ -25,7 +25,7 @@ BOOL YTKACEQueueHasItems(void);
 BOOL YTKACEQueueOwnsCurrentVideo(void);
 NSString * _Nullable YTKACELastVideoID(void);
 void YTKACEInstallGlobalDownloadMiniPlayer(void);
-void YTKACEInstallOLEDHooks(void);
+BOOL YTKACEInstallOLEDHooks(void);
 void YTKACEInstallStartupHooks(void);
 void YTKACEInstallPremiumLogoHooks(void);
 void YTKACEInstallBackgroundPlaybackHooks(void);

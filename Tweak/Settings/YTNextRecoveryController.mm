@@ -7,6 +7,7 @@
 
 #include <libavutil/ffversion.h>
 
+static NSString *const OLEDModulePreference = @"YTKACE.Preference.Module.OLEDEnabled";
 static NSString *const HapticsPreference = @"YTKACE.Preference.Module.HapticsEnabled";
 
 typedef NS_ENUM(NSInteger, YTNextHealthSection) {
@@ -59,10 +60,11 @@ static NSString *YTNextHealthReport(void) {
         [@"Search history suppression preference: " stringByAppendingString:YTNextPrivacyFlag(@"YTKACE.Preference.Privacy.SearchHistoryDisabled")],
         [@"Settings recovery: " stringByAppendingString:YTNextStatus(@"settings.recovery")],
         [@"Haptics module: " stringByAppendingString:YTNextStatus(@"interface.haptics")],
+        [@"OLED module: " stringByAppendingString:YTNextStatus(@"appearance.oled")],
         @"Verification: Development build. Physical-device compatibility pending. Module status covers managed modules."
     ]];
     NSDictionary *snapshot = YTNextModuleSnapshot();
-    for (NSString *identifier in @[@"settings.recovery", @"interface.haptics"]) {
+    for (NSString *identifier in @[@"settings.recovery", @"interface.haptics", @"appearance.oled"]) {
         NSString *fault = snapshot[identifier][@"fault"];
         if (fault != nil) [lines addObject:[NSString stringWithFormat:@"%@ fault: %@", identifier, fault]];
     }
@@ -113,7 +115,9 @@ static NSString *YTNextHealthReport(void) {
         @[
             @[@"Settings Recovery", YTNextStatus(@"settings.recovery")],
             @[@"Haptics Module", YTNextStatus(@"interface.haptics")],
-            @[@"Enable Haptics Module Next Launch", @"Allows YTNext to manage haptics after restarting."]
+            @[@"Enable Haptics Module Next Launch", @"Allows YTNext to manage haptics after restarting."],
+            @[@"OLED Module", YTNextStatus(@"appearance.oled")],
+            @[@"Enable OLED Module Next Launch", @"Allows OLED appearance hooks to load after restarting."]
         ],
         @[
             @[@"Available Local Storage", space],
@@ -161,17 +165,23 @@ static NSString *YTNextHealthReport(void) {
     cell.selectionStyle = action ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     cell.accessoryView = nil;
     cell.accessoryType = action ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
-    if (indexPath.section == YTNextHealthModules && indexPath.row == 2) {
+    if (indexPath.section == YTNextHealthModules && (indexPath.row == 2 || indexPath.row == 4)) {
+        BOOL oledModule = indexPath.row == 4;
         UISwitch *toggle = [UISwitch new];
-        id value = YTKACEPreferenceObject(HapticsPreference);
+        id value = YTKACEPreferenceObject(oledModule ? OLEDModulePreference : HapticsPreference);
         toggle.on = value == nil || ([value isKindOfClass:NSNumber.class] && [value boolValue]);
         toggle.accessibilityLabel = content.text;
-        [toggle addTarget:self action:@selector(updateHaptics:) forControlEvents:UIControlEventValueChanged];
+        [toggle addTarget:self action:(oledModule ? @selector(updateOLEDModule:) : @selector(updateHaptics:))
+            forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;
     }
     BOOL oled = !YTNextStartupSafeMode() && YTKACEOLEDActive(self.traitCollection);
     cell.backgroundColor = oled ? UIColor.blackColor : UIColor.secondarySystemGroupedBackgroundColor;
     return cell;
+}
+
+- (void)updateOLEDModule:(UISwitch *)sender {
+    YTKACESetPreferenceObject(OLEDModulePreference, @(sender.isOn));
 }
 
 - (void)updateHaptics:(UISwitch *)sender {

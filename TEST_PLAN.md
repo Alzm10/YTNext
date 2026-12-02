@@ -31,3 +31,5 @@ The bookmark fixture creates owned timestamp records, searches title and note te
 Verify settings organization with an isolated defaults domain. Test malformed lists, duplicate keys, ordering, capacity and no-op edits. On device, add and remove a favorite from an options or search result page by long press and with VoiceOver, reopen both settings entries, change an option, and check that its shortcut opens the original settings page.
 
 The offline transcript fixture checks payload field minimization, empty and oversized selections, invalid endpoints, and consent rejection for a different request or provider, a changed endpoint and receipt reuse. Provider transport and Keychain access require separate owned-device tests.
+
+Verify the OLED installer on an authorized host in normal and safe mode. On a supported host, switch OLED appearance in ordinary settings, then disable the OLED hook module for the next launch and confirm that its status and the saved appearance choice persist separately.

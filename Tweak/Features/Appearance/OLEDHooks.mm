@@ -1,5 +1,6 @@
 #import "../../YTKACE.h"
 #import "../../Runtime/Hooking.h"
+#import "../../Runtime/ModuleRegistry.h"
 #import "../../Runtime/Preferences.h"
 #import "../Interface/NavigationVisibility.h"
 
@@ -103,9 +104,10 @@ static void YTKACEAppTraitChanged(UIViewController *receiver,
     });
 }
 
-static void YTKACEInstallColorHook(NSString *className,
+static BOOL YTKACEInstallColorHook(NSString *className,
                                    NSString *selectorName,
                                    BOOL classMethod) {
+    if (!YTNextMethodMatches(className, selectorName, classMethod, "@@:")) return NO;
     IMP original = NULL;
     BOOL installed = classMethod
         ? YTKACEInstallClassHook(className,
@@ -116,9 +118,7 @@ static void YTKACEInstallColorHook(NSString *className,
                                    selectorName,
                                    (IMP)YTKACEOLEDColor,
                                    &original);
-    if (!installed || original == NULL) {
-        return;
-    }
+    if (!installed || original == NULL) return NO;
     NSString *key = [NSString stringWithFormat:@"%@|%@|%@",
                      classMethod ? @"+" : @"-",
                      className,
@@ -126,6 +126,7 @@ static void YTKACEInstallColorHook(NSString *className,
     if (YTKACEOLEDOriginals[key] == nil) {
         YTKACEOLEDOriginals[key] = YTKACEOLEDValue(original);
     }
+    return YES;
 }
 
 static void YTKACECollectQualityLabels(UIView *view,
@@ -219,14 +220,21 @@ static void YTKACEQualitySheetDidAppear(id receiver, SEL selector, BOOL animated
     });
 }
 
-void YTKACEInstallOLEDHooks(void) {
+static BOOL YTNextInstallOLEDControllerHook(NSString *className, NSString *selector,
+                                             const char *types, IMP hook, IMP *original) {
+    return YTNextMethodMatches(className, selector, NO, types) &&
+        YTKACEInstallInstanceHook(className, selector, hook, original);
+}
+
+BOOL YTKACEInstallOLEDHooks(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         YTKACEOLEDOriginals = [NSMutableDictionary dictionary];
     });
 
+    NSUInteger installed = 0;
     for (NSString *selector in @[@"black0", @"black1", @"black2", @"black3", @"black4"]) {
-        YTKACEInstallColorHook(@"YTColor", selector, YES);
+        installed += YTKACEInstallColorHook(@"YTColor", selector, YES);
     }
 
     NSArray<NSString *> *paletteSelectors = @[
@@ -247,21 +255,17 @@ void YTKACEInstallOLEDHooks(void) {
         @"elevatedBackgroundColor"
     ];
     for (NSString *selector in paletteSelectors) {
-        YTKACEInstallColorHook(@"YTCommonColorPalette", selector, NO);
-        YTKACEInstallColorHook(@"YTCommonColorPalette", selector, YES);
+        installed += YTKACEInstallColorHook(@"YTCommonColorPalette", selector, NO);
+        installed += YTKACEInstallColorHook(@"YTCommonColorPalette", selector, YES);
     }
 
-    YTKACEInstallInstanceHook(@"YTActionSheetDialogViewController",
-                              @"viewDidAppear:",
-                              (IMP)YTKACEQualitySheetDidAppear,
-                              &OriginalQualitySheetDidAppear);
-    YTKACEInstallInstanceHook(@"YTAppViewController",
-                              @"traitCollectionDidChange:",
-                              (IMP)YTKACEAppTraitChanged,
-                              &OriginalAppTraitChanged);
-    YTKACEInstallInstanceHook(@"YTAppViewController",
-                              @"preferredStatusBarStyle",
-                              (IMP)YTKACEAppStatusBarStyle,
-                              &OriginalAppStatusBarStyle);
-
+    NSString *appearanceSignature = [NSString stringWithFormat:@"v@:%s", @encode(BOOL)];
+    installed += YTNextInstallOLEDControllerHook(@"YTActionSheetDialogViewController", @"viewDidAppear:",
+        appearanceSignature.UTF8String, (IMP)YTKACEQualitySheetDidAppear, &OriginalQualitySheetDidAppear);
+    installed += YTNextInstallOLEDControllerHook(@"YTAppViewController", @"traitCollectionDidChange:",
+        "v@:@", (IMP)YTKACEAppTraitChanged, &OriginalAppTraitChanged);
+    NSString *statusBarSignature = [NSString stringWithFormat:@"%s@:", @encode(NSInteger)];
+    installed += YTNextInstallOLEDControllerHook(@"YTAppViewController", @"preferredStatusBarStyle",
+        statusBarSignature.UTF8String, (IMP)YTKACEAppStatusBarStyle, &OriginalAppStatusBarStyle);
+    return installed != 0;
 }

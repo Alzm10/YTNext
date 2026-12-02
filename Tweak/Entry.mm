@@ -19,6 +19,7 @@ NSString * const YTKACEVersion = @YTKACE_VERSION_STRING;
 NSString * const YTNextDisplayVersion = @"1.0 development";
 
 static NSString *const YTNextRecoveryModuleID = @"settings.recovery";
+static NSString *const YTNextOLEDModuleID = @"appearance.oled";
 static NSString *const YTNextHapticsModuleID = @"interface.haptics";
 
 static YTNextModuleRegistry *YTNextRegisterStartupModules(BOOL safeMode) {
@@ -36,6 +37,15 @@ static YTNextModuleRegistry *YTNextRegisterStartupModules(BOOL safeMode) {
             YTNextMethodMatches(@"UISelectionFeedbackGenerator", @"selectionChanged", NO, "v@:");
     };
     [registry registerModule:haptics];
+    YTNextModule *oled = [[YTNextModule alloc] initWithIdentifier:YTNextOLEDModuleID
+        initialize:^{ return YTKACEInstallOLEDHooks(); }];
+    oled.preferenceKey = @"YTKACE.Preference.Module.OLEDEnabled";
+    oled.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
+    oled.compatible = ^BOOL{
+        return NSClassFromString(@"YTColor") != Nil || NSClassFromString(@"YTCommonColorPalette") != Nil ||
+            NSClassFromString(@"YTActionSheetDialogViewController") != Nil || NSClassFromString(@"YTAppViewController") != Nil;
+    };
+    [registry registerModule:oled];
     return registry;
 }
 
@@ -46,7 +56,7 @@ static void YTKACEInstallModules(YTNextModuleRegistry *registry) {
     YTKACEInstallPromoHooks();
     YTKACEInstallSponsorBlockHooks();
     YTKACEInstallDeArrow();
-    YTKACEInstallOLEDHooks();
+    [registry initializeModule:YTNextOLEDModuleID];
     YTKACEInstallStartupHooks();
     YTKACEInstallPremiumLogoHooks();
     YTKACEInstallBackgroundPlaybackHooks();
@@ -109,6 +119,7 @@ static void YTNextCompleteStartup(void) {
     if (safeMode) {
         [registry initializeModule:YTNextRecoveryModuleID];
         [registry initializeModule:YTNextHapticsModuleID];
+        [registry initializeModule:YTNextOLEDModuleID];
         return;
     }
     YTKACEClearDownloadLog();
