@@ -1,0 +1,409 @@
+kind,ref,status,area,verification,url
+issue,1,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/1
+issue,2,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/2
+issue,3,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/3
+issue,4,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/4
+issue,5,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/5
+issue,6,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/6
+issue,7,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/7
+issue,9,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/9
+issue,10,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/10
+issue,11,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/11
+issue,12,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/12
+issue,13,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/13
+issue,14,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/14
+issue,15,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/15
+issue,16,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/16
+issue,17,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/17
+issue,19,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/19
+issue,20,completed,packaging/signing,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/20
+issue,21,completed,appearance/accessibility,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/21
+issue,22,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/22
+issue,23,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/23
+issue,24,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/24
+issue,26,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/26
+issue,27,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/27
+issue,28,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/28
+issue,29,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/29
+issue,30,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/30
+issue,31,open,local-media,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/31
+issue,32,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/32
+issue,34,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/34
+issue,35,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/35
+issue,36,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/36
+issue,37,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/37
+issue,38,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/38
+issue,39,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/39
+issue,40,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/40
+issue,41,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/41
+issue,42,completed,appearance/accessibility,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/42
+issue,43,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/43
+issue,44,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/44
+issue,45,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/45
+issue,46,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/46
+issue,47,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/47
+issue,48,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/48
+issue,49,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/49
+issue,50,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/50
+issue,52,not_planned,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/52
+issue,53,completed,packaging/signing,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/53
+issue,54,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/54
+issue,55,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/55
+issue,56,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/56
+issue,59,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/59
+issue,60,open,external-playback,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/60
+issue,61,open,playback,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/61
+issue,62,reopened,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/62
+issue,63,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/63
+issue,64,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/64
+issue,66,completed,external-playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/66
+issue,67,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/67
+issue,68,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/68
+issue,69,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/69
+issue,70,completed,integrations,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/70
+issue,71,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/71
+issue,72,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/72
+issue,73,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/73
+issue,74,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/74
+issue,76,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/76
+issue,77,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/77
+issue,78,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/78
+issue,79,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/79
+issue,80,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/80
+issue,81,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/81
+issue,83,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/83
+issue,84,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/84
+issue,85,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/85
+issue,86,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/86
+issue,87,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/87
+issue,89,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/89
+issue,90,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/90
+issue,91,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/91
+issue,92,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/92
+issue,93,open,playback,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/93
+issue,94,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/94
+issue,95,completed,integrations,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/95
+issue,96,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/96
+issue,98,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/98
+issue,99,open,local-media,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/99
+issue,100,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/100
+issue,101,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/101
+issue,102,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/102
+issue,103,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/103
+issue,104,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/104
+issue,105,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/105
+issue,106,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/106
+issue,107,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/107
+issue,108,open,appearance/accessibility,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/108
+issue,109,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/109
+issue,110,completed,integrations,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/110
+issue,111,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/111
+issue,112,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/112
+issue,114,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/114
+issue,115,open,playback,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/115
+issue,116,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/116
+issue,117,open,local-media,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/117
+issue,118,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/118
+issue,119,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/119
+issue,120,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/120
+issue,121,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/121
+issue,122,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/122
+issue,123,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/123
+issue,125,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/125
+issue,126,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/126
+issue,127,open,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/127
+issue,128,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/128
+issue,129,open,appearance/accessibility,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/129
+issue,130,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/130
+issue,131,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/131
+issue,133,completed,appearance/accessibility,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/133
+issue,134,completed,external-playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/134
+issue,135,open,appearance/accessibility,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/135
+issue,138,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/138
+issue,139,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/139
+issue,140,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/140
+issue,142,open,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/142
+issue,143,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/143
+issue,146,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/146
+issue,147,reopened,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/147
+issue,149,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/149
+issue,150,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/150
+issue,151,completed,local-media,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/151
+issue,153,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/153
+issue,154,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/154
+issue,155,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/155
+issue,156,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/156
+issue,157,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/157
+issue,158,open,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/158
+issue,159,duplicate,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/159
+issue,160,open,playback,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/160
+issue,161,open,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/161
+issue,162,open,appearance/accessibility,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/162
+issue,163,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/163
+issue,164,completed,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/164
+issue,165,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/165
+issue,166,completed,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/166
+issue,167,open,playback,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/167
+issue,168,completed,local-media,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/168
+issue,169,open,playback,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/169
+issue,170,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/170
+issue,173,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/173
+issue,174,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/174
+issue,177,open,appearance/accessibility,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/177
+issue,178,open,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/178
+issue,185,open,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/185
+issue,186,open,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/186
+issue,187,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/187
+issue,192,completed,local-media,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/192
+issue,193,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/193
+issue,194,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/194
+issue,195,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/195
+issue,196,open,appearance/accessibility,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/196
+issue,197,completed,integrations,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/197
+issue,198,open,packaging/signing,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/198
+issue,199,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/199
+issue,200,open,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/200
+issue,201,completed,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/201
+issue,202,open,playback,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/202
+issue,203,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/203
+issue,204,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/204
+issue,205,open,feed/navigation,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/205
+issue,208,not_planned,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/208
+issue,212,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/212
+issue,213,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/213
+issue,214,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/214
+issue,215,open,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/215
+issue,216,open,now-playing,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/216
+issue,217,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/217
+issue,218,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/218
+issue,219,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/219
+issue,220,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/220
+issue,221,completed,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/221
+issue,222,completed,integrations,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/222
+issue,223,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/223
+issue,225,open,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/225
+issue,226,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/226
+issue,227,open,gestures,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/227
+issue,231,completed,appearance/accessibility,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/231
+issue,232,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/232
+issue,233,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/233
+issue,234,open,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/234
+issue,235,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/235
+issue,236,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/236
+issue,237,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/237
+issue,238,completed,local-media,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/238
+issue,240,open,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/240
+issue,241,open,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/241
+issue,242,open,continue-watching,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/242
+issue,243,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/243
+issue,244,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/244
+issue,245,open,filters,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/245
+issue,246,open,ipad,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/246
+issue,247,open,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/247
+issue,248,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/248
+issue,249,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/249
+issue,250,open,audio-route,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/250
+issue,251,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/251
+issue,252,open,privacy,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/252
+issue,254,open,playlist,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/254
+issue,255,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/255
+issue,256,completed,appearance/accessibility,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/256
+issue,257,open,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/257
+issue,259,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/259
+issue,260,open,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/260
+issue,261,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/261
+issue,262,completed,packaging/signing,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/262
+issue,263,duplicate,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/263
+issue,264,completed,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/264
+issue,265,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/265
+issue,266,open,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/266
+issue,267,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/267
+issue,268,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/268
+issue,269,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/269
+issue,270,open,seek-layout,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/270
+issue,271,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/271
+issue,272,completed,playback,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/272
+issue,273,completed,playback,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/273
+issue,274,open,cast,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/274
+issue,276,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/276
+issue,277,open,local-media,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/277
+issue,278,open,general,reported; baseline reproduction pending,https://github.com/itzzace/ytkace/issues/278
+issue,279,open,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/279
+issue,280,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/280
+issue,282,completed,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/282
+issue,283,reopened,settings-button,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/283
+issue,284,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/284
+issue,287,completed,general,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/287
+issue,290,completed,feed/navigation,feature request; source applicability not reviewed,https://github.com/itzzace/ytkace/issues/290
+issue,291,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/291
+issue,292,open,fullscreen,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/292
+issue,293,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/293
+pull_request,8,closed,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/8
+pull_request,18,closed,local-media,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/18
+pull_request,25,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/25
+pull_request,33,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/33
+pull_request,51,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/51
+pull_request,57,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/57
+pull_request,58,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/58
+pull_request,65,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/65
+pull_request,82,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/82
+pull_request,88,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/88
+pull_request,97,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/97
+pull_request,113,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/113
+pull_request,124,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/124
+pull_request,132,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/132
+pull_request,136,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/136
+pull_request,137,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/137
+pull_request,141,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/141
+pull_request,144,closed,privacy/security,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/144
+pull_request,145,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/145
+pull_request,148,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/148
+pull_request,152,merged,appearance/accessibility,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/152
+pull_request,171,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/171
+pull_request,172,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/172
+pull_request,175,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/175
+pull_request,176,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/176
+pull_request,179,merged,local-media,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/179
+pull_request,180,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/180
+pull_request,181,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/181
+pull_request,182,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/182
+pull_request,183,merged,local-media,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/183
+pull_request,184,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/184
+pull_request,188,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/188
+pull_request,189,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/189
+pull_request,190,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/190
+pull_request,191,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/191
+pull_request,206,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/206
+pull_request,207,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/207
+pull_request,209,merged,appearance/accessibility,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/209
+pull_request,210,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/210
+pull_request,211,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/211
+pull_request,224,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/224
+pull_request,228,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/228
+pull_request,229,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/229
+pull_request,230,merged,appearance/accessibility,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/230
+pull_request,239,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/239
+pull_request,253,closed,packaging/signing,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/253
+pull_request,258,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/258
+pull_request,275,merged,appearance/accessibility,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/275
+pull_request,281,closed,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/281
+pull_request,285,merged,external-playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/285
+pull_request,286,merged,external-playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/286
+pull_request,288,merged,external-playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/288
+pull_request,289,merged,external-playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/289
+release,v1.2.0,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.2.0
+release,v1.1.9,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.9
+release,v1.1.8,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.8
+release,v1.1.7,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.7
+release,v1.1.5,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.5
+release,v1.1.4,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.4
+release,v1.1.3,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.3
+release,v1.1.2,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.2
+release,v1.1.1,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.1
+release,v1.1.0,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.0
+release,v1.0.1,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.0.1
+release,v1.0.0,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.0.0
+release,v0.9.3,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.3
+release,v0.9.2,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.2
+release,v0.9.1,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.1
+release,v0.9.0,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.0
+commit,2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4,upstream,general,source history,https://github.com/itzzace/ytkace/commit/2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4
+commit,1ebee15f5f7dc6db58d2de3f93fdf2f1de16c813,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/1ebee15f5f7dc6db58d2de3f93fdf2f1de16c813
+commit,d907977457a1120116cd05c7ca5696bbddb3f69b,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/d907977457a1120116cd05c7ca5696bbddb3f69b
+commit,d13a2c499120b49ae1e573b7280ca4b377ccd36c,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/d13a2c499120b49ae1e573b7280ca4b377ccd36c
+commit,c7886c299f92d29e1a4a46a61a96d040b7f6b132,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/c7886c299f92d29e1a4a46a61a96d040b7f6b132
+commit,e1d4060fd1b1382f5a19f6de8f91716be8145555,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/e1d4060fd1b1382f5a19f6de8f91716be8145555
+commit,40f521cb15ee63efa53e7c75dd5a608085f2f6d4,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/40f521cb15ee63efa53e7c75dd5a608085f2f6d4
+commit,210201af0ad41561c8c3e242cc2dc243aecdd308,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/210201af0ad41561c8c3e242cc2dc243aecdd308
+commit,b222b8fdef29e2b1fc9ef7c4ea47196e4db36b43,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/b222b8fdef29e2b1fc9ef7c4ea47196e4db36b43
+commit,7dd5eae859fde975c49dfb9ae5bd5c4ec485471a,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/7dd5eae859fde975c49dfb9ae5bd5c4ec485471a
+commit,69b3e7846b59fa14d5d53f0b2f88e4c336252c94,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/69b3e7846b59fa14d5d53f0b2f88e4c336252c94
+commit,4987024642c1923137810eed07bbd2164f643b3f,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/4987024642c1923137810eed07bbd2164f643b3f
+commit,03fb729a10cca76ba00e5293f278c9724e443bb8,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/03fb729a10cca76ba00e5293f278c9724e443bb8
+commit,f4a13409c2a46d3912294c2c9c4761bf835205e3,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/f4a13409c2a46d3912294c2c9c4761bf835205e3
+commit,9df1cb4eab1575762a9dc8f4887a57f0c1db9bf4,upstream,local-media,source history,https://github.com/itzzace/ytkace/commit/9df1cb4eab1575762a9dc8f4887a57f0c1db9bf4
+commit,ecbebf104c8648a0c261a00de39f6cd92df59a17,upstream,general,source history,https://github.com/itzzace/ytkace/commit/ecbebf104c8648a0c261a00de39f6cd92df59a17
+commit,7779ac78b9370771375b15c058aae4a5cfb6a25e,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/7779ac78b9370771375b15c058aae4a5cfb6a25e
+commit,37f84fb3497c1533982700f5dd5987f753a55cad,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/37f84fb3497c1533982700f5dd5987f753a55cad
+commit,8ae1ff754ddcc1fed82eb7e9bebd76e245049c29,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/8ae1ff754ddcc1fed82eb7e9bebd76e245049c29
+commit,02b33ed6a67fba59056fa41096ca9ba425fb2df7,upstream,general,source history,https://github.com/itzzace/ytkace/commit/02b33ed6a67fba59056fa41096ca9ba425fb2df7
+commit,fdd9a1e7d1f58e2527f4cbb04d960e229594c2e1,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/fdd9a1e7d1f58e2527f4cbb04d960e229594c2e1
+commit,77293fd1e089a98696c126a9d8087cf8ea88a4ef,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/77293fd1e089a98696c126a9d8087cf8ea88a4ef
+commit,678a126cc2fdd5d73b40d0992c3747953fb3f125,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/678a126cc2fdd5d73b40d0992c3747953fb3f125
+commit,29b4872cb5d87ed5f63b6658c9ecf313d781bb40,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/29b4872cb5d87ed5f63b6658c9ecf313d781bb40
+commit,55a31c7b7bbe5ac2f73e03e55024a6ca8e69aa95,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/55a31c7b7bbe5ac2f73e03e55024a6ca8e69aa95
+commit,e68922e383ac9dbe47460d7265767ceef29f9e91,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/e68922e383ac9dbe47460d7265767ceef29f9e91
+commit,312baa2652c5155b21c7768432a9127bfbebeead,upstream,external-playback,source history,https://github.com/itzzace/ytkace/commit/312baa2652c5155b21c7768432a9127bfbebeead
+commit,5567ec32bcf9344c00cd88689de159f2e6a73d2b,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/5567ec32bcf9344c00cd88689de159f2e6a73d2b
+commit,b6b039f5cb4dc868be1204183e1f411303f8e8b5,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/b6b039f5cb4dc868be1204183e1f411303f8e8b5
+commit,082c957b46f26a5d232db12c63a9e89ba634c90b,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/082c957b46f26a5d232db12c63a9e89ba634c90b
+commit,99b992efa8fe22ad8977711068f45dc0e7484c4a,upstream,appearance/accessibility,source history,https://github.com/itzzace/ytkace/commit/99b992efa8fe22ad8977711068f45dc0e7484c4a
+commit,98a79dc846ebb9577afa3a0ebc56f140b371562e,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/98a79dc846ebb9577afa3a0ebc56f140b371562e
+commit,448f12b579890081a598d1749d3897401ff9ca94,upstream,privacy/security,source history,https://github.com/itzzace/ytkace/commit/448f12b579890081a598d1749d3897401ff9ca94
+commit,883159dfc03d7fbea439bfbbee4cc2c06808961d,upstream,local-media,source history,https://github.com/itzzace/ytkace/commit/883159dfc03d7fbea439bfbbee4cc2c06808961d
+commit,d961120cb05efe022531055f81ec6028fc16384b,upstream,appearance/accessibility,source history,https://github.com/itzzace/ytkace/commit/d961120cb05efe022531055f81ec6028fc16384b
+commit,d53194579f7540df8947cfc2417873f3f0baf31f,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/d53194579f7540df8947cfc2417873f3f0baf31f
+commit,fc3b64ca0f219c2f92cd9c0f9ea121c90ecbdf9f,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/fc3b64ca0f219c2f92cd9c0f9ea121c90ecbdf9f
+commit,a877103270a89de18c9cf4570e54bed37c719ea5,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/a877103270a89de18c9cf4570e54bed37c719ea5
+commit,bdda4fdc390e558204602d28d957751ee2dc9708,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/bdda4fdc390e558204602d28d957751ee2dc9708
+commit,585e6f4064ec6591ebc566b617f348db628cc9cc,upstream,general,source history,https://github.com/itzzace/ytkace/commit/585e6f4064ec6591ebc566b617f348db628cc9cc
+commit,22f00c001f6adb96c2cf1deaf628a423d8116feb,upstream,general,source history,https://github.com/itzzace/ytkace/commit/22f00c001f6adb96c2cf1deaf628a423d8116feb
+commit,583d5dbd8b0f22aad9f6205a2f73c03ee310ecae,upstream,general,source history,https://github.com/itzzace/ytkace/commit/583d5dbd8b0f22aad9f6205a2f73c03ee310ecae
+commit,a6cd8ba56522b2b324688abbfe5fd84617b3ad5d,upstream,general,source history,https://github.com/itzzace/ytkace/commit/a6cd8ba56522b2b324688abbfe5fd84617b3ad5d
+commit,2c677535e463f2a521a3d36f9efcde84a574f7d8,upstream,general,source history,https://github.com/itzzace/ytkace/commit/2c677535e463f2a521a3d36f9efcde84a574f7d8
+commit,347fc389c17277de106e64184b51748cba3de9f4,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/347fc389c17277de106e64184b51748cba3de9f4
+commit,4827e37fa7434ff22a4033021fa1b83179b389e3,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/4827e37fa7434ff22a4033021fa1b83179b389e3
+commit,ef044d61dd7aee4b967ed53db34a0ca8b5ca6b5a,upstream,general,source history,https://github.com/itzzace/ytkace/commit/ef044d61dd7aee4b967ed53db34a0ca8b5ca6b5a
+commit,4f8d65bfb94a5a13d4daa5d1a50f3c12d7fb7fda,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/4f8d65bfb94a5a13d4daa5d1a50f3c12d7fb7fda
+commit,f00ad28d8b5aea405fe66a7e77a9a22aa4a363e2,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/f00ad28d8b5aea405fe66a7e77a9a22aa4a363e2
+commit,498076d78abadc9f6a787fb73e635d78a7261e00,upstream,privacy/security,source history,https://github.com/itzzace/ytkace/commit/498076d78abadc9f6a787fb73e635d78a7261e00
+commit,dae552de796f5751e5c43f363aebade08fb47fb7,upstream,local-media,source history,https://github.com/itzzace/ytkace/commit/dae552de796f5751e5c43f363aebade08fb47fb7
+commit,87589a4cdcc6ccdad4234fafd794d623c875fe84,upstream,general,source history,https://github.com/itzzace/ytkace/commit/87589a4cdcc6ccdad4234fafd794d623c875fe84
+commit,8d20304425622bef320b4287ff95d83bcdf41aa3,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/8d20304425622bef320b4287ff95d83bcdf41aa3
+commit,9eefb28d98ca5e53e03354874ce30827e366f508,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/9eefb28d98ca5e53e03354874ce30827e366f508
+commit,18782f03f4026de50ca4dd2081ca3f8ddc52a67f,upstream,general,source history,https://github.com/itzzace/ytkace/commit/18782f03f4026de50ca4dd2081ca3f8ddc52a67f
+commit,5f8cb77bbd50249d2561a129afd3bb04313568ee,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/5f8cb77bbd50249d2561a129afd3bb04313568ee
+commit,024d3661c9fa014d5485332611395404616db45d,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/024d3661c9fa014d5485332611395404616db45d
+commit,238a49ab3ea1ee313ad3b5e07cd432bab528fcfc,upstream,general,source history,https://github.com/itzzace/ytkace/commit/238a49ab3ea1ee313ad3b5e07cd432bab528fcfc
+commit,904f25bda00abacad2258ec9305f7dbeaa9ff453,upstream,general,source history,https://github.com/itzzace/ytkace/commit/904f25bda00abacad2258ec9305f7dbeaa9ff453
+commit,4880ed981cf642c454c83fe2a8e85246675b53c9,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/4880ed981cf642c454c83fe2a8e85246675b53c9
+commit,adc8e733ec8530edaf6f21fd5319d797790f5588,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/adc8e733ec8530edaf6f21fd5319d797790f5588
+commit,1f99209e41136d411fb23194aa8d382f2fa578fe,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/1f99209e41136d411fb23194aa8d382f2fa578fe
+commit,29b4db5b5d8ef11e44e948aabdef04dda1828927,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/29b4db5b5d8ef11e44e948aabdef04dda1828927
+commit,9234dadccfe8a4dd59ad97ec3ffefdcada23cc34,upstream,integrations,source history,https://github.com/itzzace/ytkace/commit/9234dadccfe8a4dd59ad97ec3ffefdcada23cc34
+commit,8eea5718039b9dcf38022f66f5e9afedf7048aa3,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/8eea5718039b9dcf38022f66f5e9afedf7048aa3
+commit,809e1b3f12dac672ab9e7fca2e947af2a6cc35f7,upstream,appearance/accessibility,source history,https://github.com/itzzace/ytkace/commit/809e1b3f12dac672ab9e7fca2e947af2a6cc35f7
+commit,dfb103e78544222abc8efc2550c3001113f36c55,upstream,general,source history,https://github.com/itzzace/ytkace/commit/dfb103e78544222abc8efc2550c3001113f36c55
+commit,7ec2bd111ada82d157bb75f46354ca7f2eaddd84,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/7ec2bd111ada82d157bb75f46354ca7f2eaddd84
+commit,f5f5f3bf19c96b982094a14c59479abf4524d1a8,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/f5f5f3bf19c96b982094a14c59479abf4524d1a8
+commit,c0b74b353797bfea4a78f211c7ca474bcefe217c,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/c0b74b353797bfea4a78f211c7ca474bcefe217c
+commit,ccdac400c6e9067e66d0cdc876d30c6580441bcf,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/ccdac400c6e9067e66d0cdc876d30c6580441bcf
+commit,48357a0409b97e90c6164a3f2f812e3b903cfb0c,upstream,local-media,source history,https://github.com/itzzace/ytkace/commit/48357a0409b97e90c6164a3f2f812e3b903cfb0c
+commit,8e70d9fb6a1132d644327476cdc6e34ced8c33af,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/8e70d9fb6a1132d644327476cdc6e34ced8c33af
+commit,64fc637cf4880aec2c691c3d8b121c44fa120d5c,upstream,general,source history,https://github.com/itzzace/ytkace/commit/64fc637cf4880aec2c691c3d8b121c44fa120d5c
+commit,4b852f9362bee20560ed7231f95de59614e693ad,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/4b852f9362bee20560ed7231f95de59614e693ad
+commit,5608e9b263b6de9d990f31907bf4c41a5040217f,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/5608e9b263b6de9d990f31907bf4c41a5040217f
+commit,520cbf9032e590917046d076f11c209cd6cbd86c,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/520cbf9032e590917046d076f11c209cd6cbd86c
+commit,c85f15b482aa43e04a7f662b97885c1f4ac30966,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/c85f15b482aa43e04a7f662b97885c1f4ac30966
+commit,cd35abc935d45c817d0c2954460615fcabefa633,upstream,general,source history,https://github.com/itzzace/ytkace/commit/cd35abc935d45c817d0c2954460615fcabefa633
+commit,de1879d08d039795390a43df48d242388352e8c5,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/de1879d08d039795390a43df48d242388352e8c5
+commit,f16c62940285127d9984a40ebc14cb9f85ee322e,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/f16c62940285127d9984a40ebc14cb9f85ee322e
+commit,65330d8d9311f8e07c564f8313977b33c875ef5e,upstream,appearance/accessibility,source history,https://github.com/itzzace/ytkace/commit/65330d8d9311f8e07c564f8313977b33c875ef5e
+commit,b9288a4da82a95846a664e57e34c99cc23d40a67,upstream,integrations,source history,https://github.com/itzzace/ytkace/commit/b9288a4da82a95846a664e57e34c99cc23d40a67
+commit,adc6fed06737c98c89051f5c85e54acb1bb9752e,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/adc6fed06737c98c89051f5c85e54acb1bb9752e
+commit,6d93dfaed4da4fb69dc2703ff1911beb5211e132,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/6d93dfaed4da4fb69dc2703ff1911beb5211e132
+commit,ec646966ecbdde4b7742e09ca6cd5396b2cae7b6,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/ec646966ecbdde4b7742e09ca6cd5396b2cae7b6
+commit,3929ed5f60f1b823e6d95aca8a7b8abbcedc7790,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/3929ed5f60f1b823e6d95aca8a7b8abbcedc7790
+commit,dff9ce876f7ee9f86d05fdc361314e0560b94e12,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/dff9ce876f7ee9f86d05fdc361314e0560b94e12
+commit,0753cae7b74c0ec9ac3c66cb156b9d30c5c6d834,upstream,general,source history,https://github.com/itzzace/ytkace/commit/0753cae7b74c0ec9ac3c66cb156b9d30c5c6d834
+commit,2f038c186c762fe12b50b76cb5005f125f7d7fb1,upstream,appearance/accessibility,source history,https://github.com/itzzace/ytkace/commit/2f038c186c762fe12b50b76cb5005f125f7d7fb1
+commit,039cbb82fe2829648c9ca956bfb6286cc2a1e310,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/039cbb82fe2829648c9ca956bfb6286cc2a1e310
+commit,f8b1a4b7471137cf716037a7998569b6cb4897c3,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/f8b1a4b7471137cf716037a7998569b6cb4897c3
+commit,d2a8187307080d0d3b21875a31872ed404ee04aa,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/d2a8187307080d0d3b21875a31872ed404ee04aa
+commit,eb70d954fcce257d069fdc02c5e4f3ae831ca322,upstream,general,source history,https://github.com/itzzace/ytkace/commit/eb70d954fcce257d069fdc02c5e4f3ae831ca322
+commit,19fb3bea710d982b649b8063ed8c8d2200a739b4,upstream,general,source history,https://github.com/itzzace/ytkace/commit/19fb3bea710d982b649b8063ed8c8d2200a739b4
+commit,73ebac6c0fd4527bf04199dab45d83d58ec73288,upstream,general,source history,https://github.com/itzzace/ytkace/commit/73ebac6c0fd4527bf04199dab45d83d58ec73288
+commit,7c1e8e370db0893af27d8c517964312b336932cd,upstream,general,source history,https://github.com/itzzace/ytkace/commit/7c1e8e370db0893af27d8c517964312b336932cd
+commit,ec0382220dd84f31dd2af4a6c79ec6fbeab0f5f6,upstream,appearance/accessibility,source history,https://github.com/itzzace/ytkace/commit/ec0382220dd84f31dd2af4a6c79ec6fbeab0f5f6
+commit,af2188acc64272e4c12659643186c82842f5974f,upstream,general,source history,https://github.com/itzzace/ytkace/commit/af2188acc64272e4c12659643186c82842f5974f
+commit,32f9132eba2bbea116dd58f888d55dc222a79ad9,upstream,playback,source history,https://github.com/itzzace/ytkace/commit/32f9132eba2bbea116dd58f888d55dc222a79ad9

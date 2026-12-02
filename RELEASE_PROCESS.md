@@ -1,0 +1,12 @@
+# Release process
+
+Only the owner can approve public publication or consequential production changes. Start a release candidate from a passing `develop` revision and record the commit, upstream base, dependency versions and build identity.
+
+- Resolve authorization and licensing for modules, artwork and binary dependencies.
+- Verify source compilation, unit and applicable integration tests. Record each compatibility claim against a physical-device run.
+- Validate backup, upgrade, migration and rollback with owned fixtures.
+- Generate a changelog, SBOM, SHA-256 manifest and build provenance. Establish manifest signing under an approved owner key before publishing a signed manifest.
+- Keep proprietary host binaries and signing credentials out of public workflows or repositories.
+- Publish only after explicit owner approval and verify public files against the approved manifest.
+
+A failing or unavailable required check keeps the candidate in development. Stable and beta channels remain unconfigured until a candidate completes development and owner review.

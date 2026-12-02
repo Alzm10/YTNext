@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-YTKACE source is licensed under MIT. The following components and services have separate terms.
+YTNext is based on YTKACE v1.2.0 by itzzace and contributors. The original MIT copyright and grant are preserved in LICENSE. The following inherited components and services have separate terms.
 
 ## FFmpeg
 
@@ -51,3 +51,7 @@ The tab bar selection lens uses UIKit's private `_UILiquidLensView`. How to crea
 ## Apple frameworks
 
 YTKACE uses UIKit, AVFoundation and SF Symbols supplied by iOS. SF Symbols artwork is requested at runtime and is not included as a redistributed asset pack.
+
+## YTNext distribution review
+
+Before distributing an FFmpeg-linked artifact, record the corresponding source, exact build configuration, applicable notices and relinking path for the chosen distribution method. See [FFmpeg's compliance guidance](https://ffmpeg.org/legal.html). Reconcile the SponsorBlock shield description with [the upstream asset provenance note](docs/ASSET_PROVENANCE.md). Confirm DuoKit and Safari artwork provenance for any YTNext release. A passing source inventory does not resolve these items.
