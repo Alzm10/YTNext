@@ -30,6 +30,7 @@ static UIViewController *YTKACETopViewController(UIViewController *controller) {
 @interface YTKACESettingsPresenter : NSObject
 + (instancetype)sharedPresenter;
 - (void)openSettings:(id)sender;
+- (void)presentRecoveryOnActivation:(NSNotification *)notification;
 @end
 
 @implementation YTKACESettingsPresenter
@@ -41,6 +42,13 @@ static UIViewController *YTKACETopViewController(UIViewController *controller) {
         presenter = [YTKACESettingsPresenter new];
     });
     return presenter;
+}
+
+- (void)presentRecoveryOnActivation:(NSNotification *)notification {
+    (void)notification;
+    [NSNotificationCenter.defaultCenter removeObserver:self
+        name:UIApplicationDidBecomeActiveNotification object:nil];
+    dispatch_async(dispatch_get_main_queue(), ^{ [self openSettings:nil]; });
 }
 
 - (void)openSettings:(id)sender {
@@ -164,15 +172,24 @@ static BOOL YTNextMatchesSettingsMethod(NSString *className, NSString *selectorN
 void YTKACEInstallSettingsEntryHooks(void) {
     NSString *pivotClass = @"YTPivotBarViewController";
     NSString *pivotSelector = @"viewDidAppear:";
-    if (YTNextMatchesSettingsMethod(pivotClass, pivotSelector, @encode(BOOL))) {
+    BOOL pivotAvailable = YTNextMatchesSettingsMethod(pivotClass, pivotSelector, @encode(BOOL)) &&
         YTKACEInstallInstanceHook(pivotClass, pivotSelector, (IMP)YTKACEPivotViewDidAppear,
                                  &OriginalPivotViewDidAppear);
-    }
     NSString *buttonsClass = @"YTRightNavigationButtons";
     NSString *buttonsSelector = @"layoutSubviews";
-    if (YTNextMatchesSettingsMethod(buttonsClass, buttonsSelector, NULL)) {
+    BOOL buttonsAvailable = YTNextMatchesSettingsMethod(buttonsClass, buttonsSelector, NULL) &&
         YTKACEInstallInstanceHook(buttonsClass, buttonsSelector,
                                  (IMP)YTKACERightButtonsLayoutSubviews,
                                  &OriginalRightButtonsLayoutSubviews);
+    if (YTNextStartupSafeMode() && !pivotAvailable && !buttonsAvailable) {
+        YTKACESettingsPresenter *presenter = YTKACESettingsPresenter.sharedPresenter;
+        [NSNotificationCenter.defaultCenter addObserver:presenter
+            selector:@selector(presentRecoveryOnActivation:)
+            name:UIApplicationDidBecomeActiveNotification object:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+                [presenter presentRecoveryOnActivation:nil];
+            }
+        });
     }
 }
