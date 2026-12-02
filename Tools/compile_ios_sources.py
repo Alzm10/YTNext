@@ -15,6 +15,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 XCODE_BUILD = "17F42"
 SDK_BUILD = "23F73"
+# The pinned baseline omits these direct dependencies from its Makefile.
+BASELINE_FRAMEWORKS = ["CoreGraphics", "CoreVideo", "ImageIO"]
 
 
 def xcrun(*args: str) -> str:
@@ -43,7 +45,7 @@ def run_link(command: list[str], output: Path) -> None:
 
 def link_sources(makefile: str, common: list[str], objects: list[Path]) -> None:
     clangxx = xcrun("--find", "clang++")
-    frameworks = make_value(makefile, "YTKACE_FRAMEWORKS")
+    frameworks = list(dict.fromkeys([*make_value(makefile, "YTKACE_FRAMEWORKS"), *BASELINE_FRAMEWORKS]))
     libraries = make_value(makefile, "YTKACE_LIBRARIES")
     flags = [
         value.replace("$(THEOS_PROJECT_DIR)", str(ROOT))

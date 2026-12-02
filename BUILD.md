@@ -23,7 +23,7 @@ cp Tools/compile_ios_sources.py "$baseline_dir/Tools/"
 python3 "$baseline_dir/Tools/compile_ios_sources.py"
 ```
 
-The script builds temporary arm64 objects, links the dylib and Safari extension, and prints the Mach-O architecture, deployment platform and linked libraries. It uses the framework, system-library and static archive lists from each revision's Makefile. The temporary products are discarded on exit. No dependency download or cache is required for the direct Xcode check. The Theos Makefile build remains a separate check.
+The script builds temporary arm64 objects, links the dylib and Safari extension, and prints the Mach-O architecture, deployment platform and linked libraries. It uses the framework, system-library and static archive lists from each revision's Makefile. The check supplies CoreGraphics, CoreVideo and ImageIO when absent from the pinned baseline. The candidate declares those dependencies directly. The temporary products are discarded on exit. No dependency download or cache is required for the direct Xcode check. The Theos Makefile build remains a separate check.
 
 The new source-only workflow uses read-only permissions and pinned checkout v6. The inherited IPA, DEB and Pages jobs were removed from the development branch. Their original definitions remain in Git history for comparison.
 
