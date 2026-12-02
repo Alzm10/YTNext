@@ -1,0 +1,61 @@
+order,entry,implementation,baseline_state,review,ytnext_safe_mode
+1,YTKACEInstallSideloadCompatibilityHooks,Tweak/Features/Compatibility/SideloadCompatibility.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+2,YTKACEInstallCastCompatibilityHooks,Tweak/Features/Compatibility/CastCompatibility.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+3,YTKACEInstallAdsHooks,Tweak/Features/Ads/AdsHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+4,YTKACEInstallPromoHooks,Tweak/Features/Ads/PromoHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+5,YTKACEInstallSponsorBlockHooks,Tweak/Features/SponsorBlock/SponsorHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+6,YTKACEInstallDeArrow,Tweak/Features/SponsorBlock/DeArrow.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+7,YTKACEInstallOLEDHooks,Tweak/Features/Appearance/OLEDHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+8,YTKACEInstallStartupHooks,Tweak/Features/Appearance/StartupHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+9,YTKACEInstallPremiumLogoHooks,Tweak/Features/Appearance/PremiumLogoHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+10,YTKACEInstallBackgroundPlaybackHooks,Tweak/Features/Playback/BackgroundPlaybackHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+11,YTKACEInstallSpeedHooks,Tweak/Features/Playback/SpeedControls.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+12,YTKACEInstallLoopHooks,Tweak/Features/Playback/LoopControls.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+13,YTKACEInstallQualityButtonHooks,Tweak/Features/Playback/QualityButton.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+14,YTKACEInstallFullscreenHooks,Tweak/Features/Playback/FullscreenControls.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+15,YTKACEInstallPreviousNextSeekHooks,Tweak/Features/Playback/PreviousNextSeek.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+16,YTKACEInstallSponsorMenu,Tweak/Features/SponsorBlock/SponsorMenu.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+17,YTKACEInstallLinkCleaningHooks,Tweak/Features/Interface/LinkCleaning.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+18,YTKACEInstallHapticHooks,Tweak/Features/Interface/HapticHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+19,YTKACEInstallAutoplayHooks,Tweak/Features/Playback/AutoplayControls.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+20,YTKACEInstallCaptionHooks,Tweak/Features/Playback/CaptionControls.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+21,YTKACEInstallAirPlayCaptionHooks,Tweak/Features/Playback/AirPlayCaptions.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+22,YTKACEInstallTranscriptHooks,Tweak/Features/Playback/TranscriptExport.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+23,YTKACEInstallSleepTimerHooks,Tweak/Features/Playback/SleepTimerControls.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+24,YTKACEInstallPiPHooks,Tweak/Features/Playback/PiPControls.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+25,YTKACEInstallPlaybackFixHooks,Tweak/Features/Playback/PlaybackFixHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+26,YTKACEInstallDownloadHooks,Tweak/Features/Downloads/DownloadHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+27,YTKACESABRRestoreSeed,Tweak/Features/Downloads/SABRDownloader.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+28,YTKACERestorePlayerRequest,Tweak/Features/Downloads/DownloadHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+29,YTKACEInstallPlaylistDownloaderHooks,Tweak/Features/Downloads/PlaylistDownloader.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+30,YTKACEInstallFeedDownloadHooks,Tweak/Features/Downloads/DownloadHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+31,YTKACEInstallQueueHooks,Tweak/Features/Queue/QueueHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+32,YTKACEInstallGlobalDownloadMiniPlayer,Tweak/Features/Downloads/GlobalDownloadMiniPlayer.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+33,YTKACEInstallDoubleTapHooks,Tweak/Features/Playback/DoubleTapHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+34,YTKACEInstallVideoZoomHooks,Tweak/Features/Playback/VideoZoom.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+35,YTKACEInstallShortsLimitHooks,Tweak/Features/Shorts/ShortsSessionLimit.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+36,YTKACEInstallShortsStartupHooks,Tweak/Features/Shorts/ShortsStartup.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+37,YTKACEInstallShortsPinchHooks,Tweak/Features/Shorts/ShortsPinch.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+38,YTKACEInstallShortsPiPHooks,Tweak/Features/Shorts/ShortsPiP.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+39,YTKACEInstallProgressBarHooks,Tweak/Features/Playback/ProgressBarStyle.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+40,YTKACEInstallStreamingHooks,Tweak/Features/Streaming/StreamingHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+41,YTKACEInstallHLSPlaybackHooks,Tweak/Features/Streaming/HLSPlayback.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+42,YTKACEInstallShortsHooks,Tweak/Features/Shorts/ShortsHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+43,YTKACEInstallShortsFeedFilterHooks,Tweak/Features/Shorts/ShortsFeedFilter.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+44,YTKACEInstallTabBarHooks,Tweak/Features/Navigation/TabBarHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+45,YTKACEInstallDuoTabBarHooks,Tweak/Features/Navigation/DuoTabBar.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+46,YTKACEInstallDuoDeskPlayerHooks,Tweak/Features/Playback/DuoDeskPlayer.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+47,YTKACEInstallDuoStatusBarHooks,Tweak/Features/Playback/DuoStatusBar.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+48,YTKACEInstallNavigationBehaviorHooks,Tweak/Features/Navigation/NavigationBehaviorHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+49,YTKACEInstallPlayerGestureHooks,Tweak/Features/Gestures/PlayerGestures.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+50,YTKACEInstallOverlayVisibilityHooks,Tweak/Features/Interface/OverlayVisibilityHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+51,YTKACEInstallContentVisibilityHooks,Tweak/Features/Interface/ContentVisibilityHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+52,YTKACEInstallNavigationVisibilityHooks,Tweak/Features/Interface/NavigationVisibility.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+53,YTKACEInstallMiscellaneousHooks,Tweak/Features/Interface/MiscellaneousHooks.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+54,YTKACEInstallCopyCommentHooks,Tweak/Features/Interface/CopyCommentHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+55,YTKACEInstallProfilePictureHooks,Tweak/Features/Interface/ProfilePictureViewer.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+56,YTKACEInstallPostImageSaverHooks,Tweak/Features/Interface/PostImageSaver.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+57,YTKACEInstallNativeShareHooks,Tweak/Features/Interface/NativeShareHooks.mm,Implemented but unverified,Verify in an authorized native fixture,skipped
+58,YTKACEInstallReturnDislikeHooks,Tweak/Features/Interface/ReturnDislike.mm,Requires authorization or licensing review,Review functionality within this installer,skipped
+59,YTKACEInstallSettingsEntryHooks,Tweak/Settings/SettingsEntry.mm,Implemented but unverified,YTNext checks the two settings entry method signatures,attempted if selector is compatible
+60,YTKACEInstallNativeSettingsHooks,Tweak/Settings/NativeSettingsEntry.mm,Implemented but unverified,Revisit scheduled retry behavior and inspect private method signatures,skipped

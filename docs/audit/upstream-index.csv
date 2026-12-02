@@ -238,75 +238,75 @@ issue,290,completed,feed/navigation,feature request; source applicability not re
 issue,291,completed,feed/navigation,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/291
 issue,292,open,fullscreen,named backlog; see KNOWN_ISSUES.md,https://github.com/itzzace/ytkace/issues/292
 issue,293,completed,general,closed upstream; baseline reproduction not performed,https://github.com/itzzace/ytkace/issues/293
-pull_request,8,closed,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/8
-pull_request,18,closed,local-media,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/18
-pull_request,25,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/25
-pull_request,33,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/33
-pull_request,51,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/51
-pull_request,57,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/57
-pull_request,58,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/58
-pull_request,65,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/65
-pull_request,82,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/82
-pull_request,88,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/88
-pull_request,97,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/97
-pull_request,113,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/113
-pull_request,124,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/124
-pull_request,132,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/132
-pull_request,136,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/136
-pull_request,137,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/137
-pull_request,141,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/141
-pull_request,144,closed,privacy/security,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/144
-pull_request,145,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/145
-pull_request,148,closed,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/148
-pull_request,152,merged,appearance/accessibility,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/152
-pull_request,171,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/171
-pull_request,172,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/172
-pull_request,175,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/175
-pull_request,176,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/176
-pull_request,179,merged,local-media,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/179
-pull_request,180,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/180
-pull_request,181,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/181
-pull_request,182,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/182
-pull_request,183,merged,local-media,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/183
-pull_request,184,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/184
-pull_request,188,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/188
-pull_request,189,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/189
-pull_request,190,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/190
-pull_request,191,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/191
-pull_request,206,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/206
-pull_request,207,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/207
-pull_request,209,merged,appearance/accessibility,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/209
-pull_request,210,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/210
-pull_request,211,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/211
-pull_request,224,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/224
-pull_request,228,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/228
-pull_request,229,merged,general,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/229
-pull_request,230,merged,appearance/accessibility,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/230
-pull_request,239,merged,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/239
-pull_request,253,closed,packaging/signing,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/253
-pull_request,258,merged,playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/258
-pull_request,275,merged,appearance/accessibility,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/275
-pull_request,281,closed,feed/navigation,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/281
-pull_request,285,merged,external-playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/285
-pull_request,286,merged,external-playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/286
-pull_request,288,merged,external-playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/288
-pull_request,289,merged,external-playback,indexed; check ancestry for individual fixes,https://github.com/itzzace/ytkace/pull/289
-release,v1.2.0,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.2.0
-release,v1.1.9,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.9
-release,v1.1.8,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.8
-release,v1.1.7,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.7
-release,v1.1.5,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.5
-release,v1.1.4,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.4
-release,v1.1.3,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.3
-release,v1.1.2,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.2
-release,v1.1.1,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.1
-release,v1.1.0,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.0
-release,v1.0.1,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.0.1
-release,v1.0.0,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.0.0
-release,v0.9.3,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.3
-release,v0.9.2,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.2
-release,v0.9.1,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.1
-release,v0.9.0,published,release,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.0
+pull_request,8,closed,playback,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/8
+pull_request,18,closed,local-media,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/18
+pull_request,25,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/25
+pull_request,33,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/33
+pull_request,51,closed,general,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/51
+pull_request,57,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/57
+pull_request,58,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/58
+pull_request,65,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/65
+pull_request,82,closed,general,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/82
+pull_request,88,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/88
+pull_request,97,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/97
+pull_request,113,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/113
+pull_request,124,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/124
+pull_request,132,closed,general,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/132
+pull_request,136,merged,playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/136
+pull_request,137,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/137
+pull_request,141,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/141
+pull_request,144,closed,privacy/security,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/144
+pull_request,145,closed,general,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/145
+pull_request,148,closed,general,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/148
+pull_request,152,merged,appearance/accessibility,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/152
+pull_request,171,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/171
+pull_request,172,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/172
+pull_request,175,merged,playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/175
+pull_request,176,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/176
+pull_request,179,merged,local-media,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/179
+pull_request,180,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/180
+pull_request,181,merged,playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/181
+pull_request,182,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/182
+pull_request,183,merged,local-media,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/183
+pull_request,184,merged,playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/184
+pull_request,188,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/188
+pull_request,189,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/189
+pull_request,190,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/190
+pull_request,191,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/191
+pull_request,206,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/206
+pull_request,207,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/207
+pull_request,209,merged,appearance/accessibility,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/209
+pull_request,210,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/210
+pull_request,211,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/211
+pull_request,224,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/224
+pull_request,228,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/228
+pull_request,229,merged,general,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/229
+pull_request,230,merged,appearance/accessibility,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/230
+pull_request,239,merged,feed/navigation,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/239
+pull_request,253,closed,packaging/signing,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/253
+pull_request,258,merged,playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/258
+pull_request,275,merged,appearance/accessibility,merge commit unavailable in baseline clone,https://github.com/itzzace/ytkace/pull/275
+pull_request,281,closed,feed/navigation,closed without merge; equivalent changes may exist separately,https://github.com/itzzace/ytkace/pull/281
+pull_request,285,merged,external-playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/285
+pull_request,286,merged,external-playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/286
+pull_request,288,merged,external-playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/288
+pull_request,289,merged,external-playback,merge commit present in baseline,https://github.com/itzzace/ytkace/pull/289
+release,v1.2.0,published,playback; settings and appearance; media; compatibility; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.2.0
+release,v1.1.9,published,playback; compatibility; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.9
+release,v1.1.8,published,playback; settings and appearance; media; compatibility; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.8
+release,v1.1.7,published,playback; settings and appearance; media; compatibility; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.7
+release,v1.1.5,published,playback; settings and appearance; media; compatibility,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.5
+release,v1.1.4,published,playback; settings and appearance; compatibility; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.4
+release,v1.1.3,published,playback; settings and appearance; media; compatibility; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.3
+release,v1.1.2,published,playback; settings and appearance; media; compatibility; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.2
+release,v1.1.1,published,playback; settings and appearance; media; compatibility,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.1
+release,v1.1.0,published,playback; media; compatibility; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.1.0
+release,v1.0.1,published,playback; settings and appearance; media; compatibility,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.0.1
+release,v1.0.0,published,playback; settings and appearance; media; compatibility,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v1.0.0
+release,v0.9.3,published,playback; settings and appearance; compatibility,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.3
+release,v0.9.2,published,playback; settings and appearance; media; compatibility,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.2
+release,v0.9.1,published,settings and appearance; compatibility,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.1
+release,v0.9.0,published,playback; settings and appearance; privacy integrations,release notes indexed; assets not fetched,https://github.com/itzzace/ytkace/releases/tag/v0.9.0
 commit,2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4,upstream,general,source history,https://github.com/itzzace/ytkace/commit/2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4
 commit,1ebee15f5f7dc6db58d2de3f93fdf2f1de16c813,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/1ebee15f5f7dc6db58d2de3f93fdf2f1de16c813
 commit,d907977457a1120116cd05c7ca5696bbddb3f69b,upstream,feed/navigation,source history,https://github.com/itzzace/ytkace/commit/d907977457a1120116cd05c7ca5696bbddb3f69b
