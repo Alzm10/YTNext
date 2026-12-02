@@ -7,6 +7,7 @@ FOUNDATION_EXPORT BOOL YTNextStartupSafeMode(void);
 FOUNDATION_EXPORT void YTNextSetRestoreStartupState(BOOL blocked, BOOL finished);
 FOUNDATION_EXPORT BOOL YTNextNextLaunchSafeMode(void);
 FOUNDATION_EXPORT BOOL YTNextSetNextLaunchSafeMode(BOOL enabled);
+FOUNDATION_EXPORT NSString *YTNextPreviousLaunchStatus(void);
 FOUNDATION_EXPORT NSString *YTNextStartupReport(void);
 
 NS_ASSUME_NONNULL_END

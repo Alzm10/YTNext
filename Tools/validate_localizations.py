@@ -16,6 +16,10 @@ TOKEN = re.compile(
 )
 YTNEXT_KEYS = {
     "Launch Recovery",
+    "System Health",
+    "Share Redacted Report",
+    "Restore Scheduled",
+    "Choose Backup",
     "Safe Mode Is Active",
     "Normal Launch",
     "Safe mode skips optional features to help you open settings.",

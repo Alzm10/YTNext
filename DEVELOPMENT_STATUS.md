@@ -21,3 +21,5 @@ GitHub's portable and supply-chain jobs completed successfully on the supply-cha
 The runtime registry manages the settings recovery entry and haptics hooks. It records safe-mode, preference, dependency, conflict, compatibility and initialization results. The owned Objective-C ABI and dependency fixtures passed on Intel. Other inherited startup installers keep their existing paths and are outside this registry's coverage.
 
 The linked FFmpeg archive inventory now identifies in-scope MOV/codec advisories and disabled components. Corresponding source, static relinking and host/asset rights remain release gates.
+
+System Health is accessible from both settings entry points and the safe-mode fallback. The screen displays versions, startup state, two managed module statuses, storage and privacy choices. Redacted export and a restart-based haptics module switch are implemented and await native and physical-device validation.

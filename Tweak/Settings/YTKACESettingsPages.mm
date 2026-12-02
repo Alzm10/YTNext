@@ -1,4 +1,5 @@
 #import "YTKACESettingsPages.h"
+#import "YTNextRecoveryController.h"
 #import "../UI/OverlayButtonHost.h"
 #import "YTKACESettingsSearch.h"
 #import "../Features/Downloads/SABRDownloader.h"
@@ -2487,6 +2488,9 @@ NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
         [look addObject:@{@"id": @"glass", @"title": @"Liquid Glass", @"detail": @"Tab bar, menus, toasts, and player", @"symbol": @"drop"}];
     }
     return @[
+        @{@"header": @"YTNext", @"rows": @[
+            @{@"id": @"system-health", @"title": @"System Health", @"detail": @"Compatibility, launch recovery, and diagnostics", @"symbol": @"heart.text.square"}
+        ]},
         @{@"header": @"PLAYBACK", @"rows": @[
             @{@"id": @"player", @"title": @"Player", @"detail": @"Buttons, speed, background audio, and controls", @"symbol": @"play.rectangle"},
             @{@"id": @"quality", @"title": @"Video Quality", @"detail": @"Default quality on Wi-Fi and mobile data", @"symbol": @"sparkles.tv"},
@@ -2521,6 +2525,7 @@ static NSDictionary *YTKACEDefinitionForPage(NSString *pageID) {
 }
 
 UIViewController *YTKACEMakeSettingsPage(NSString *pageID) {
+    if ([pageID isEqualToString:@"system-health"]) return YTNextMakeRecoveryController(NO);
     if ([pageID isEqualToString:@"tabs"]) return YTKACEMakeTabBarOptionsController();
     NSDictionary *definition = YTKACEDefinitionForPage(pageID);
     return definition != nil ? YTKACEPageFromDefinition(definition) : nil;
@@ -2565,7 +2570,7 @@ NSArray<NSDictionary *> *YTKACEAllPageDefinitions(void) {
 
 UIViewController *YTKACEMakeCreditsController(void) {
     UILabel *label = [UILabel new];
-    label.text = YTKACELocalized(@"YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic");
+    label.text = YTKACELocalized(@"YTNext is based on YTKACE by itzzace and upstream contributors. YTNext development is maintained in the Alzm10/YTNext repository.");
     label.numberOfLines = 0;
     label.textAlignment = NSTextAlignmentCenter;
     label.textColor = UIColor.secondaryLabelColor;

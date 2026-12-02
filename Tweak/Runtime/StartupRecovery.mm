@@ -10,6 +10,7 @@ static YTNextStartupState YTNextLaunchState;
 static BOOL YTNextIsSafeLaunch;
 static BOOL YTNextLaunchStorageAvailable;
 static NSString *YTNextRestoreStartupStatus = @"None";
+static NSString *YTNextPreviousStartupStatus = @"No saved launch record";
 static id YTNextActiveObserver;
 static id YTNextBackgroundObserver;
 
@@ -47,6 +48,8 @@ static YTNextStartupState YTNextReadLaunchState(void) {
         !YTNextIsBoolean(pending) || !YTNextIsBoolean(automatic) || !YTNextIsBoolean(manual)) {
         return {};
     }
+    YTNextPreviousStartupStatus = [pending boolValue]
+        ? @"Ended before the startup checkpoint" : @"Reached the startup checkpoint";
     return {(unsigned)[count unsignedIntegerValue], [pending boolValue] != NO,
             [automatic boolValue] != NO, [manual boolValue] != NO};
 }
@@ -123,11 +126,15 @@ BOOL YTNextSetNextLaunchSafeMode(BOOL enabled) {
     return YTNextLaunchStorageAvailable;
 }
 
+NSString *YTNextPreviousLaunchStatus(void) {
+    return YTNextPreviousStartupStatus;
+}
+
 NSString *YTNextStartupReport(void) {
     NSCAssert(NSThread.isMainThread, @"Launch diagnostics require the main thread");
     return [NSString stringWithFormat:
         @"YTNext launch report\nSchema: 1\nSafe mode: %@\nNext launch safe mode: %@\n"
-         @"Interrupted startups: %u\nStorage available: %@\nRestore: %@",
+         @"Previous launch: %@\nInterrupted startups: %u\nStorage available: %@\nRestore: %@",
         YTNextIsSafeLaunch ? @"yes" : @"no",
         YTNextNextLaunchSafeMode() ? @"yes" : @"no",
         YTNextLaunchState.interruptedLaunches,
