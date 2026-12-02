@@ -1,0 +1,169 @@
+#import "YTNextViewingProfile.h"
+#import "LocalContentRules.hpp"
+#import <CoreFoundation/CoreFoundation.h>
+#include <utility>
+
+static NSString *const ProfileErrorDomain = @"YTNextViewingProfile";
+static const NSUInteger MaximumProfileBytes = 1024 * 1024;
+static const NSUInteger MaximumRulesPerList = 500;
+static const NSUInteger MaximumPreviewItems = 1000;
+
+static void ProfileError(NSError **error, NSString *description) {
+    if (error) *error = [NSError errorWithDomain:ProfileErrorDomain code:1
+        userInfo:@{NSLocalizedDescriptionKey: description}];
+}
+
+static NSString *Trimmed(NSString *value) {
+    return [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+}
+
+static NSString *Fold(NSString *value) {
+    NSLocale *locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    return [[Trimmed(value) precomposedStringWithCanonicalMapping]
+        stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:locale];
+}
+
+static NSString *CanonicalChannel(NSString *value) {
+    NSString *trimmed = Trimmed(value);
+    return [trimmed hasPrefix:@"@"] ? Fold(trimmed) : trimmed;
+}
+
+static bool ValidText(id text, NSUInteger limit) {
+    return [text isKindOfClass:NSString.class] && [text length] > 0 && [text length] <= limit &&
+        [text UTF8String] != NULL &&
+        [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
+}
+
+static bool ExactKeys(NSDictionary *value, NSArray<NSString *> *keys) {
+    return [value isKindOfClass:NSDictionary.class] &&
+        [[NSSet setWithArray:value.allKeys] isEqualToSet:[NSSet setWithArray:keys]];
+}
+
+static bool IsBoolean(id value) {
+    return [value isKindOfClass:NSNumber.class] &&
+        CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID();
+}
+
+static NSArray<NSString *> *ParseRules(id value, bool channel, std::vector<std::string> &output) {
+    if (![value isKindOfClass:NSArray.class] || [value count] > MaximumRulesPerList) return nil;
+    NSMutableArray *clean = [NSMutableArray arrayWithCapacity:[value count]];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (id candidate in value) {
+        if (!ValidText(candidate, channel ? 128 : 200)) return nil;
+        NSString *entry = Trimmed(candidate);
+        NSString *canonical = channel ? CanonicalChannel(entry) : Fold(entry);
+        if (canonical.length == 0 || [seen containsObject:canonical] ||
+            (channel && ([canonical isEqual:@"@"] ||
+            [canonical rangeOfCharacterFromSet:NSCharacterSet.whitespaceCharacterSet].location != NSNotFound))) {
+            return nil;
+        }
+        [seen addObject:canonical];
+        [clean addObject:entry];
+        output.emplace_back(canonical.UTF8String);
+    }
+    return clean;
+}
+
+static std::string UTF8(NSString *value) {
+    NSData *bytes = [value dataUsingEncoding:NSUTF8StringEncoding];
+    return bytes.length == 0 ? std::string() :
+        std::string(static_cast<const char *>(bytes.bytes), bytes.length);
+}
+
+static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
+    switch (decision) {
+        case ytnext::FilterDecision::show: return YTNextContentShow;
+        case ytnext::FilterDecision::allowlistedChannel: return YTNextContentAllowlistedChannel;
+        case ytnext::FilterDecision::blockedChannel: return YTNextContentBlockedChannel;
+        case ytnext::FilterDecision::outsideAllowlist: return YTNextContentOutsideAllowlist;
+        case ytnext::FilterDecision::blockedTitle: return YTNextContentBlockedTitle;
+        case ytnext::FilterDecision::blockedKeyword: return YTNextContentBlockedKeyword;
+    }
+    return YTNextContentShow;
+}
+
+@implementation YTNextViewingProfile {
+    NSDictionary *_record;
+    ytnext::LocalContentRules _filters;
+}
+
+- (instancetype)initWithIdentifier:(NSUUID *)identifier name:(NSString *)name
+                           record:(NSDictionary *)record filters:(ytnext::LocalContentRules)filters {
+    self = [super init];
+    if (self) {
+        _identifier = identifier;
+        _name = [name copy];
+        _record = [record copy];
+        _filters = std::move(filters);
+    }
+    return self;
+}
+
++ (instancetype)profileWithJSON:(NSData *)data error:(NSError **)error {
+    if (data.length == 0 || data.length > MaximumProfileBytes) {
+        ProfileError(error, @"The profile file is empty or exceeds the size limit.");
+        return nil;
+    }
+    id raw = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
+    if (raw == nil) return nil;
+    if (!ExactKeys(raw, @[@"schema", @"id", @"name", @"rules"]) ||
+        ![raw[@"schema"] isEqual:@1] || IsBoolean(raw[@"schema"]) ||
+        !ValidText(raw[@"id"], 36) || !ValidText(raw[@"name"], 80)) {
+        ProfileError(error, @"The viewing profile version or fields are invalid.");
+        return nil;
+    }
+    NSUUID *identifier = [[NSUUID alloc] initWithUUIDString:raw[@"id"]];
+    NSString *name = Trimmed(raw[@"name"]);
+    NSDictionary *input = raw[@"rules"];
+    if (identifier == nil || name.length == 0 ||
+        !ExactKeys(input, @[@"allowlistOnly", @"allowedChannels", @"blockedChannels", @"blockedTitles", @"keywords"]) ||
+        !IsBoolean(input[@"allowlistOnly"])) {
+        ProfileError(error, @"The viewing profile rules are invalid.");
+        return nil;
+    }
+    ytnext::LocalContentRules filters;
+    filters.allowlistOnly = [input[@"allowlistOnly"] boolValue];
+    NSArray *allowed = ParseRules(input[@"allowedChannels"], true, filters.allowedChannels);
+    NSArray *blocked = ParseRules(input[@"blockedChannels"], true, filters.blockedChannels);
+    NSArray *titles = ParseRules(input[@"blockedTitles"], false, filters.blockedTitles);
+    NSArray *keywords = ParseRules(input[@"keywords"], false, filters.keywords);
+    if (!allowed || !blocked || !titles || !keywords || (filters.allowlistOnly && allowed.count == 0)) {
+        ProfileError(error, @"A viewing rule is blank, invalid, duplicated, or missing.");
+        return nil;
+    }
+    NSMutableSet *channelKeys = [NSMutableSet set];
+    for (NSString *channel in allowed) [channelKeys addObject:CanonicalChannel(channel)];
+    for (NSString *channel in blocked) {
+        if ([channelKeys containsObject:CanonicalChannel(channel)]) {
+            ProfileError(error, @"A channel appears in both the allowlist and blocklist.");
+            return nil;
+        }
+    }
+    NSDictionary *record = @{@"schema": @1, @"id": identifier.UUIDString, @"name": name,
+        @"rules": @{@"allowlistOnly": @(filters.allowlistOnly), @"allowedChannels": allowed,
+            @"blockedChannels": blocked, @"blockedTitles": titles, @"keywords": keywords}};
+    return [[self alloc] initWithIdentifier:identifier name:name record:record filters:std::move(filters)];
+}
+
+- (NSData *)JSONDataWithError:(NSError **)error {
+    return [NSJSONSerialization dataWithJSONObject:_record options:NSJSONWritingSortedKeys error:error];
+}
+
+- (YTNextContentDecision)decisionForChannel:(NSString *)channel title:(NSString *)title {
+    return Decision(_filters.evaluate(UTF8(CanonicalChannel(channel)), UTF8(Fold(title))));
+}
+
+- (NSArray<NSNumber *> *)previewItems:(NSArray<NSDictionary<NSString *, NSString *> *> *)items {
+    NSUInteger count = MIN(items.count, MaximumPreviewItems);
+    NSMutableArray<NSNumber *> *result = [NSMutableArray arrayWithCapacity:count];
+    for (NSUInteger index = 0; index < count; index++) {
+        NSDictionary *item = items[index];
+        id channel = [item isKindOfClass:NSDictionary.class] ? item[@"channel"] : nil;
+        id title = [item isKindOfClass:NSDictionary.class] ? item[@"title"] : nil;
+        [result addObject:@([self decisionForChannel:[channel isKindOfClass:NSString.class] ? channel : nil
+            title:[title isKindOfClass:NSString.class] ? title : nil])];
+    }
+    return [result copy];
+}
+
+@end

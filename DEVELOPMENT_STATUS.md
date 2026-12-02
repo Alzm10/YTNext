@@ -27,3 +27,5 @@ System Health is accessible from both settings entry points and the safe-mode fa
 The [owner device checklist](docs/DEVICE_TESTING.md) is ready for an approved candidate and host.
 
 The backup checksum helper now verifies the bytes copied during both export and restore. Owned fixtures for damaged payload bytes and write errors await the next macOS run.
+
+The first independent product model provides versioned viewing profiles and a deterministic local filter preview. Portable C++ tests pass for channel and title decisions. The Apple Foundation serialization fixture awaits CI. Host feed integration is gated by compatibility testing.

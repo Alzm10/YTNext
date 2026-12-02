@@ -11,6 +11,8 @@ trap 'rm -rf "$fixture_dir"' EXIT
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror Tests/test_startup_state.c -o "$fixture_dir/test-startup"
 "$fixture_dir/test-startup"
 echo "Startup state tests passed"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror Tests/test_local_content_rules.cpp -o "$fixture_dir/test-rules"
+"$fixture_dir/test-rules"
 for script in Scripts/*.sh Tools/*.sh; do
     bash -n "$script"
 done

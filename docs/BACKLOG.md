@@ -14,4 +14,4 @@
 | F-10 | P1 | Device validation and launch performance | F-02, F-04, F-05 | Owner checklist is ready. Record approval, cold/warm launch, accessibility, restore interruption and supported device results. |
 | F-11 | P2 | Foundation settings and compatible iPad experience | F-07, F-10 | System Health added to both settings entry points. Verify discoverability, accessibility and iPad presentation |
 | P-01 | P2 | Implement and verify player backlog | F-10 | Confirm upstream report before change; reproduce on authorized playback and owned media |
-| P-02 | P2 | Build profiles, filters, library and intelligence milestones | F-10, P-01 | Implement and test against [ROADMAP.md](../ROADMAP.md) in focused changes |
+| P-02 | P2 | Build profiles, filters, library and intelligence milestones | F-10, P-01 | Viewing profile and filter model implemented. Portable rule fixture passed. Verify Foundation JSON and keep host wiring gated by compatibility. Continue bookmarks, search and intelligence work |

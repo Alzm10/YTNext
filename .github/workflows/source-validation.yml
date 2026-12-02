@@ -112,6 +112,10 @@ jobs:
             -framework Foundation Tests/test_module_registry.m Tweak/Runtime/ModuleRegistry.m \
             -o "$fixture_dir/test-modules"
           "$fixture_dir/test-modules"
+          xcrun --sdk macosx clang++ -std=c++17 -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation -framework CoreFoundation Tests/test_viewing_profile.mm \
+            Tweak/Product/YTNextViewingProfile.mm -o "$fixture_dir/test-profiles"
+          "$fixture_dir/test-profiles"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:
