@@ -29,3 +29,5 @@ The local content rule fixture exercises channel allowlist and blocklist precede
 The bookmark fixture creates owned timestamp records, searches title and note text, edits and deletes by ID, and verifies that concurrent saves persist. It also checks a damaged store is preserved and redacted summary output contains only the schema and record count.
 
 Verify settings organization with an isolated defaults domain. Test malformed lists, duplicate keys, ordering, capacity and no-op edits. On device, add and remove a favorite from an options or search result page by long press and with VoiceOver, reopen both settings entries, change an option, and check that its shortcut opens the original settings page.
+
+The offline transcript fixture checks payload field minimization, empty and oversized selections, invalid endpoints, and consent rejection for a different request or provider, a changed endpoint and receipt reuse. Provider transport and Keychain access require separate owned-device tests.

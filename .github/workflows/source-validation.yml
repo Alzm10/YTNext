@@ -130,6 +130,10 @@ jobs:
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation Tests/test_settings_organization.m -o "$fixture_dir/test-settings-organization"
           "$fixture_dir/test-settings-organization"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation Tests/test_transcript_processing.m Tweak/Product/YTNextTranscriptProcessing.m \
+            -o "$fixture_dir/test-transcript-processing"
+          "$fixture_dir/test-transcript-processing"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:
