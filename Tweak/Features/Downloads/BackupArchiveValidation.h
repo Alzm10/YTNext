@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #include <stdint.h>
+#include <zlib.h>
 
 // Limits apply before extraction. The current and legacy exporters use stored ZIP.
 static const uint64_t YTNextMaximumArchiveBytes = 64ULL * 1024 * 1024 * 1024;
@@ -265,4 +266,33 @@ static inline NSArray<NSDictionary *> *YTNextReadBackupArchive(NSFileHandle *inp
 static inline BOOL YTNextHasRestoreSpace(uint64_t available, uint64_t required) {
     return available >= YTNextRestoreSpaceReserve &&
         required <= available - YTNextRestoreSpaceReserve;
+}
+
+
+static inline BOOL YTNextCopyVerifiedPayload(NSFileHandle *input, NSFileHandle *output,
+    uint64_t remaining, uint32_t expectedCRC, NSError **error) {
+    uLong crc = crc32(0L, Z_NULL, 0);
+    __strong NSError *failure = nil;
+    while (remaining != 0) {
+        @autoreleasepool {
+            NSError *operationError = nil;
+            NSUInteger amount = (NSUInteger)MIN(1024ULL * 1024, remaining);
+            NSData *chunk = [input readDataUpToLength:amount error:&operationError];
+            if (chunk.length != amount) {
+                failure = operationError ?: YTNextInvalidArchive(@"The backup data is incomplete.");
+                break;
+            }
+            if (![output writeData:chunk error:&operationError]) {
+                failure = operationError ?: YTNextInvalidArchive(@"A staged file could not be written.");
+                break;
+            }
+            crc = crc32(crc, (const Bytef *)chunk.bytes, (uInt)amount);
+            remaining -= amount;
+        }
+    }
+    if (remaining != 0 || (uint32_t)crc != expectedCRC) {
+        if (error) *error = failure ?: YTNextInvalidArchive(@"A backup file failed its checksum.");
+        return NO;
+    }
+    return YES;
 }

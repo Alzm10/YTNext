@@ -131,22 +131,18 @@ static uint32_t YTKACECRCAndSize(NSURL *URL, uint64_t *size, NSError **error) {
     return (uint32_t)crc;
 }
 
-static BOOL YTKACECopyFileToHandle(NSURL *URL, NSFileHandle *output, NSError **error) {
+static BOOL YTKACECopyFileToHandle(NSURL *URL, NSFileHandle *output, uint64_t size,
+                                   uint32_t expectedCRC, NSError **error) {
     NSFileHandle *input = [NSFileHandle fileHandleForReadingFromURL:URL error:error];
     if (input == nil) return NO;
-    __strong NSError *failure = nil;
-    while (true) {
-        @autoreleasepool {
-            NSError *operationError = nil;
-            NSData *chunk = YTKACEReadData(input, 4 * 1024 * 1024, &operationError);
-            if (chunk.length != 0) YTKACEWriteData(output, chunk, &operationError);
-            failure = operationError;
-            if (chunk.length == 0 || failure != nil) break;
-        }
+    if (!YTNextCopyVerifiedPayload(input, output, size, expectedCRC, error)) return NO;
+    NSError *readError = nil;
+    NSData *extra = [input readDataUpToLength:1 error:&readError];
+    if (extra.length || readError) {
+        if (error) *error = readError ?: YTKACEBackupError(13, @"A media file changed during backup. Try again.");
+        return NO;
     }
-    [input closeFile];
-    if (failure != nil && error) *error = failure;
-    return failure == nil;
+    return [input closeAndReturnError:error];
 }
 
 static BOOL YTKACEWriteZip(NSURL *outputURL,
@@ -199,7 +195,7 @@ static BOOL YTKACEWriteZip(NSURL *outputURL,
             [output closeFile];
             return NO;
         }
-        if (!YTKACECopyFileToHandle(URL, output, error)) {
+        if (!YTKACECopyFileToHandle(URL, output, size, crc, error)) {
             [output closeFile];
             return NO;
         }
@@ -408,30 +404,8 @@ static BOOL YTNextStageBackupEntry(NSFileHandle *input, NSDictionary *entry, NSU
     }
     NSFileHandle *output = [[NSFileHandle alloc] initWithFileDescriptor:descriptor closeOnDealloc:YES];
     if (![input seekToOffset:[entry[@"offset"] unsignedLongLongValue] error:error]) return NO;
-    uint64_t remaining = [entry[@"size"] unsignedLongLongValue];
-    uLong crc = crc32(0L, Z_NULL, 0);
-    __strong NSError *failure = nil;
-    while (remaining) {
-        @autoreleasepool {
-            NSError *operationError = nil;
-            NSUInteger amount = (NSUInteger)MIN(1024ULL * 1024, remaining);
-            NSData *chunk = [input readDataUpToLength:amount error:&operationError];
-            if (chunk.length != amount) {
-                failure = operationError ?: YTKACEBackupError(11, @"The backup data is incomplete.");
-                break;
-            }
-            if (![output writeData:chunk error:&operationError]) {
-                failure = operationError;
-                break;
-            }
-            crc = crc32(crc, (const Bytef *)chunk.bytes, (uInt)amount);
-            remaining -= amount;
-        }
-    }
-    if (remaining != 0 || (uint32_t)crc != [entry[@"crc"] unsignedIntValue]) {
-        if (error) *error = failure ?: YTKACEBackupError(12, @"A backup file failed its checksum.");
-        return NO;
-    }
+    if (!YTNextCopyVerifiedPayload(input, output, [entry[@"size"] unsignedLongLongValue],
+                                   [entry[@"crc"] unsignedIntValue], error)) return NO;
     return [output closeAndReturnError:error];
 }
 

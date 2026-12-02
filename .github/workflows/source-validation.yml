@@ -95,7 +95,7 @@ jobs:
           fixture_dir="$(mktemp -d)"
           trap 'rm -rf "$fixture_dir"' EXIT
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
-            -framework Foundation Tests/test_backup_settings.m -o "$fixture_dir/test-backup"
+            -framework Foundation -lz Tests/test_backup_settings.m -o "$fixture_dir/test-backup"
           "$fixture_dir/test-backup"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_backup_transaction.m \

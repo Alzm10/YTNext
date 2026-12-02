@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- |
 | F-01 | P0 | Pin and audit the baseline | Upstream source | Inventory matches commit; named issues mapped and testing gaps recorded |
 | F-02 | P0 | Source-only verification and workflow retirement | F-01, Apple SDK runner for native jobs | Intel baseline and candidate compilation and strict Apple SDK linking passed. Pinned Theos build passed on Intel. Verify the Apple Silicon runner. CI publishes source check results only |
-| F-03 | P0 | Validate restored settings; make media restore transactional | Existing restore and import path | ZIP metadata fixture passed. Native ZIP and transaction fixtures passed. Verify actual low storage, payload CRC corruption and process termination on device |
+| F-03 | P0 | Validate restored settings; make media restore transactional | Existing restore and import path | ZIP metadata fixture passed. Native ZIP and transaction fixtures passed. Run owned payload CRC corruption and failed-write fixtures. Verify actual low storage and process termination on device |
 | F-04 | P0 | Clear upstream license, source/relinking and host authorization | Owner and component evidence | Archive and service review recorded. Verify exact FFmpeg fixes and complete static relinking, host and artwork rights before release |
 | F-05 | P1 | Minimal startup recovery and local diagnostics | F-01, native fixture required for completion | Portable launch-state fixture passed. System Health, redacted export and recovery controls are wired. Verify on device |
 | F-06 | P1 | Branding and preference continuity | F-01 | Visible settings and identity update; old keys and library paths remain usable; test localization/search and VoiceOver |

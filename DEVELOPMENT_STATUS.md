@@ -25,3 +25,5 @@ The linked FFmpeg archive inventory now identifies in-scope MOV/codec advisories
 System Health is accessible from both settings entry points and the safe-mode fallback. The screen displays versions, startup state, two managed module statuses, storage and privacy choices. Redacted export and a restart-based haptics module switch are implemented and await native and physical-device validation.
 
 The [owner device checklist](docs/DEVICE_TESTING.md) is ready for an approved candidate and host.
+
+The backup checksum helper now verifies the bytes copied during both export and restore. Owned fixtures for damaged payload bytes and write errors await the next macOS run.

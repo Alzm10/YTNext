@@ -71,6 +71,30 @@ static NSArray<NSDictionary *> *readArchive(NSData *contents, uint64_t *bytes) {
     return result;
 }
 
+static void testPayload(NSData *archive, NSDictionary *entry, BOOL writeable,
+                         BOOL expectedResult) {
+    NSURL *folder = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
+        URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
+    NSFileManager *files = NSFileManager.defaultManager;
+    assert([files createDirectoryAtURL:folder withIntermediateDirectories:NO attributes:nil error:nil]);
+    NSURL *source = [folder URLByAppendingPathComponent:@"archive"];
+    NSURL *destination = [folder URLByAppendingPathComponent:@"staged"];
+    assert([archive writeToURL:source options:NSDataWritingAtomic error:nil]);
+    assert([NSData.data writeToURL:destination options:NSDataWritingAtomic error:nil]);
+    NSFileHandle *input = [NSFileHandle fileHandleForReadingFromURL:source error:nil];
+    NSFileHandle *output = writeable ? [NSFileHandle fileHandleForWritingToURL:destination error:nil] :
+        [NSFileHandle fileHandleForReadingFromURL:destination error:nil];
+    assert(input != nil && output != nil);
+    assert([input seekToOffset:[entry[@"offset"] unsignedLongLongValue] error:nil]);
+    NSError *error = nil;
+    assert(YTNextCopyVerifiedPayload(input, output, [entry[@"size"] unsignedLongLongValue],
+        [entry[@"crc"] unsignedIntValue], &error) == expectedResult);
+    assert((error == nil) == expectedResult);
+    assert([input closeAndReturnError:nil] && [output closeAndReturnError:nil]);
+    if (expectedResult) assert([[NSData dataWithContentsOfURL:destination] isEqual:[@"x" dataUsingEncoding:NSUTF8StringEncoding]]);
+    assert([files removeItemAtURL:folder error:nil]);
+}
+
 static void testArchives(void) {
     uint64_t bytes = 0;
     NSMutableData *good = makeArchive(@[@"SettingsBackup.plist",
@@ -79,6 +103,12 @@ static void testArchives(void) {
     assert(result.count == 3 && bytes == 3);
     assert([result[1][@"path"] isEqual:@"Downloads/Video/Clip.mp4"]);
     assert([result[1][@"crc"] unsignedIntValue] == 0x8cdc1683);
+    testPayload(good, result[1], YES, YES);
+    testPayload(good, result[1], NO, NO);
+    NSMutableData *damaged = [good mutableCopy];
+    ((uint8_t *)damaged.mutableBytes)[[result[1][@"offset"] unsignedIntegerValue]] ^= 1;
+    assert(readArchive(damaged, &bytes).count == 3);
+    testPayload(damaged, result[1], YES, NO);
 
     assert(readArchive(makeArchive(@[@"Downloads/Audio/Clip.m4a"], 0100644u << 16), &bytes).count == 1);
     assert(readArchive(makeArchive(@[], 0), &bytes) == nil);
@@ -128,7 +158,7 @@ int main(void) {
         assert(!YTNextBackupSettingsAreValid(@[]));
         assert(!YTNextBackupSettingsAreValid(nil));
         testArchives();
-        puts("Backup settings and ZIP metadata fixtures passed");
+        puts("Backup settings, ZIP metadata and payload fixtures passed");
     }
     return 0;
 }
