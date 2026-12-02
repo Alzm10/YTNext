@@ -1,0 +1,29 @@
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+@interface YTNextBookmark : NSObject
+@property (nonatomic, readonly) NSUUID *identifier;
+@property (nonatomic, readonly, copy) NSString *mediaKey;
+@property (nonatomic, readonly, copy) NSString *title;
+@property (nonatomic, readonly, copy) NSString *note;
+@property (nonatomic, readonly) uint64_t milliseconds;
+
++ (nullable instancetype)bookmarkForMediaKey:(NSString *)mediaKey title:(NSString *)title
+    note:(NSString *)note milliseconds:(uint64_t)milliseconds;
+- (nullable instancetype)bookmarkByUpdatingTitle:(NSString *)title note:(NSString *)note;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+// Methods perform a synchronous local read or atomic write. UI callers can use a worker queue.
+@interface YTNextBookmarkStore : NSObject
+- (instancetype)initWithFileURL:(NSURL *)fileURL NS_DESIGNATED_INITIALIZER;
+- (BOOL)saveBookmark:(YTNextBookmark *)bookmark error:(NSError **)error;
+- (BOOL)removeBookmark:(NSUUID *)identifier error:(NSError **)error;
+- (nullable NSArray<YTNextBookmark *> *)search:(NSString *)query
+                                      mediaKey:(nullable NSString *)mediaKey error:(NSError **)error;
+- (nullable NSDictionary<NSString *, NSNumber *> *)redactedSummaryWithError:(NSError **)error;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+NS_ASSUME_NONNULL_END
