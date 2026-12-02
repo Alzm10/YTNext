@@ -1,0 +1,47 @@
+name: Source validation
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop, 'feature/**', 'fix/**', 'release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: bash Scripts/verify-source.sh
+
+  ios-sources:
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compile Objective-C and Objective-C++ for iPhoneOS
+        env:
+          TARGET_REVISION: ${{ matrix.revision }}
+          DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+        run: |
+          if [ "$TARGET_REVISION" = baseline ]; then
+            baseline="$(mktemp -d)"
+            trap 'rm -rf "$baseline"' EXIT
+            git archive 2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4 | tar -xf - -C "$baseline"
+            cp Tools/compile_ios_sources.py "$baseline/Tools/"
+            python3 "$baseline/Tools/compile_ios_sources.py"
+          else
+            python3 Tools/compile_ios_sources.py
+          fi
