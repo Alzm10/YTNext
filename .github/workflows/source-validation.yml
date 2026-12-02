@@ -1,6 +1,15 @@
 name: Source validation
 
 on:
+  workflow_dispatch:
+    inputs:
+      macos_host:
+        description: macOS build host
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-26
+        default: macos-26-intel
   pull_request:
     branches: [develop]
   push:
@@ -50,8 +59,8 @@ jobs:
         run: python3 Tools/check_ffmpeg_advisories.py
 
   ios-sources:
-    runs-on: macos-26-intel
-    timeout-minutes: 20
+    runs-on: ${{ inputs.macos_host || 'macos-26-intel' }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +84,9 @@ jobs:
           else
             python3 Tools/compile_ios_sources.py
           fi
+      - name: Verify the pinned Theos Makefile build
+        if: ${{ !cancelled() && matrix.revision == 'candidate' }}
+        run: bash Scripts/verify-theos-build.sh
       - name: Test backup validation with Foundation
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:
