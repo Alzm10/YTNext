@@ -2,6 +2,7 @@
 #import "YTKACESettingsSearch.h"
 #import "../Runtime/Localization.h"
 #import "YTKACERootOptionsController.h"
+#import "YTNextRecoveryController.h"
 #import "YTKACEDownloadsController.h"
 #import "../Runtime/Hooking.h"
 #import "../UI/Assets.h"
@@ -39,6 +40,7 @@ static NSArray<NSDictionary *> *YTKACENativeLayout(void) {
     }
     [layout addObjectsFromArray:@[
         @{@"kind": @"header", @"title": @"ABOUT"},
+        @{@"kind": @"row", @"title": @"Launch Recovery"},
         @{@"kind": @"row", @"title": @"itzzace", @"developer": @YES},
         @{@"kind": @"footer"}
     ]];
@@ -389,6 +391,7 @@ static void YTKACEUpdateNativeSettingsSection(id receiver, SEL selector,
             controller.hidesSettingsButton = YES;
             return controller;
         } copy],
+        @"Launch Recovery": [^UIViewController *{ return YTNextMakeRecoveryController(NO); } copy],
         @"itzzace": [^UIViewController *{
             NSURL *URL = [NSURL URLWithString:@"https://github.com/itzzace/ytkace"];
             [UIApplication.sharedApplication openURL:URL options:@{}

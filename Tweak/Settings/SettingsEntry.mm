@@ -29,7 +29,7 @@ static UIViewController *YTKACETopViewController(UIViewController *controller) {
 
 @interface YTKACESettingsPresenter : NSObject
 + (instancetype)sharedPresenter;
-- (void)openSettings;
+- (void)openSettings:(id)sender;
 @end
 
 @implementation YTKACESettingsPresenter
@@ -43,9 +43,10 @@ static UIViewController *YTKACETopViewController(UIViewController *controller) {
     return presenter;
 }
 
-- (void)openSettings {
-    UIWindow *window = nil;
+- (void)openSettings:(id)sender {
+    UIWindow *window = [sender isKindOfClass:UIView.class] ? ((UIView *)sender).window : nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (window != nil) break;
         if (![scene isKindOfClass:UIWindowScene.class] ||
             scene.activationState != UISceneActivationStateForegroundActive) continue;
         for (UIWindow *candidate in ((UIWindowScene *)scene).windows) {
@@ -54,7 +55,6 @@ static UIViewController *YTKACETopViewController(UIViewController *controller) {
                 break;
             }
         }
-        if (window != nil) break;
     }
     UIViewController *presenter = YTKACETopViewController(window.rootViewController);
     if (presenter == nil || YTKACEOwnsNavigationController(presenter.navigationController)) return;
@@ -70,7 +70,7 @@ static UIBarButtonItem *YTKACESettingsBarButton(void) {
     UIBarButtonItem *button = [[UIBarButtonItem alloc]
         initWithImage:[image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
         style:UIBarButtonItemStylePlain target:YTKACESettingsPresenter.sharedPresenter
-        action:@selector(openSettings)];
+        action:@selector(openSettings:)];
     button.accessibilityLabel = YTKACELocalized(@"YTKACE Settings");
     return button;
 }
@@ -129,7 +129,7 @@ static void YTKACERightButtonsLayoutSubviews(UIView *receiver, SEL selector) {
     button.accessibilityIdentifier = @"YTKACESettingsButton";
     button.accessibilityLabel = YTKACELocalized(@"YTKACE Settings");
     [button addTarget:YTKACESettingsPresenter.sharedPresenter
-               action:@selector(openSettings)
+               action:@selector(openSettings:)
      forControlEvents:UIControlEventTouchUpInside];
     [button.widthAnchor constraintEqualToConstant:32.0].active = YES;
     [button.heightAnchor constraintEqualToConstant:32.0].active = YES;
