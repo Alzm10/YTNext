@@ -151,12 +151,14 @@ static BOOL YTNextMergeMedia(NSURL *incoming, NSURL *candidate, NSError **error)
             walkError = failure;
             return NO;
         }];
-    NSString *prefix = [source.path stringByAppendingString:@"/"];
+    NSString *rootPath = source.URLByResolvingSymlinksInPath.URLByStandardizingPath.path;
+    NSString *prefix = [rootPath stringByAppendingString:@"/"];
     for (NSURL *file in items) {
         NSNumber *directory = nil;
         if (![file getResourceValue:&directory forKey:NSURLIsDirectoryKey error:error]) return NO;
-        if (![file.path hasPrefix:prefix]) return YTNextRestoreFailure(error, @"A staged media path changed.");
-        NSString *relative = [file.path substringFromIndex:prefix.length];
+        NSString *filePath = file.URLByResolvingSymlinksInPath.URLByStandardizingPath.path;
+        if (![filePath hasPrefix:prefix]) return YTNextRestoreFailure(error, @"A staged media path changed.");
+        NSString *relative = [filePath substringFromIndex:prefix.length];
         NSURL *target = [candidate URLByAppendingPathComponent:relative isDirectory:directory.boolValue];
         struct stat info;
         if (!YTNextRestoreItem(target, directory.boolValue ? S_IFDIR : S_IFREG, &info, error)) return NO;
@@ -229,7 +231,10 @@ static BOOL YTNextSetLibraryState(NSURL *library, NSURL *candidate, NSDictionary
     NSURL *to = installing ? library : candidate;
     unsigned int flags = original == 0 ? RENAME_EXCL : RENAME_SWAP;
     if (renamex_np(from.fileSystemRepresentation, to.fileSystemRepresentation, flags) != 0) {
-        return YTNextRestoreFailure(error, @"The library folders could not be exchanged safely.");
+        int code = errno;
+        if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:code
+            userInfo:@{NSLocalizedDescriptionKey: @"The library folders could not be exchanged safely."}];
+        return NO;
     }
     return YES;
 }

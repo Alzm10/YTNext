@@ -56,7 +56,10 @@ static void testSuccessfulRestore(NSURL *workspace, NSURL *live, NSString *domai
     assert(YTNextFinishPendingRestore(workspace, live, domain, NO, &notice, &error));
     assert(YTNextRestoreIsPending(workspace) && notice == nil && error == nil);
     assert([readSettings(domain)[OwnedKey] isEqual:@1]);
-    assert(YTNextFinishPendingRestore(workspace, live, domain, YES, &notice, &error));
+    BOOL committed = YTNextFinishPendingRestore(workspace, live, domain, YES, &notice, &error);
+    if (!committed) fprintf(stderr, "Owned restore fixture: %s (%s %ld)\n", error.localizedDescription.UTF8String,
+        error.domain.UTF8String, (long)error.code);
+    assert(committed);
     assert(notice != nil && error == nil && !YTNextRestoreIsPending(workspace));
     assert([readText(child(live, @"Video/Original.mp4")) isEqual:@"original"]);
     assert([readText(child(live, @"Video/Imported.mp4")) isEqual:@"imported"]);

@@ -3,7 +3,7 @@
 | ID | Priority | Scope | Dependencies | Acceptance and test |
 | --- | --- | --- | --- | --- |
 | F-01 | P0 | Pin and audit the baseline | Upstream source | Inventory matches commit; named issues mapped and testing gaps recorded |
-| F-02 | P0 | Source-only verification and workflow retirement | F-01, Apple SDK runner for native jobs | Intel baseline and candidate compilation passed. Verify strict Apple SDK linking and the Theos build. CI publishes source check results only |
+| F-02 | P0 | Source-only verification and workflow retirement | F-01, Apple SDK runner for native jobs | Intel baseline and candidate compilation and strict Apple SDK linking passed. Verify the Theos build and Apple Silicon runner. CI publishes source check results only |
 | F-03 | P0 | Validate restored settings; make media restore transactional | Existing restore and import path | ZIP metadata fixture passed. Whole-library swap, settings journal and restart recovery implemented. Verify native transaction fixtures, actual low storage and process termination on device |
 | F-04 | P0 | Clear upstream license, source/relinking and host authorization | Owner and component evidence | Per-component disposition and distribution evidence, then decide allowed package contents |
 | F-05 | P1 | Minimal startup recovery and local diagnostics | F-01, native fixture required for completion | Two interrupted startups select safe mode; recovery controls stay reachable and ordinary exits stay ambiguous |
