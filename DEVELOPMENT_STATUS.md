@@ -11,3 +11,5 @@ Last reviewed December 2, 2026. Current foundation work starts from `2e97fd5ed77
 | Integration, simulator, physical device and performance | Pending |
 
 The [backlog](docs/BACKLOG.md) identifies acceptance criteria and dependencies. The active risks are authorization and licensing for inherited features, reliable native validation, privacy on startup, and file and settings restore safety.
+
+Launch recovery, initial interface branding and backup namespace checks are implemented on `develop`. The portable startup-state fixture passes. The native backup fixture compiles and executes only with Apple Foundation and awaits the macOS runner. The current recovery UI depends on at least one compatible host settings hook. No device behavior is verified. Existing archive parsing and whole-library transactional restore remain open.

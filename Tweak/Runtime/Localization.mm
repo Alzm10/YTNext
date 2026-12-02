@@ -78,18 +78,29 @@ static NSDictionary<NSString *, NSString *> *YTKACEStringsForLanguage(NSString *
 static NSDictionary<NSString *, NSString *> *YTKACEActiveStrings;
 static NSString *YTKACEActiveLanguage;
 
+static NSObject *YTKACELocalizationLock(void) {
+    static NSObject *lock;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ lock = [NSObject new]; });
+    return lock;
+}
+
 void YTKACEResetLocalizationCache(void) {
-    YTKACEActiveStrings = nil;
-    YTKACEActiveLanguage = nil;
+    @synchronized (YTKACELocalizationLock()) {
+        YTKACEActiveStrings = nil;
+        YTKACEActiveLanguage = nil;
+    }
 }
 
 NSString *YTKACELocalized(NSString *key) {
     if (key.length == 0) return key;
-    NSString *language = YTKACEPreferredLanguage();
-    if (![language isEqualToString:YTKACEActiveLanguage]) {
-        YTKACEActiveLanguage = language;
-        YTKACEActiveStrings = YTKACEStringsForLanguage(language);
+    @synchronized (YTKACELocalizationLock()) {
+        NSString *language = YTKACEPreferredLanguage();
+        if (![language isEqualToString:YTKACEActiveLanguage]) {
+            YTKACEActiveLanguage = language;
+            YTKACEActiveStrings = YTKACEStringsForLanguage(language);
+        }
+        NSString *value = YTKACEActiveStrings[key];
+        return value.length != 0 ? value : key;
     }
-    NSString *value = YTKACEActiveStrings[key];
-    return value.length != 0 ? value : key;
 }

@@ -240,7 +240,7 @@
 "The image is still loading." = "Изображение ещё загружается.";
 "The video could not be saved." = "Не удалось сохранить видео.";
 "Top" = "Сверху";
-"YTKACE Library" = "Медиатека YTKACE";
+"YTKACE Library" = "Медиатека YTNext";
 "YouTube needs permission to add to Photos." = "YouTube нужен доступ к Фото.";
 "Your changes take effect once YouTube restarts." = "Изменения вступят в силу после перезапуска YouTube.";
 "Restore" = "Восстановить";
@@ -492,7 +492,7 @@
 "OVERLAY" = "НАЛОЖЕНИЕ";
 "OVERLAY CONTROLLER" = "УПРАВЛЕНИЕ НАЛОЖЕНИЕМ";
 "OVERLAY PLAYER" = "ПЛЕЕР С НАЛОЖЕНИЕМ";
-"Settings live in the YTKACE tab, behind the gear icon." = "Настройки находятся во вкладке YTKACE под значком шестерёнки.";
+"Settings live in the YTKACE tab, behind the gear icon." = "Настройки находятся во вкладке YTNext под значком шестерёнки.";
 "Original audio" = "Исходная дорожка";
 "PREVIOUS & NEXT BUTTONS" = "КНОПКИ «НАЗАД» И «ВПЕРЁД»";
 "PiP failed to start." = "Не удалось запустить PiP.";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "Передача прервалась. Повторите попытку или выберите качество ниже.";
 "This is not a YTKACE backup" = "Это не резервная копия YTKACE";
 "Title copied" = "Название скопировано";
-"To change these, open the YTKACE tab and use the gear icon above." = "Чтобы изменить их, откройте вкладку YTKACE и нажмите шестерёнку вверху.";
+"To change these, open the YTKACE tab and use the gear icon above." = "Чтобы изменить их, откройте вкладку YTNext и нажмите шестерёнку вверху.";
 "Unknown" = "Неизвестно";
 "Unknown error" = "Неизвестная ошибка";
 "Unknown size" = "Размер неизвестен";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "Сведения о видео недоступны";
 "WLater" = "Смотреть позже";
 "Warning: Backup was not saved to Files app." = "Внимание: копия не сохранена в приложение «Файлы».";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "Загрузка YTKACE";
 "YTKACE Faster" = "YTKACE: быстрее";
 "YTKACE Loop" = "YTKACE: повтор";
 "YTKACE PiP" = "YTKACE: PiP";
-"YTKACE Settings" = "Настройки YTKACE";
+"YTKACE Settings" = "Настройки YTNext";
 "YTKACE Slower" = "YTKACE: медленнее";
 "YTKACE Speed" = "YTKACE: скорость";
-"YTKACE features" = "Функции YTKACE";
+"YTKACE features" = "Функции YTNext";
 "YTKACE follows your YouTube language." = "YTKACE использует язык YouTube.";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTKACE использует данные SponsorBlock.\nЛицензия CC BY-NC-SA 4.0.";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTNext использует данные SponsorBlock.\nЛицензия CC BY-NC-SA 4.0.";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\nНезависимая реализация\nКод под лицензией MIT\nАвтор: Epic";
 "YouTube Download" = "Загрузка YouTube";
 "YouTube Video" = "Видео YouTube";
@@ -643,7 +643,7 @@
 "Save your changes with the checkmark above." = "Сохраните изменения галочкой вверху.";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "Секунды: %@";
@@ -692,7 +692,7 @@ This requires a YouTube restart to take effect." = "✅ Восстановлен
 💡 Примечание:
 Чтобы изменения вступили в силу, перезапустите YouTube.";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "YTKACE использует данные SponsorBlock.
+Licensed under CC BY-NC-SA 4.0." = "YTNext использует данные SponsorBlock.
 Лицензия CC BY-NC-SA 4.0.";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "%@ загружено, но не удалось объединить видео и аудио. Попробуйте другой формат %@.\n%@";
 "VLC" = "VLC";
@@ -746,7 +746,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE использует данные Spo
 "Up to 480p" = "До 480p";
 "Up to 720p" = "До 720p";
 "playlist" = "плейлист";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "СУБТИТРЫ";
 "TRANSCRIPT" = "РАСШИФРОВКА";
 "Replace clickbait thumbnails with community-picked " = "Заменяет кликбейтные обложки кадрами, выбранными сообществом ";
@@ -820,7 +820,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE использует данные Spo
 "Text and Icon" = "Текст и значок";
 "Color" = "Цвет";
 "Top Bar Buttons" = "Кнопки верхней панели";
-"YTKACE Toasts and Popups" = "Уведомления и окна YTKACE";
+"YTKACE Toasts and Popups" = "Уведомления и окна YTNext";
 "Tab bar, menus, toasts, and player" = "Панель вкладок, меню, уведомления и плеер";
 "Reload" = "Перезагрузка";
 "HLS Streams" = "Потоки HLS";
@@ -889,7 +889,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE использует данные Spo
 "Top Bar" = "Верхняя панель";
 "LOGO" = "ЛОГОТИП";
 "General" = "Основные";
-"Language for YTKACE menus. System follows your iPhone." = "Язык меню YTKACE. «Системный» — как на iPhone.";
+"Language for YTKACE menus. System follows your iPhone." = "Язык меню YTNext. «Системный» — как на iPhone.";
 "Starts YouTube faster." = "Ускоряет запуск YouTube.";
 "Device Layout" = "Макет устройства";
 "iPhone" = "iPhone";
@@ -1072,8 +1072,8 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE использует данные Spo
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "Нет подходящего запроса плеера YouTube.";
 "Play any video once so YTKACE can prepare downloads, then try again." = "Включите любое видео один раз, чтобы YTKACE подготовил загрузки, и попробуйте снова.";
-"Keep the YTKACE or Library tab so settings stay reachable." = "Оставьте вкладку YTKACE или Библиотека, чтобы настройки оставались доступны.";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "Отключает вибрацию в YouTube, включая вибрацию YTKACE.";
+"Keep the YTKACE or Library tab so settings stay reachable." = "Оставьте вкладку YTNext или Библиотека, чтобы настройки оставались доступны.";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "Отключает вибрацию в YouTube, включая вибрацию YTNext.";
 "Prevent Open in Shorts" = "Не открывать в Shorts";
 "Turn Off Haptics" = "Отключить вибрацию";
 "Scroll the playlist once so YTKACE can read it, then try again." = "Прокрутите плейлист один раз, чтобы YTKACE смог его прочитать, и попробуйте снова.";

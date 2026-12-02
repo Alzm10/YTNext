@@ -10,6 +10,7 @@ YTKACE_FILES = \
 	Tweak/Entry.mm \
 	Tweak/Runtime/Hooking.mm \
 	Tweak/Runtime/Availability.mm \
+	Tweak/Runtime/StartupRecovery.mm \
 	Tweak/Runtime/Preferences.mm \
 	Tweak/Runtime/Localization.mm \
 	Tweak/UI/Assets.mm \
@@ -107,6 +108,7 @@ YTKACE_FILES = \
 	Tweak/Features/Interface/NavigationVisibility.mm \
 	Tweak/Features/Interface/OpenLink.mm \
 	Tweak/Settings/SettingsEntry.mm \
+	Tweak/Settings/YTNextRecoveryController.mm \
 	Tweak/Settings/NativeSettingsEntry.mm \
 	Tweak/Settings/YTKACERootOptionsController.mm \
 	Tweak/Settings/YTKACESettingsPages.mm \

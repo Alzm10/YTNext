@@ -240,7 +240,7 @@
 "The image is still loading." = "圖片仍在載入中。";
 "The video could not be saved." = "無法儲存影片。";
 "Top" = "頂部";
-"YTKACE Library" = "YTKACE 媒體庫";
+"YTKACE Library" = "YTNext 媒體庫";
 "YouTube needs permission to add to Photos." = "YouTube 需要取得權限才能加入「照片」。";
 "Your changes take effect once YouTube restarts." = "重新啟動 YouTube 後即可生效。";
 "Restore" = "回復";
@@ -492,7 +492,7 @@
 "OVERLAY" = "控制層";
 "OVERLAY CONTROLLER" = "控制層按鈕";
 "OVERLAY PLAYER" = "播放器控制層";
-"Settings live in the YTKACE tab, behind the gear icon." = "設定位於 YTKACE 分頁的齒輪圖像中。";
+"Settings live in the YTKACE tab, behind the gear icon." = "設定位於 YTNext 分頁的齒輪圖像中。";
 "Original audio" = "原始音訊";
 "PREVIOUS & NEXT BUTTONS" = "上一部與下一部按鈕";
 "PiP failed to start." = "無法啟動子母畫面。";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "傳輸提早中斷。請再試一次，或改用較低畫質。";
 "This is not a YTKACE backup" = "這不是 YTKACE 備份";
 "Title copied" = "已拷貝標題";
-"To change these, open the YTKACE tab and use the gear icon above." = "若要更改，請前往 YTKACE 分頁，點一下上方的齒輪圖像。";
+"To change these, open the YTKACE tab and use the gear icon above." = "若要更改，請前往 YTNext 分頁，點一下上方的齒輪圖像。";
 "Unknown" = "未知";
 "Unknown error" = "未知的錯誤";
 "Unknown size" = "大小未知";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "無法取得影片資訊";
 "WLater" = "稍後觀看";
 "Warning: Backup was not saved to Files app." = "警告：備份未儲存到「檔案」App。";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "YTKACE 下載";
 "YTKACE Faster" = "YTKACE 加速";
 "YTKACE Loop" = "YTKACE 循環播放";
 "YTKACE PiP" = "YTKACE 子母畫面";
-"YTKACE Settings" = "YTKACE 設定";
+"YTKACE Settings" = "YTNext 設定";
 "YTKACE Slower" = "YTKACE 減速";
 "YTKACE Speed" = "YTKACE 速度";
-"YTKACE features" = "YTKACE 功能";
+"YTKACE features" = "YTNext 功能";
 "YTKACE follows your YouTube language." = "YTKACE 會使用與 YouTube 相同的語言。";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 資料。\n依 CC BY-NC-SA 4.0 授權。";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTNext 使用 SponsorBlock 資料。\n依 CC BY-NC-SA 4.0 授權。";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\n無塵室實作\n程式碼採 MIT 授權\n由 Epic 打造";
 "YouTube Download" = "YouTube 下載";
 "YouTube Video" = "YouTube 影片";
@@ -643,7 +643,7 @@
 "Save your changes with the checkmark above." = "點一下上方的勾號儲存變更。";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "秒數：%@";
@@ -692,7 +692,7 @@ This requires a YouTube restart to take effect." = "✅ 播放復原功能將於
 💡 注意：
 需重新啟動 YouTube 才會生效。";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 資料。
+Licensed under CC BY-NC-SA 4.0." = "YTNext 使用 SponsorBlock 資料。
 依 CC BY-NC-SA 4.0 授權。";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "%@ 已下載，但無法合併影片與音訊。請嘗試其他 %@ 格式。\n%@";
 "VLC" = "VLC";
@@ -746,7 +746,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 資料。
 "Up to 480p" = "最高 480p";
 "Up to 720p" = "最高 720p";
 "playlist" = "播放清單";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "字幕";
 "TRANSCRIPT" = "字幕記錄";
 "Replace clickbait thumbnails with community-picked " = "以社群挑選的畫面取代誘餌式縮圖";
@@ -820,7 +820,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 資料。
 "Text and Icon" = "文字與圖像";
 "Color" = "顏色";
 "Top Bar Buttons" = "頂部列按鈕";
-"YTKACE Toasts and Popups" = "YTKACE 提示訊息與彈出式視窗";
+"YTKACE Toasts and Popups" = "YTNext 提示訊息與彈出式視窗";
 "Tab bar, menus, toasts, and player" = "標籤列、選單、提示訊息與播放器";
 "Reload" = "重新載入";
 "HLS Streams" = "HLS 串流";
@@ -889,7 +889,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 資料。
 "Top Bar" = "頂部列";
 "LOGO" = "標誌";
 "General" = "一般";
-"Language for YTKACE menus. System follows your iPhone." = "YTKACE 選單的顯示語言。選擇「系統」會依照 iPhone 的設定。";
+"Language for YTKACE menus. System follows your iPhone." = "YTNext 選單的顯示語言。選擇「系統」會依照 iPhone 的設定。";
 "Starts YouTube faster." = "加快 YouTube 啟動速度。";
 "Device Layout" = "裝置版面配置";
 "iPhone" = "iPhone";
@@ -1072,8 +1072,8 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 資料。
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "沒有相符的 YouTube 播放器要求。";
 "Play any video once so YTKACE can prepare downloads, then try again." = "請先播放任一影片一次，讓 YTKACE 準備下載，然後再試一次。";
-"Keep the YTKACE or Library tab so settings stay reachable." = "請保留 YTKACE 或媒體庫分頁，以便開啟設定。";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "關閉 YouTube 中的震動回饋，包括 YTKACE 的。";
+"Keep the YTKACE or Library tab so settings stay reachable." = "請保留 YTNext 或媒體庫分頁，以便開啟設定。";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "關閉 YouTube 中的震動回饋，包括 YTNext 的。";
 "Prevent Open in Shorts" = "防止在 Shorts 中開啟";
 "Turn Off Haptics" = "關閉觸覺回饋";
 "Scroll the playlist once so YTKACE can read it, then try again." = "請先捲動播放清單一次，讓 YTKACE 讀取，然後再試一次。";

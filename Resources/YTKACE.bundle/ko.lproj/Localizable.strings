@@ -240,7 +240,7 @@
 "The image is still loading." = "이미지를 아직 불러오는 중입니다.";
 "The video could not be saved." = "동영상을 저장할 수 없습니다.";
 "Top" = "상단";
-"YTKACE Library" = "YTKACE 보관함";
+"YTKACE Library" = "YTNext 보관함";
 "YouTube needs permission to add to Photos." = "사진에 추가하려면 YouTube에 사진 접근 권한이 필요합니다.";
 "Your changes take effect once YouTube restarts." = "변경 사항은 YouTube를 다시 시작하면 적용됩니다.";
 "Restore" = "복원";
@@ -492,7 +492,7 @@
 "OVERLAY" = "오버레이";
 "OVERLAY CONTROLLER" = "오버레이 컨트롤러";
 "OVERLAY PLAYER" = "오버레이 플레이어";
-"Settings live in the YTKACE tab, behind the gear icon." = "설정은 YTKACE 탭의 톱니바퀴 아이콘에 있습니다.";
+"Settings live in the YTKACE tab, behind the gear icon." = "설정은 YTNext 탭의 톱니바퀴 아이콘에 있습니다.";
 "Original audio" = "원본 오디오";
 "PREVIOUS & NEXT BUTTONS" = "이전/다음 버튼";
 "PiP failed to start." = "PIP 모드를 시작하지 못했습니다.";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "전송이 중간에 끊겼습니다. 다시 시도하거나 더 낮은 화질을 선택하세요.";
 "This is not a YTKACE backup" = "YTKACE 백업 파일이 아닙니다";
 "Title copied" = "제목을 복사했습니다";
-"To change these, open the YTKACE tab and use the gear icon above." = "변경하려면 YTKACE 탭을 열고 위쪽 톱니바퀴 아이콘을 누르세요.";
+"To change these, open the YTKACE tab and use the gear icon above." = "변경하려면 YTNext 탭을 열고 위쪽 톱니바퀴 아이콘을 누르세요.";
 "Unknown" = "알 수 없음";
 "Unknown error" = "알 수 없는 오류";
 "Unknown size" = "크기 알 수 없음";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "동영상 정보를 가져올 수 없음";
 "WLater" = "나중에 볼 동영상";
 "Warning: Backup was not saved to Files app." = "경고: 백업이 파일 앱에 저장되지 않았습니다.";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "YTKACE 다운로드";
 "YTKACE Faster" = "YTKACE 빠르게";
 "YTKACE Loop" = "YTKACE 반복";
 "YTKACE PiP" = "YTKACE PiP";
-"YTKACE Settings" = "YTKACE 설정";
+"YTKACE Settings" = "YTNext 설정";
 "YTKACE Slower" = "YTKACE 느리게";
 "YTKACE Speed" = "YTKACE 속도";
-"YTKACE features" = "YTKACE 기능";
+"YTKACE features" = "YTNext 기능";
 "YTKACE follows your YouTube language." = "YTKACE는 YouTube 언어 설정을 따릅니다.";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTKACE는 SponsorBlock 데이터를 사용합니다.\nCC BY-NC-SA 4.0 라이선스가 적용됩니다.";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTNext는 SponsorBlock 데이터를 사용합니다.\nCC BY-NC-SA 4.0 라이선스가 적용됩니다.";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\n클린룸 구현\nMIT 라이선스 코드\n제작: Epic";
 "YouTube Download" = "YouTube 다운로드";
 "YouTube Video" = "YouTube 동영상";
@@ -643,7 +643,7 @@
 "Save your changes with the checkmark above." = "위의 체크 표시를 눌러 변경 사항을 저장하세요.";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "초: %@";
@@ -692,7 +692,7 @@ This requires a YouTube restart to take effect." = "✅ 재생 복구 기능이 
 💡 참고:
 적용하려면 YouTube를 다시 시작해야 합니다.";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "YTKACE는 SponsorBlock 데이터를 사용합니다.
+Licensed under CC BY-NC-SA 4.0." = "YTNext는 SponsorBlock 데이터를 사용합니다.
 CC BY-NC-SA 4.0 라이선스가 적용됩니다.";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "%@ 다운로드는 완료되었지만 동영상과 오디오를 병합하지 못했습니다. 다른 %@ 형식을 시도해 보세요.\n%@";
 "VLC" = "VLC";
@@ -746,7 +746,7 @@ CC BY-NC-SA 4.0 라이선스가 적용됩니다.";
 "Up to 480p" = "최대 480p";
 "Up to 720p" = "최대 720p";
 "playlist" = "재생목록";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "자막";
 "TRANSCRIPT" = "스크립트";
 "Replace clickbait thumbnails with community-picked " = "낚시성 썸네일을 커뮤니티가 고른 장면으로 바꿉니다 ";
@@ -820,7 +820,7 @@ CC BY-NC-SA 4.0 라이선스가 적용됩니다.";
 "Text and Icon" = "텍스트 및 아이콘";
 "Color" = "색상";
 "Top Bar Buttons" = "상단 막대 버튼";
-"YTKACE Toasts and Popups" = "YTKACE 알림 메시지 및 팝업";
+"YTKACE Toasts and Popups" = "YTNext 알림 메시지 및 팝업";
 "Tab bar, menus, toasts, and player" = "탭 막대, 메뉴, 알림 메시지 및 플레이어";
 "Reload" = "다시 불러오기";
 "HLS Streams" = "HLS 스트림";
@@ -889,7 +889,7 @@ CC BY-NC-SA 4.0 라이선스가 적용됩니다.";
 "Top Bar" = "상단 막대";
 "LOGO" = "로고";
 "General" = "일반";
-"Language for YTKACE menus. System follows your iPhone." = "YTKACE 메뉴의 언어입니다. 시스템을 선택하면 iPhone 언어를 따릅니다.";
+"Language for YTKACE menus. System follows your iPhone." = "YTNext 메뉴의 언어입니다. 시스템을 선택하면 iPhone 언어를 따릅니다.";
 "Starts YouTube faster." = "YouTube 실행 속도를 높입니다.";
 "Device Layout" = "기기 레이아웃";
 "iPhone" = "iPhone";
@@ -1072,8 +1072,8 @@ CC BY-NC-SA 4.0 라이선스가 적용됩니다.";
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "일치하는 YouTube 플레이어 요청이 없습니다.";
 "Play any video once so YTKACE can prepare downloads, then try again." = "YTKACE가 다운로드를 준비할 수 있도록 동영상을 한 번 재생한 후 다시 시도하세요.";
-"Keep the YTKACE or Library tab so settings stay reachable." = "설정에 들어갈 수 있도록 YTKACE 또는 보관함 탭을 남겨 두세요.";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "YTKACE를 포함해 YouTube의 진동을 끕니다.";
+"Keep the YTKACE or Library tab so settings stay reachable." = "설정에 들어갈 수 있도록 YTNext 또는 보관함 탭을 남겨 두세요.";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "YTNext를 포함해 YouTube의 진동을 끕니다.";
 "Prevent Open in Shorts" = "Shorts로 열지 않기";
 "Turn Off Haptics" = "햅틱 끄기";
 "Scroll the playlist once so YTKACE can read it, then try again." = "YTKACE가 읽을 수 있도록 재생목록을 한 번 스크롤한 후 다시 시도하세요.";

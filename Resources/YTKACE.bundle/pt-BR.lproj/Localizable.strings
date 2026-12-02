@@ -240,7 +240,7 @@
 "The image is still loading." = "A imagem ainda está carregando.";
 "The video could not be saved." = "Não foi possível salvar o vídeo.";
 "Top" = "Em cima";
-"YTKACE Library" = "Biblioteca do YTKACE";
+"YTKACE Library" = "Biblioteca do YTNext";
 "YouTube needs permission to add to Photos." = "O YouTube precisa de permissão para adicionar a Fotos.";
 "Your changes take effect once YouTube restarts." = "As alterações entram em vigor quando o YouTube reiniciar.";
 "Restore" = "Restaurar";
@@ -492,7 +492,7 @@
 "OVERLAY" = "SOBREPOSIÇÃO";
 "OVERLAY CONTROLLER" = "CONTROLES SOBREPOSTOS";
 "OVERLAY PLAYER" = "PLAYER SOBREPOSTO";
-"Settings live in the YTKACE tab, behind the gear icon." = "Os ajustes ficam na aba YTKACE, no ícone de engrenagem.";
+"Settings live in the YTKACE tab, behind the gear icon." = "Os ajustes ficam na aba YTNext, no ícone de engrenagem.";
 "Original audio" = "Áudio original";
 "PREVIOUS & NEXT BUTTONS" = "BOTÕES ANTERIOR E PRÓXIMO";
 "PiP failed to start." = "Não foi possível iniciar o PiP.";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "A transferência terminou antes da hora. Tente de novo ou escolha uma qualidade menor.";
 "This is not a YTKACE backup" = "Este não é um backup do YTKACE";
 "Title copied" = "Título copiado";
-"To change these, open the YTKACE tab and use the gear icon above." = "Para alterar, abra a aba YTKACE e toque no ícone de engrenagem acima.";
+"To change these, open the YTKACE tab and use the gear icon above." = "Para alterar, abra a aba YTNext e toque no ícone de engrenagem acima.";
 "Unknown" = "Desconhecido";
 "Unknown error" = "Erro desconhecido";
 "Unknown size" = "Tamanho desconhecido";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "Informações do vídeo indisponíveis";
 "WLater" = "Mais tarde";
 "Warning: Backup was not saved to Files app." = "Atenção: o backup não foi salvo no app Arquivos.";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "Download do YTKACE";
 "YTKACE Faster" = "YTKACE mais rápido";
 "YTKACE Loop" = "Repetição do YTKACE";
 "YTKACE PiP" = "PiP do YTKACE";
-"YTKACE Settings" = "Ajustes do YTKACE";
+"YTKACE Settings" = "Ajustes do YTNext";
 "YTKACE Slower" = "YTKACE mais lento";
 "YTKACE Speed" = "Velocidade do YTKACE";
-"YTKACE features" = "Recursos do YTKACE";
+"YTKACE features" = "Recursos do YTNext";
 "YTKACE follows your YouTube language." = "O YTKACE segue o idioma do seu YouTube.";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "O YTKACE usa dados do SponsorBlock.\nLicenciado sob CC BY-NC-SA 4.0.";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "O YTNext usa dados do SponsorBlock.\nLicenciado sob CC BY-NC-SA 4.0.";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\nImplementação clean-room\nCódigo sob licença MIT\nFeito por Epic";
 "YouTube Download" = "Download do YouTube";
 "YouTube Video" = "Vídeo do YouTube";
@@ -641,7 +641,7 @@
 "Enabled" = "Ativado";
 "ACTIVE" = "ATIVO";
 "Save your changes with the checkmark above." = "Salve as alterações com a marca de seleção acima.";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "Seconds: %@" = "Segundos: %@";
 "%@ seconds" = "%@ segundos";
 "%lu items added to %@." = "%lu itens adicionados a %@.";
@@ -775,7 +775,7 @@
 "Text and Icon" = "Texto e ícone";
 "Color" = "Cor";
 "Top Bar Buttons" = "Botões da barra superior";
-"YTKACE Toasts and Popups" = "Avisos e pop-ups do YTKACE";
+"YTKACE Toasts and Popups" = "Avisos e pop-ups do YTNext";
 "Tab bar, menus, toasts, and player" = "Barra de abas, menus, avisos e player";
 "Reload" = "Recarregar";
 "HLS Streams" = "Streams HLS";
@@ -844,7 +844,7 @@
 "Top Bar" = "Barra superior";
 "LOGO" = "LOGO";
 "General" = "Geral";
-"Language for YTKACE menus. System follows your iPhone." = "Idioma dos menus do YTKACE. Sistema segue o seu iPhone.";
+"Language for YTKACE menus. System follows your iPhone." = "Idioma dos menus do YTNext. Sistema segue o seu iPhone.";
 "Starts YouTube faster." = "Abre o YouTube mais rápido.";
 "Device Layout" = "Layout do dispositivo";
 "iPhone" = "iPhone";
@@ -1027,8 +1027,8 @@
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "Nenhuma solicitação do player do YouTube correspondente disponível.";
 "Play any video once so YTKACE can prepare downloads, then try again." = "Reproduza um vídeo uma vez para o YTKACE preparar os downloads e tente de novo.";
-"Keep the YTKACE or Library tab so settings stay reachable." = "Mantenha a aba YTKACE ou Biblioteca para os ajustes continuarem acessíveis.";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "Desliga a vibração no YouTube, incluindo a do YTKACE.";
+"Keep the YTKACE or Library tab so settings stay reachable." = "Mantenha a aba YTNext ou Biblioteca para os ajustes continuarem acessíveis.";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "Desliga a vibração no YouTube, incluindo a do YTNext.";
 "Prevent Open in Shorts" = "Impedir abrir no Shorts";
 "Turn Off Haptics" = "Desligar vibração";
 "Scroll the playlist once so YTKACE can read it, then try again." = "Role a playlist uma vez para o YTKACE conseguir lê-la e tente de novo.";

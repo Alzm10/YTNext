@@ -3,6 +3,7 @@
 #import "Features/Downloads/DownloadLog.h"
 #import "Features/SponsorBlock/DeArrow.h"
 #import "Runtime/Preferences.h"
+#import "Runtime/StartupRecovery.h"
 
 #import <UIKit/UIKit.h>
 
@@ -78,8 +79,14 @@ static void YTKACEInstallModules(void) {
 __attribute__((constructor))
 static void YTKACEEntryPoint(void) {
     @autoreleasepool {
-        YTKACEClearDownloadLog();
+        YTNextBeginStartup();
         YTKACERegisterDefaults();
+        if (YTNextStartupSafeMode()) {
+            YTKACEInstallSettingsEntryHooks();
+            return;
+        }
+        YTKACEClearDownloadLog();
+        YTKACEPerformStartupMaintenance();
         YTKACEScheduleFirstLaunch();
         YTKACEInstallModules();
     }

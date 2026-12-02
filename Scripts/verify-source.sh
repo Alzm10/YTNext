@@ -4,6 +4,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 python3 -m unittest discover -s Tests -v
 python3 Tools/audit_provenance.py
+python3 Tools/validate_localizations.py
+fixture_dir="$(mktemp -d)"
+trap 'rm -rf "$fixture_dir"' EXIT
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror Tests/test_startup_state.c -o "$fixture_dir/test-startup"
+"$fixture_dir/test-startup"
+echo "Startup state tests passed"
 for script in Scripts/*.sh Tools/*.sh; do
     bash -n "$script"
 done

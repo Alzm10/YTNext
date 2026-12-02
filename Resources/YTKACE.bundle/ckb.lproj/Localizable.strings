@@ -240,7 +240,7 @@
 "The image is still loading." = "وێنەکە هێشتا بار دەبێت.";
 "The video could not be saved." = "نەتوانرا ڤیدیۆکە پاشەکەوت بکرێت.";
 "Top" = "سەرەوە";
-"YTKACE Library" = "کتێبخانەی YTKACE";
+"YTKACE Library" = "کتێبخانەی YTNext";
 "YouTube needs permission to add to Photos." = "YouTube مۆڵەتی پێویستە بۆ زیادکردن بۆ وێنەکان.";
 "Your changes take effect once YouTube restarts." = "گۆڕانکارییەکانت دوای دووبارە کردنەوەی YouTube کار دەکەن.";
 "Restore" = "گەڕاندنەوە";
@@ -492,7 +492,7 @@
 "OVERLAY" = "ڕووپۆش";
 "OVERLAY CONTROLLER" = "کۆنترۆڵکەری ڕووپۆش";
 "OVERLAY PLAYER" = "ڕووپۆشی لێدەر";
-"Settings live in the YTKACE tab, behind the gear icon." = "ڕێکخستنەکان لە تابی YTKACE دان، لە پشت ئایکۆنی چەرخەکە.";
+"Settings live in the YTKACE tab, behind the gear icon." = "ڕێکخستنەکان لە تابی YTNext دان، لە پشت ئایکۆنی چەرخەکە.";
 "Original audio" = "دەنگی ڕەسەن";
 "PREVIOUS & NEXT BUTTONS" = "دوگمەکانی پێشوو و دواتر";
 "PiP failed to start." = "PiP دەستی پێنەکرد.";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "گواستنەوەکە زوو کۆتایی هات. جارێکی تر هەوڵ بدە، یان کوالیتییەکی نزمتر هەڵبژێرە.";
 "This is not a YTKACE backup" = "ئەمە پاڵپشتی YTKACE نییە";
 "Title copied" = "ناونیشان کۆپی کرا";
-"To change these, open the YTKACE tab and use the gear icon above." = "بۆ گۆڕینیان، تابی YTKACE بکەرەوە و ئایکۆنی چەرخەکەی سەرەوە بەکاربهێنە.";
+"To change these, open the YTKACE tab and use the gear icon above." = "بۆ گۆڕینیان، تابی YTNext بکەرەوە و ئایکۆنی چەرخەکەی سەرەوە بەکاربهێنە.";
 "Unknown" = "نەزانراو";
 "Unknown error" = "هەڵەی نەزانراو";
 "Unknown size" = "قەبارەی نەزانراو";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "زانیاری ڤیدیۆ بەردەست نییە";
 "WLater" = "دواتر سەیری بکە";
 "Warning: Backup was not saved to Files app." = "ئاگاداربە: پاڵپشتەکە لە ئەپی فایلەکان پاشەکەوت نەکرا.";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "داگرتنی YTKACE";
 "YTKACE Faster" = "YTKACE خێراتر";
 "YTKACE Loop" = "دووبارەکردنەوەی YTKACE";
 "YTKACE PiP" = "PiPی YTKACE";
-"YTKACE Settings" = "ڕێکخستنەکانی YTKACE";
+"YTKACE Settings" = "ڕێکخستنەکانی YTNext";
 "YTKACE Slower" = "YTKACE هێواشتر";
 "YTKACE Speed" = "خێرایی YTKACE";
-"YTKACE features" = "تایبەتمەندییەکانی YTKACE";
+"YTKACE features" = "تایبەتمەندییەکانی YTNext";
 "YTKACE follows your YouTube language." = "YTKACE هەمان زمانی YouTube بەکاردەهێنێت.";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTKACE داتای SponsorBlock بەکاردەهێنێت.\nبە مۆڵەتی CC BY-NC-SA 4.0.";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTNext داتای SponsorBlock بەکاردەهێنێت.\nبە مۆڵەتی CC BY-NC-SA 4.0.";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\nجێبەجێکردنی Clean-room\nکۆد بە مۆڵەتی MIT\nدروستکراوە لەلایەن Epic";
 "YouTube Download" = "داگرتنی YouTube";
 "YouTube Video" = "ڤیدیۆی YouTube";
@@ -643,7 +643,7 @@
 "Save your changes with the checkmark above." = "گۆڕانکارییەکانت بە نیشانەی تیکی سەرەوە پاشەکەوت بکە.";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "چرکە: %@";
@@ -692,7 +692,7 @@ This requires a YouTube restart to take effect." = "✅ چاککەرەکانی �
 💡 تێبینی:
 بۆ کارکردن پێویستە YouTube دووبارە بکرێتەوە.";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "YTKACE داتای SponsorBlock بەکاردەهێنێت.
+Licensed under CC BY-NC-SA 4.0." = "YTNext داتای SponsorBlock بەکاردەهێنێت.
 بە مۆڵەتی CC BY-NC-SA 4.0.";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "%@ داگیرا، بەڵام ڤیدیۆ و دەنگەکەی تێکەڵ نەکران. فۆرماتێکی تری %@ تاقی بکەرەوە.\n%@";
 "VLC" = "VLC";
@@ -746,7 +746,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE داتای SponsorBlock بەکارد�
 "Up to 480p" = "تا 480p";
 "Up to 720p" = "تا 720p";
 "playlist" = "لیستی لێدان";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "ژێرنووسەکان";
 "TRANSCRIPT" = "دەقی ڤیدیۆ";
 "Replace clickbait thumbnails with community-picked " = "وێنۆچکە فریودەرەکان دەگۆڕێت بە هەڵبژاردەی کۆمەڵگە ";
@@ -820,7 +820,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE داتای SponsorBlock بەکارد�
 "Text and Icon" = "دەق و ئایکۆن";
 "Color" = "ڕەنگ";
 "Top Bar Buttons" = "دوگمەکانی شریتی سەرەوە";
-"YTKACE Toasts and Popups" = "پەیامە بچووک و پەنجەرەکانی YTKACE";
+"YTKACE Toasts and Popups" = "پەیامە بچووک و پەنجەرەکانی YTNext";
 "Tab bar, menus, toasts, and player" = "شریتی تاب، لیستەکان، پەیامە بچووکەکان و لێدەر";
 "Reload" = "بارکردنەوە";
 "HLS Streams" = "ستریمی HLS";
@@ -889,7 +889,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE داتای SponsorBlock بەکارد�
 "Top Bar" = "شریتی سەرەوە";
 "LOGO" = "لۆگۆ";
 "General" = "گشتی";
-"Language for YTKACE menus. System follows your iPhone." = "زمانی لیستەکانی YTKACE. «سیستەم» پەیڕەوی زمانی iPhoneەکەت دەکات.";
+"Language for YTKACE menus. System follows your iPhone." = "زمانی لیستەکانی YTNext. «سیستەم» پەیڕەوی زمانی iPhoneەکەت دەکات.";
 "Starts YouTube faster." = "YouTube خێراتر دەکاتەوە.";
 "Device Layout" = "ڕووکاری ئامێر";
 "iPhone" = "iPhone";
@@ -1072,8 +1072,8 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE داتای SponsorBlock بەکارد�
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "هیچ داواکارییەکی لێدەری YouTube ـی گونجاو بەردەست نییە.";
 "Play any video once so YTKACE can prepare downloads, then try again." = "جارێک هەر ڤیدیۆیەک لێبدە تا YTKACE داگرتنەکان ئامادە بکات، پاشان دووبارە هەوڵ بدەرەوە.";
-"Keep the YTKACE or Library tab so settings stay reachable." = "تابی YTKACE یان کتێبخانە بهێڵەوە تا ڕێکخستنەکان بەردەست بمێنن.";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "لەرزینەوە لە YouTube دەوەستێنێت، لەوانەش هی YTKACE.";
+"Keep the YTKACE or Library tab so settings stay reachable." = "تابی YTNext یان کتێبخانە بهێڵەوە تا ڕێکخستنەکان بەردەست بمێنن.";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "لەرزینەوە لە YouTube دەوەستێنێت، لەوانەش هی YTNext.";
 "Prevent Open in Shorts" = "ڕێگری لە کردنەوە لە Shorts";
 "Turn Off Haptics" = "کوژاندنەوەی لەرزین";
 "Scroll the playlist once so YTKACE can read it, then try again." = "جارێک لیستی لێدان بخلیسکێنە تا YTKACE بتوانێت بیخوێنێتەوە، پاشان دووبارە هەوڵ بدەرەوە.";

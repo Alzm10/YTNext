@@ -15,3 +15,5 @@ YTNext is a local-first project. It adds no mandatory account or developer telem
 | Safari extension | Reads the current supported page URL, keeps a bounded per-session list of recent redirects and opens supported links using the host's URL scheme. |
 
 Service terms and attribution are listed in [Third-Party Notices](THIRD_PARTY_NOTICES.md). Future AI providers must be opt-in, with clear disclosure and per-export consent, and API credentials in Keychain.
+
+The YTNext launch report only includes the diagnostic schema, current and next safe-mode flags, the capped interrupted-startup count and local storage availability. It is shared only through the user-initiated share sheet. It excludes viewing history, content IDs, account data and app paths. The small launch-state record stays in app support and is marked for exclusion from backup. First-launch onboarding no longer initiates Cast discovery. The inherited casting path remains under review.

@@ -240,7 +240,7 @@
 "The image is still loading." = "画像を読み込み中です。";
 "The video could not be saved." = "動画を保存できませんでした。";
 "Top" = "上";
-"YTKACE Library" = "YTKACE ライブラリ";
+"YTKACE Library" = "YTNext ライブラリ";
 "YouTube needs permission to add to Photos." = "写真に追加するには、YouTube へのアクセス許可が必要です。";
 "Your changes take effect once YouTube restarts." = "変更は YouTube の再起動後に反映されます。";
 "Restore" = "復元";
@@ -492,7 +492,7 @@
 "OVERLAY" = "オーバーレイ";
 "OVERLAY CONTROLLER" = "オーバーレイのコントロール";
 "OVERLAY PLAYER" = "オーバーレイのプレーヤー";
-"Settings live in the YTKACE tab, behind the gear icon." = "設定は YTKACE タブの歯車アイコンから開けます。";
+"Settings live in the YTKACE tab, behind the gear icon." = "設定は YTNext タブの歯車アイコンから開けます。";
 "Original audio" = "元の音声";
 "PREVIOUS & NEXT BUTTONS" = "前へ/次へボタン";
 "PiP failed to start." = "PiP を開始できませんでした。";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "転送が途中で終了しました。もう一度試すか、画質を下げてください。";
 "This is not a YTKACE backup" = "YTKACE のバックアップではありません";
 "Title copied" = "タイトルをコピーしました";
-"To change these, open the YTKACE tab and use the gear icon above." = "変更するには、YTKACE タブを開いて上の歯車アイコンをタップしてください。";
+"To change these, open the YTKACE tab and use the gear icon above." = "変更するには、YTNext タブを開いて上の歯車アイコンをタップしてください。";
 "Unknown" = "不明";
 "Unknown error" = "不明なエラー";
 "Unknown size" = "サイズ不明";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "動画の情報を取得できません";
 "WLater" = "後で見る";
 "Warning: Backup was not saved to Files app." = "警告：バックアップは“ファイル”に保存されませんでした。";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "YTKACE ダウンロード";
 "YTKACE Faster" = "YTKACE 速く";
 "YTKACE Loop" = "YTKACE ループ";
 "YTKACE PiP" = "YTKACE PiP";
-"YTKACE Settings" = "YTKACE 設定";
+"YTKACE Settings" = "YTNext 設定";
 "YTKACE Slower" = "YTKACE 遅く";
 "YTKACE Speed" = "YTKACE 速度";
-"YTKACE features" = "YTKACE の機能";
+"YTKACE features" = "YTNext の機能";
 "YTKACE follows your YouTube language." = "YTKACE は YouTube の言語設定に従います。";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTKACE は SponsorBlock のデータを使用しています。\nCC BY-NC-SA 4.0 でライセンスされています。";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTNext は SponsorBlock のデータを使用しています。\nCC BY-NC-SA 4.0 でライセンスされています。";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\nクリーンルーム実装\nMIT ライセンスのコード\n開発：Epic";
 "YouTube Download" = "YouTube ダウンロード";
 "YouTube Video" = "YouTube 動画";
@@ -643,7 +643,7 @@
 "Save your changes with the checkmark above." = "上のチェックマークで変更を保存します。";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "秒：%@";
@@ -692,7 +692,7 @@ This requires a YouTube restart to take effect." = "✅ 再生の復帰機能は
 💡 注意：
 反映するには YouTube の再起動が必要です。";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "YTKACE は SponsorBlock のデータを使用しています。
+Licensed under CC BY-NC-SA 4.0." = "YTNext は SponsorBlock のデータを使用しています。
 CC BY-NC-SA 4.0 でライセンスされています。";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "%@ はダウンロードできましたが、動画と音声を結合できませんでした。別の %@ 形式をお試しください。\n%@";
 "VLC" = "VLC";
@@ -746,7 +746,7 @@ CC BY-NC-SA 4.0 でライセンスされています。";
 "Up to 480p" = "最大 480p";
 "Up to 720p" = "最大 720p";
 "playlist" = "再生リスト";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "字幕";
 "TRANSCRIPT" = "文字起こし";
 "Replace clickbait thumbnails with community-picked " = "釣りサムネイルを、コミュニティが選んだ";
@@ -820,7 +820,7 @@ CC BY-NC-SA 4.0 でライセンスされています。";
 "Text and Icon" = "テキストとアイコン";
 "Color" = "色";
 "Top Bar Buttons" = "上部バーのボタン";
-"YTKACE Toasts and Popups" = "YTKACE の通知とポップアップ";
+"YTKACE Toasts and Popups" = "YTNext の通知とポップアップ";
 "Tab bar, menus, toasts, and player" = "タブバー、メニュー、通知、プレーヤー";
 "Reload" = "再読み込み";
 "HLS Streams" = "HLS ストリーム";
@@ -889,7 +889,7 @@ CC BY-NC-SA 4.0 でライセンスされています。";
 "Top Bar" = "上部バー";
 "LOGO" = "ロゴ";
 "General" = "一般";
-"Language for YTKACE menus. System follows your iPhone." = "YTKACE のメニューの言語です。「システム」では iPhone の設定に従います。";
+"Language for YTKACE menus. System follows your iPhone." = "YTNext のメニューの言語です。「システム」では iPhone の設定に従います。";
 "Starts YouTube faster." = "YouTube をすばやく起動します。";
 "Device Layout" = "デバイスのレイアウト";
 "iPhone" = "iPhone";
@@ -1072,8 +1072,8 @@ CC BY-NC-SA 4.0 でライセンスされています。";
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "一致する YouTube プレーヤーのリクエストがありません。";
 "Play any video once so YTKACE can prepare downloads, then try again." = "YTKACE がダウンロードを準備できるよう一度動画を再生してから、もう一度お試しください。";
-"Keep the YTKACE or Library tab so settings stay reachable." = "設定を開けるように YTKACE タブまたはライブラリタブを残してください。";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "YTKACE を含め、YouTube の振動をオフにします。";
+"Keep the YTKACE or Library tab so settings stay reachable." = "設定を開けるように YTNext タブまたはライブラリタブを残してください。";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "YTNext を含め、YouTube の振動をオフにします。";
 "Prevent Open in Shorts" = "Shorts で開かない";
 "Turn Off Haptics" = "触覚フィードバックをオフ";
 "Scroll the playlist once so YTKACE can read it, then try again." = "YTKACE が読み込めるよう再生リストを一度スクロールしてから、もう一度お試しください。";

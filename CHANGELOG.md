@@ -5,3 +5,6 @@
 - Pin the source audit to upstream YTKACE v1.2.0 and establish YTNext engineering documentation.
 - Record baseline source, issues, release history, security findings and verification gaps.
 - Replace inherited distribution workflows on the development branch with portable checks and an Apple SDK compile-only job.
+- Reject settings backups that contain keys outside the inherited enhancement namespace. Preserve existing media on individual file replacement and report restore failures.
+- Add manual and automatic launch recovery with a local, redacted report, and stop first-launch Cast discovery.
+- Apply YTNext branding to settings, onboarding and the enhancement tab while keeping legacy settings and paths compatible.

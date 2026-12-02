@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Validate .strings syntax and the English fallback for new YTNext strings."""
+
+from collections import Counter
+from pathlib import Path
+import re
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BUNDLE = ROOT / "Resources" / "YTKACE.bundle"
+TOKEN = re.compile(
+    r'(?P<comment>\s+|/\*[\s\S]*?\*/|//[^\n]*)|'
+    r'"(?P<key>(?:[^"\\]|\\.)*)"\s*=\s*"(?P<value>(?:[^"\\]|\\.)*)"\s*;',
+    re.DOTALL,
+)
+YTNEXT_KEYS = {
+    "Launch Recovery",
+    "Safe Mode Is Active",
+    "Normal Launch",
+    "Safe mode skips optional features to help you open settings.",
+    "Use Normal Mode Next Launch",
+    "Use Safe Mode Next Launch",
+    "Close and reopen the app for the change to take effect.",
+    "Share Launch Report",
+    "Could Not Save Launch Setting",
+    "The backup has invalid or non-YTNext settings",
+}
+
+
+def read_entries(path: Path) -> list[tuple[str, str]]:
+    rows = []
+    source = path.read_text(encoding="utf-8-sig")
+    position = 0
+    while position < len(source):
+        match = TOKEN.match(source, position)
+        if not match:
+            line = source.count("\n", 0, position) + 1
+            raise ValueError(f"{path}:{line}: invalid .strings syntax")
+        if match["key"] is not None:
+            rows.append((match["key"], match["value"]))
+        position = match.end()
+    return rows
+
+
+def main() -> int:
+    paths = sorted(BUNDLE.glob("*.lproj/Localizable.strings"))
+    if not paths:
+        print("No localization tables found", file=sys.stderr)
+        return 1
+    try:
+        for path in paths:
+            rows = read_entries(path)
+            counts = Counter(key for key, _ in rows)
+            duplicates = sorted(key for key in YTNEXT_KEYS if counts[key] > 1)
+            if duplicates:
+                raise ValueError(f"{path}: duplicate YTNext keys: {', '.join(duplicates)}")
+            if path.parent.name == "en.lproj":
+                english = dict(rows)
+                missing = sorted(key for key in YTNEXT_KEYS if not english.get(key))
+                if missing:
+                    raise ValueError(f"{path}: missing English fallback: {', '.join(missing)}")
+    except (OSError, UnicodeError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"Validated {len(paths)} localization tables and {len(YTNEXT_KEYS)} English fallback strings")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

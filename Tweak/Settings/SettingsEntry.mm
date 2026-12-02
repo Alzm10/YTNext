@@ -1,10 +1,14 @@
 #import "../YTKACE.h"
 #import "../Runtime/Hooking.h"
+#import "../Runtime/Localization.h"
+#import "../Runtime/StartupRecovery.h"
 #import "../Features/Interface/NavigationVisibility.h"
 #import "../UI/Assets.h"
 #import "YTKACERootOptionsController.h"
 
 #import <objc/runtime.h>
+#include <stdlib.h>
+#include <string.h>
 
 static IMP OriginalPivotViewDidAppear;
 static IMP OriginalRightButtonsLayoutSubviews;
@@ -42,29 +46,18 @@ static UIViewController *YTKACETopViewController(UIViewController *controller) {
 - (void)openSettings {
     UIWindow *window = nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if (![scene isKindOfClass:UIWindowScene.class]) {
-            continue;
-        }
+        if (![scene isKindOfClass:UIWindowScene.class] ||
+            scene.activationState != UISceneActivationStateForegroundActive) continue;
         for (UIWindow *candidate in ((UIWindowScene *)scene).windows) {
-            if (window == nil &&
-                scene.activationState == UISceneActivationStateForegroundActive) {
-                window = candidate;
-            }
             if (candidate.isKeyWindow) {
                 window = candidate;
                 break;
             }
         }
-        if (window != nil) {
-            break;
-        }
+        if (window != nil) break;
     }
     UIViewController *presenter = YTKACETopViewController(window.rootViewController);
-    if ([presenter.presentedViewController isKindOfClass:UINavigationController.class] &&
-        [((UINavigationController *)presenter.presentedViewController).viewControllers.firstObject
-            isKindOfClass:YTKACERootOptionsController.class]) {
-        return;
-    }
+    if (presenter == nil || YTKACEOwnsNavigationController(presenter.navigationController)) return;
     [presenter presentViewController:YTKACEMakeSettingsNavigationController()
                             animated:YES
                           completion:nil];
@@ -73,12 +66,13 @@ static UIViewController *YTKACETopViewController(UIViewController *controller) {
 @end
 
 static UIBarButtonItem *YTKACESettingsBarButton(void) {
-    UIImage *image = [YTKACEGearImage()
-        imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-    return [[UIBarButtonItem alloc] initWithImage:image
-                                           style:UIBarButtonItemStylePlain
-                                          target:YTKACESettingsPresenter.sharedPresenter
-                                          action:@selector(openSettings)];
+    UIImage *image = YTNextStartupSafeMode() ? [UIImage systemImageNamed:@"gearshape"] : YTKACEGearImage();
+    UIBarButtonItem *button = [[UIBarButtonItem alloc]
+        initWithImage:[image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
+        style:UIBarButtonItemStylePlain target:YTKACESettingsPresenter.sharedPresenter
+        action:@selector(openSettings)];
+    button.accessibilityLabel = YTKACELocalized(@"YTKACE Settings");
+    return button;
 }
 
 static void YTKACEPivotViewDidAppear(id receiver, SEL selector, BOOL animated) {
@@ -109,8 +103,10 @@ static void YTKACERightButtonsLayoutSubviews(UIView *receiver, SEL selector) {
         ((void (*)(id, SEL))OriginalRightButtonsLayoutSubviews)(receiver, selector);
     }
     if (objc_getAssociatedObject(receiver, YTKACESettingsButtonAssociation) != nil) {
-        YTKACEApplyRightNavigationVisibility(receiver);
-        YTKACEApplyTopNavigationGlass(receiver);
+        if (!YTNextStartupSafeMode()) {
+            YTKACEApplyRightNavigationVisibility(receiver);
+            YTKACEApplyTopNavigationGlass(receiver);
+        }
         return;
     }
 
@@ -122,15 +118,16 @@ static void YTKACERightButtonsLayoutSubviews(UIView *receiver, SEL selector) {
         }
     }
     if (stack == nil) {
-        YTKACEApplyTopNavigationGlass(receiver);
+        if (!YTNextStartupSafeMode()) YTKACEApplyTopNavigationGlass(receiver);
         return;
     }
 
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-    [button setImage:[YTKACEGearImage()
-        imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
+    UIImage *image = YTNextStartupSafeMode() ? [UIImage systemImageNamed:@"gearshape"] : YTKACEGearImage();
+    [button setImage:[image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
              forState:UIControlStateNormal];
-    button.accessibilityLabel = @"YTKACE Settings";
+    button.accessibilityIdentifier = @"YTKACESettingsButton";
+    button.accessibilityLabel = YTKACELocalized(@"YTKACE Settings");
     [button addTarget:YTKACESettingsPresenter.sharedPresenter
                action:@selector(openSettings)
      forControlEvents:UIControlEventTouchUpInside];
@@ -142,17 +139,40 @@ static void YTKACERightButtonsLayoutSubviews(UIView *receiver, SEL selector) {
                              YTKACESettingsButtonAssociation,
                              button,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    YTKACEApplyRightNavigationVisibility(receiver);
-    YTKACEApplyTopNavigationGlass(receiver);
+    if (!YTNextStartupSafeMode()) {
+        YTKACEApplyRightNavigationVisibility(receiver);
+        YTKACEApplyTopNavigationGlass(receiver);
+    }
+}
+
+static BOOL YTNextMatchesSettingsMethod(NSString *className, NSString *selectorName,
+                                        const char *argumentType) {
+    Method method = class_getInstanceMethod(NSClassFromString(className),
+                                             NSSelectorFromString(selectorName));
+    if (method == NULL || method_getNumberOfArguments(method) != (argumentType ? 3u : 2u)) {
+        return NO;
+    }
+    char *result = method_copyReturnType(method);
+    char *argument = argumentType == NULL ? NULL : method_copyArgumentType(method, 2);
+    BOOL matches = result != NULL && strcmp(result, @encode(void)) == 0 &&
+        (argumentType == NULL || (argument != NULL && strcmp(argument, argumentType) == 0));
+    free(result);
+    free(argument);
+    return matches;
 }
 
 void YTKACEInstallSettingsEntryHooks(void) {
-    YTKACEInstallInstanceHook(@"YTPivotBarViewController",
-                              @"viewDidAppear:",
-                              (IMP)YTKACEPivotViewDidAppear,
-                              &OriginalPivotViewDidAppear);
-    YTKACEInstallInstanceHook(@"YTRightNavigationButtons",
-                              @"layoutSubviews",
-                              (IMP)YTKACERightButtonsLayoutSubviews,
-                              &OriginalRightButtonsLayoutSubviews);
+    NSString *pivotClass = @"YTPivotBarViewController";
+    NSString *pivotSelector = @"viewDidAppear:";
+    if (YTNextMatchesSettingsMethod(pivotClass, pivotSelector, @encode(BOOL))) {
+        YTKACEInstallInstanceHook(pivotClass, pivotSelector, (IMP)YTKACEPivotViewDidAppear,
+                                 &OriginalPivotViewDidAppear);
+    }
+    NSString *buttonsClass = @"YTRightNavigationButtons";
+    NSString *buttonsSelector = @"layoutSubviews";
+    if (YTNextMatchesSettingsMethod(buttonsClass, buttonsSelector, NULL)) {
+        YTKACEInstallInstanceHook(buttonsClass, buttonsSelector,
+                                 (IMP)YTKACERightButtonsLayoutSubviews,
+                                 &OriginalRightButtonsLayoutSubviews);
+    }
 }

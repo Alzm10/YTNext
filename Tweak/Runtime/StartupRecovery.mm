@@ -1,0 +1,128 @@
+#import "StartupRecovery.h"
+#import "StartupState.h"
+
+#import <UIKit/UIKit.h>
+#import <CoreFoundation/CoreFoundation.h>
+
+static NSString *const YTNextLaunchStateVersion = @"version";
+static NSURL *YTNextLaunchStateURL;
+static YTNextStartupState YTNextLaunchState;
+static BOOL YTNextIsSafeLaunch;
+static BOOL YTNextLaunchStorageAvailable;
+static id YTNextActiveObserver;
+static id YTNextBackgroundObserver;
+
+static BOOL YTNextWriteLaunchState(YTNextStartupState state) {
+    if (YTNextLaunchStateURL == nil) return NO;
+    NSDictionary *record = @{
+        YTNextLaunchStateVersion: @1,
+        @"interrupted": @(state.interruptedLaunches),
+        @"pending": @(state.pending),
+        @"automatic": @(state.automaticSafeMode),
+        @"manual": @(state.manualSafeMode)
+    };
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:record
+        format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    return [data writeToURL:YTNextLaunchStateURL
+                    options:NSDataWritingAtomic | NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
+                      error:nil];
+}
+
+static BOOL YTNextIsBoolean(id value) {
+    return [value isKindOfClass:NSNumber.class] &&
+        CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID();
+}
+
+static YTNextStartupState YTNextReadLaunchState(void) {
+    NSDictionary *record = [NSDictionary dictionaryWithContentsOfURL:YTNextLaunchStateURL];
+    id count = record[@"interrupted"];
+    id pending = record[@"pending"];
+    id automatic = record[@"automatic"];
+    id manual = record[@"manual"];
+    if (![record[YTNextLaunchStateVersion] isEqual:@1] ||
+        ![count isKindOfClass:NSNumber.class] || YTNextIsBoolean(count) ||
+        [count unsignedIntegerValue] > YTNextInterruptedLaunchLimit ||
+        ![count isEqual:@([count unsignedIntegerValue])] ||
+        !YTNextIsBoolean(pending) || !YTNextIsBoolean(automatic) || !YTNextIsBoolean(manual)) {
+        return {};
+    }
+    return {(unsigned)[count unsignedIntegerValue], [pending boolValue] != NO,
+            [automatic boolValue] != NO, [manual boolValue] != NO};
+}
+
+static void YTNextFinishStartup(void) {
+    if (YTNextActiveObserver != nil) {
+        [NSNotificationCenter.defaultCenter removeObserver:YTNextActiveObserver];
+        YTNextActiveObserver = nil;
+    }
+    if (YTNextBackgroundObserver != nil) {
+        [NSNotificationCenter.defaultCenter removeObserver:YTNextBackgroundObserver];
+        YTNextBackgroundObserver = nil;
+    }
+    if (!YTNextLaunchState.pending) return;
+    YTNextStartupStateFinish(&YTNextLaunchState);
+    YTNextLaunchStorageAvailable = YTNextWriteLaunchState(YTNextLaunchState);
+}
+
+void YTNextBeginStartup(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSFileManager *files = NSFileManager.defaultManager;
+        NSURL *support = [files URLsForDirectory:NSApplicationSupportDirectory
+                                       inDomains:NSUserDomainMask].firstObject;
+        NSURL *folder = [support URLByAppendingPathComponent:@"YTNext" isDirectory:YES];
+        if (folder != nil && [files createDirectoryAtURL:folder
+                            withIntermediateDirectories:YES attributes:nil error:nil]) {
+            [folder setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
+            YTNextLaunchStateURL = [folder URLByAppendingPathComponent:@"launch-state.plist"];
+            YTNextLaunchState = YTNextReadLaunchState();
+        }
+        YTNextStartupStateBegin(&YTNextLaunchState);
+        YTNextIsSafeLaunch = YTNextStartupStateIsSafe(YTNextLaunchState);
+        YTNextLaunchStorageAvailable = YTNextWriteLaunchState(YTNextLaunchState);
+        YTNextActiveObserver = [NSNotificationCenter.defaultCenter
+            addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
+            queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *notification) {
+                dispatch_async(dispatch_get_main_queue(), ^{ YTNextFinishStartup(); });
+            }];
+        YTNextBackgroundObserver = [NSNotificationCenter.defaultCenter
+            addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil
+            queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *notification) {
+                YTNextFinishStartup();
+            }];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+                YTNextFinishStartup();
+            }
+        });
+    });
+}
+
+BOOL YTNextStartupSafeMode(void) {
+    return YTNextIsSafeLaunch;
+}
+
+BOOL YTNextNextLaunchSafeMode(void) {
+    NSCAssert(NSThread.isMainThread, @"Launch settings require the main thread");
+    return YTNextStartupStateIsSafe(YTNextLaunchState);
+}
+
+BOOL YTNextSetNextLaunchSafeMode(BOOL enabled) {
+    NSCAssert(NSThread.isMainThread, @"Launch settings require the main thread");
+    YTNextStartupState updated = YTNextLaunchState;
+    YTNextStartupStateSetManualMode(&updated, enabled);
+    YTNextLaunchStorageAvailable = YTNextWriteLaunchState(updated);
+    if (YTNextLaunchStorageAvailable) YTNextLaunchState = updated;
+    return YTNextLaunchStorageAvailable;
+}
+
+NSString *YTNextStartupReport(void) {
+    NSCAssert(NSThread.isMainThread, @"Launch diagnostics require the main thread");
+    return [NSString stringWithFormat:
+        @"YTNext launch report\nSchema: 1\nSafe mode: %@\nNext launch safe mode: %@\n"
+         @"Interrupted startups: %u\nStorage available: %@",
+        YTNextIsSafeLaunch ? @"yes" : @"no",
+        YTNextNextLaunchSafeMode() ? @"yes" : @"no",
+        YTNextLaunchState.interruptedLaunches,
+        YTNextLaunchStorageAvailable ? @"yes" : @"no"];
+}

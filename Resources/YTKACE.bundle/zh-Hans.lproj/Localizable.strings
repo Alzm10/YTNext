@@ -62,7 +62,7 @@
 "Hide the buttons that float over fullscreen video." = "隐藏浮在全屏视频上的按钮。";
 "Hide the row of buttons under the progress bar in fullscreen." = "在全屏时隐藏进度条下方的操作按钮行。";
 "Hold speed" = "长按倍速";
-"Keep the YTKACE or Library tab so settings stay reachable." = "请保留 YTKACE 或资料库标签页，以便随时进入设置。";
+"Keep the YTKACE or Library tab so settings stay reachable." = "请保留 YTNext 或资料库标签页，以便随时进入设置。";
 "Landscape Only" = "仅横屏";
 "Large" = "大";
 "Left Side" = "左侧";
@@ -251,7 +251,7 @@
 "The image is still loading." = "图片仍在加载。";
 "The video could not be saved." = "无法保存视频。";
 "Top" = "顶部";
-"YTKACE Library" = "YTKACE 媒体库";
+"YTKACE Library" = "YTNext 媒体库";
 "YouTube needs permission to add to Photos." = "YouTube 需要权限才能添加到照片。";
 "Your changes take effect once YouTube restarts." = "重启 YouTube 后更改才会生效。";
 "Restore" = "恢复";
@@ -503,7 +503,7 @@
 "OVERLAY" = "播放界面";
 "OVERLAY CONTROLLER" = "播放界面控件";
 "OVERLAY PLAYER" = "悬浮播放器";
-"Settings live in the YTKACE tab, behind the gear icon." = "设置位于 YTKACE 标签页的齿轮图标中。";
+"Settings live in the YTKACE tab, behind the gear icon." = "设置位于 YTNext 标签页的齿轮图标中。";
 "Original audio" = "原始音轨";
 "PREVIOUS & NEXT BUTTONS" = "上/下集按钮";
 "PiP failed to start." = "画中画启动失败。";
@@ -587,7 +587,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "传输提前结束。请再试一次，或改用较低画质。";
 "This is not a YTKACE backup" = "这不是 YTKACE 备份文件";
 "Title copied" = "标题已复制";
-"To change these, open the YTKACE tab and use the gear icon above." = "如需更改，请打开 YTKACE 标签页并点按上方的齿轮图标。";
+"To change these, open the YTKACE tab and use the gear icon above." = "如需更改，请打开 YTNext 标签页并点按上方的齿轮图标。";
 "Unknown" = "未知";
 "Unknown error" = "未知错误";
 "Unknown size" = "未知大小";
@@ -601,17 +601,17 @@
 "Video information unavailable" = "视频信息不可用";
 "WLater" = "稍后观看";
 "Warning: Backup was not saved to Files app." = "警告：备份未保存到\"文件\"App。";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "YTKACE 下载";
 "YTKACE Faster" = "YTKACE 加速";
 "YTKACE Loop" = "YTKACE 循环";
 "YTKACE PiP" = "YTKACE 画中画";
-"YTKACE Settings" = "YTKACE 设置";
+"YTKACE Settings" = "YTNext 设置";
 "YTKACE Slower" = "YTKACE 减速";
 "YTKACE Speed" = "YTKACE 速度";
-"YTKACE features" = "YTKACE 功能";
+"YTKACE features" = "YTNext 功能";
 "YTKACE follows your YouTube language." = "YTKACE 跟随你的 YouTube 语言。";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 数据。\n遵循 CC BY-NC-SA 4.0 许可。";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTNext 使用 SponsorBlock 数据。\n遵循 CC BY-NC-SA 4.0 许可。";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\nClean-room 实现\nMIT 许可代码\n由 Epic 构建";
 "YouTube Download" = "YouTube 下载";
 "YouTube Video" = "YouTube 视频";
@@ -654,7 +654,7 @@
 "Save your changes with the checkmark above." = "用上方的对勾保存更改。";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "秒数：%@";
@@ -703,7 +703,7 @@ This requires a YouTube restart to take effect." = "✅ 播放恢复钩子将在
 💡 注意：
 需要重启 YouTube 才能生效。";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 数据。
+Licensed under CC BY-NC-SA 4.0." = "YTNext 使用 SponsorBlock 数据。
 基于 CC BY-NC-SA 4.0 许可。";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "%@ 已下载，但视频和音频无法合并。请尝试其他 %@ 格式。\n%@";
 "VLC" = "VLC";
@@ -757,7 +757,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 数据。
 "Up to 480p" = "最高 480p";
 "Up to 720p" = "最高 720p";
 "playlist" = "播放列表";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "字幕";
 "TRANSCRIPT" = "文字稿";
 "Replace clickbait thumbnails with community-picked " = "用社区挑选的画面替换标题党缩略图";
@@ -831,7 +831,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 数据。
 "Text and Icon" = "文字和图标";
 "Color" = "颜色";
 "Top Bar Buttons" = "顶栏按钮";
-"YTKACE Toasts and Popups" = "YTKACE 提示消息与弹窗";
+"YTKACE Toasts and Popups" = "YTNext 提示消息与弹窗";
 "Tab bar, menus, toasts, and player" = "标签栏、菜单、提示消息与播放器";
 "Reload" = "重新载入";
 "HLS Streams" = "HLS 流";
@@ -900,7 +900,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 数据。
 "Top Bar" = "顶栏";
 "LOGO" = "标志";
 "General" = "通用";
-"Language for YTKACE menus. System follows your iPhone." = "YTKACE 菜单的语言。“跟随系统”即与 iPhone 一致。";
+"Language for YTKACE menus. System follows your iPhone." = "YTNext 菜单的语言。“跟随系统”即与 iPhone 一致。";
 "Starts YouTube faster." = "加快 YouTube 启动速度。";
 "Device Layout" = "设备布局";
 "iPhone" = "iPhone";
@@ -1075,7 +1075,7 @@ Licensed under CC BY-NC-SA 4.0." = "YTKACE 使用 SponsorBlock 数据。
 "Open Links Directly" = "直接打开链接";
 "Skips YouTube's redirect page when you open a link from a description or comment." = "打开说明或评论中的链接时跳过 YouTube 的跳转页面。";
 
-"Stops vibration feedback in YouTube, including YTKACE's own." = "关闭 YouTube 中的振动反馈，包括 YTKACE 的。";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "关闭 YouTube 中的振动反馈，包括 YTNext 的。";
 "Turn Off Haptics" = "关闭触感反馈";
 "Keep Shorts in Home" = "在首页保留 Shorts";
 "Keep Shorts in Search" = "在搜索中保留 Shorts";

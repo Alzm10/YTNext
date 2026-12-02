@@ -3,6 +3,8 @@
 #import "YTKACEDownloadsController.h"
 #import "YTKACESettingsPages.h"
 #import "YTKACESettingsSearch.h"
+#import "YTNextRecoveryController.h"
+#import "../Runtime/StartupRecovery.h"
 #import "../Runtime/Preferences.h"
 #import "../Runtime/Localization.h"
 #import "../UI/Assets.h"
@@ -206,7 +208,7 @@ NSString *YTKACEDeviceInformationText(void) {
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
     NSString *youtubeVersion = info[@"CFBundleShortVersionString"] ?: @"Unknown";
     NSString *bundleID = NSBundle.mainBundle.bundleIdentifier ?: @"com.google.ios.youtube";
-    return [NSString stringWithFormat:@"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@",
+    return [NSString stringWithFormat:YTKACELocalized(@"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@"),
         YTKACEVersion, youtubeVersion, bundleID, model,
         UIDevice.currentDevice.systemVersion];
 }
@@ -388,7 +390,7 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(56.0, 55.0, width - 112.0, 34.0)];
     title.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    title.text = @"YTKACE";
+    title.text = @"YTNext";
     title.font = [UIFont systemFontOfSize:28.0 weight:UIFontWeightBold];
     title.textAlignment = NSTextAlignmentCenter;
     title.textColor = UIColor.labelColor;
@@ -516,7 +518,7 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
     }
     NSArray *menu = YTKACESettingsMenu();
     if (section < (NSInteger)menu.count) return (NSInteger)[menu[(NSUInteger)section][@"rows"] count];
-    return 2;
+    return 3;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -641,6 +643,13 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
         return cell;
     }
 
+    if (indexPath.row == 2) {
+        UITableViewCell *cell = [self baseCellForTableView:tableView
+                                                     style:UITableViewCellStyleDefault];
+        cell.textLabel.text = YTKACELocalized(@"Launch Recovery");
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return cell;
+    }
     if (indexPath.row == 1) {
         UITableViewCell *cell = [self baseCellForTableView:tableView style:UITableViewCellStyleDefault];
         cell.textLabel.text = [self deviceInformationText];
@@ -669,6 +678,11 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
     }
     NSArray *menu = YTKACESettingsMenu();
     if (indexPath.section >= (NSInteger)menu.count) {
+        if (indexPath.row == 2) {
+            [self.navigationController setNavigationBarHidden:NO animated:NO];
+            [self.navigationController pushViewController:YTNextMakeRecoveryController(NO) animated:YES];
+            return;
+        }
         if (indexPath.row != 0) return;
         NSURL *URL = [NSURL URLWithString:@"https://github.com/itzzace/ytkace"];
         [UIApplication.sharedApplication openURL:URL options:@{}
@@ -709,7 +723,8 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
 @end
 
 UINavigationController *YTKACEMakeSettingsNavigationController(void) {
-    YTKACERootOptionsController *root = [YTKACERootOptionsController new];
+    UIViewController *root = YTNextStartupSafeMode()
+        ? YTNextMakeRecoveryController(YES) : [YTKACERootOptionsController new];
     UINavigationController *navigation = [[UINavigationController alloc]
         initWithRootViewController:root];
     navigation.modalPresentationStyle = UIModalPresentationFullScreen;

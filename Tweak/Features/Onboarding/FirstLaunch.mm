@@ -6,8 +6,7 @@
 
 static NSString * const YTKACEOnboardingKey = @"YTKACE.Preference.Onboarding.Shown";
 
-@interface YTKACEFirstLaunchFlow : NSObject <NSNetServiceBrowserDelegate>
-@property(nonatomic, strong) NSNetServiceBrowser *browser;
+@interface YTKACEFirstLaunchFlow : NSObject
 @property(nonatomic, assign) NSInteger attempts;
 @end
 
@@ -34,30 +33,12 @@ static UIViewController *YTKACEFirstLaunchPresenter(void) {
 
 @implementation YTKACEFirstLaunchFlow
 
-- (void)startCastRequest {
-    self.browser = [NSNetServiceBrowser new];
-    self.browser.delegate = self;
-    [self.browser searchForServicesOfType:@"_googlecast._tcp." inDomain:@"local."];
-    YTKACEStartCastDiscovery();
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC),
-        dispatch_get_main_queue(), ^{
-            [self.browser stop];
-            self.browser = nil;
-        });
-}
-
-- (void)showSponsorBlockFrom:(UIViewController *)presenter {
-    (void)presenter;
-    if (YTKACEShowYouTubeDialog(
+- (void)showSponsorBlockNotice {
+    if (!YTKACEShowYouTubeDialog(
         YTKACELocalized(@"SponsorBlock"),
         YTKACELocalized(@"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0."))) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
-            dispatch_get_main_queue(), ^{ [self startCastRequest]; });
-        return;
+        YTKACEShowNotice(YTKACELocalized(@"SponsorBlock data: CC BY-NC-SA 4.0"));
     }
-    YTKACEShowNotice(YTKACELocalized(@"SponsorBlock data: CC BY-NC-SA 4.0"));
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 400 * NSEC_PER_MSEC),
-        dispatch_get_main_queue(), ^{ [self startCastRequest]; });
 }
 
 - (void)show {
@@ -72,12 +53,12 @@ static UIViewController *YTKACEFirstLaunchPresenter(void) {
     }
     [NSUserDefaults.standardUserDefaults setBool:YES forKey:YTKACEOnboardingKey];
     if (YTKACEShowYouTubeDialog(
-        @"YTKACE",
+        @"YTNext",
         YTKACELocalized(@"To change these, open the YTKACE tab and use the gear icon above."))) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
             dispatch_get_main_queue(), ^{
                 UIViewController *nextPresenter = YTKACEFirstLaunchPresenter();
-                if (nextPresenter != nil) [self showSponsorBlockFrom:nextPresenter];
+                if (nextPresenter != nil) [self showSponsorBlockNotice];
             });
         return;
     }
@@ -85,7 +66,7 @@ static UIViewController *YTKACEFirstLaunchPresenter(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 300 * NSEC_PER_MSEC),
         dispatch_get_main_queue(), ^{
             UIViewController *nextPresenter = YTKACEFirstLaunchPresenter();
-            if (nextPresenter != nil) [self showSponsorBlockFrom:nextPresenter];
+            if (nextPresenter != nil) [self showSponsorBlockNotice];
         });
 }
 

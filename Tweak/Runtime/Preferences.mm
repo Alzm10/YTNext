@@ -45,6 +45,8 @@ void YTKACERegisterDefaults(void) {
         objectForKey:@"YTKACE.Preference.Gestures.BrightnessSide"];
     id legacyVolumeSide = [YTKACEDefaults()
         objectForKey:@"YTKACE.Preference.Gestures.VolumeSide"];
+    if (![legacyBrightnessSide isKindOfClass:NSNumber.class]) legacyBrightnessSide = nil;
+    if (![legacyVolumeSide isKindOfClass:NSNumber.class]) legacyVolumeSide = nil;
     BOOL hasLeftAction = [YTKACEDefaults()
         objectForKey:@"YTKACE.Preference.Gestures.LeftAction"] != nil;
     BOOL hasRightAction = [YTKACEDefaults()
@@ -195,7 +197,8 @@ void YTKACERegisterDefaults(void) {
         @"YTKACE.Preference.Tabs.Hidden.CustomPlaylist": @YES,
         @"YTKACE.Preference.Tabs.Order": @[@"home", @"shorts", @"subscriptions", @"library", @"ytkace"]
     }];
-    if (!hasPlacement && [legacyDownloadButton boolValue]) {
+    if (!hasPlacement && [legacyDownloadButton isKindOfClass:NSNumber.class] &&
+        [legacyDownloadButton boolValue]) {
         [YTKACEDefaults() setInteger:1
                               forKey:@"YTKACE.Preference.Downloads.Placement"];
     }
@@ -230,6 +233,9 @@ void YTKACERegisterDefaults(void) {
         }
         [YTKACEDefaults() removeObjectForKey:@"YTKACE.Preference.Shorts.ProductsHidden"];
     }
+}
+
+void YTKACEPerformStartupMaintenance(void) {
     if ([YTKACEDefaults() boolForKey:@"YTKACE.Preference.Downloads.ClearOnStartup"]) {
         NSDate *lastClear = [YTKACEDefaults() objectForKey:@"YTKACE.Preference.Downloads.LastCacheClear"];
         if (![lastClear isKindOfClass:NSDate.class] ||

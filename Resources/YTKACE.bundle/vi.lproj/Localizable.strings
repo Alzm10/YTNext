@@ -240,7 +240,7 @@
 "The image is still loading." = "Ảnh vẫn đang tải.";
 "The video could not be saved." = "Không thể lưu video.";
 "Top" = "Trên cùng";
-"YTKACE Library" = "Thư viện YTKACE";
+"YTKACE Library" = "Thư viện YTNext";
 "YouTube needs permission to add to Photos." = "YouTube cần quyền để thêm vào Ảnh.";
 "Your changes take effect once YouTube restarts." = "Thay đổi sẽ có hiệu lực khi YouTube khởi động lại.";
 "Restore" = "Khôi phục";
@@ -492,7 +492,7 @@
 "OVERLAY" = "LỚP PHỦ";
 "OVERLAY CONTROLLER" = "BỘ ĐIỀU KHIỂN LỚP PHỦ";
 "OVERLAY PLAYER" = "TRÌNH PHÁT LỚP PHỦ";
-"Settings live in the YTKACE tab, behind the gear icon." = "Cài đặt nằm trong tab YTKACE, ở biểu tượng bánh răng.";
+"Settings live in the YTKACE tab, behind the gear icon." = "Cài đặt nằm trong tab YTNext, ở biểu tượng bánh răng.";
 "Original audio" = "Âm thanh gốc";
 "PREVIOUS & NEXT BUTTONS" = "NÚT TRƯỚC VÀ TIẾP";
 "PiP failed to start." = "Không thể bắt đầu PiP.";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "Quá trình truyền bị ngắt sớm. Hãy thử lại hoặc chọn chất lượng thấp hơn.";
 "This is not a YTKACE backup" = "Đây không phải bản sao lưu YTKACE";
 "Title copied" = "Đã sao chép tiêu đề";
-"To change these, open the YTKACE tab and use the gear icon above." = "Để thay đổi, hãy mở tab YTKACE và nhấn biểu tượng bánh răng ở trên.";
+"To change these, open the YTKACE tab and use the gear icon above." = "Để thay đổi, hãy mở tab YTNext và nhấn biểu tượng bánh răng ở trên.";
 "Unknown" = "Không xác định";
 "Unknown error" = "Lỗi không xác định";
 "Unknown size" = "Không rõ kích thước";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "Không có thông tin video";
 "WLater" = "Xem sau";
 "Warning: Backup was not saved to Files app." = "Cảnh báo: Bản sao lưu chưa được lưu vào ứng dụng Tệp.";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "Tải xuống YTKACE";
 "YTKACE Faster" = "YTKACE Nhanh hơn";
 "YTKACE Loop" = "YTKACE Lặp lại";
 "YTKACE PiP" = "YTKACE PiP";
-"YTKACE Settings" = "Cài đặt YTKACE";
+"YTKACE Settings" = "Cài đặt YTNext";
 "YTKACE Slower" = "YTKACE Chậm hơn";
 "YTKACE Speed" = "YTKACE Tốc độ";
-"YTKACE features" = "Tính năng YTKACE";
+"YTKACE features" = "Tính năng YTNext";
 "YTKACE follows your YouTube language." = "YTKACE dùng ngôn ngữ YouTube của bạn.";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTKACE sử dụng dữ liệu SponsorBlock.\nCấp phép theo CC BY-NC-SA 4.0.";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTNext sử dụng dữ liệu SponsorBlock.\nCấp phép theo CC BY-NC-SA 4.0.";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\nTriển khai clean-room\nMã nguồn theo giấy phép MIT\nPhát triển bởi Epic";
 "YouTube Download" = "Tải xuống YouTube";
 "YouTube Video" = "Video YouTube";
@@ -643,7 +643,7 @@
 "Save your changes with the checkmark above." = "Lưu thay đổi bằng dấu kiểm ở trên.";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "Giây: %@";
@@ -692,7 +692,7 @@ Phát hiện lỗi phát và tự động khôi phục phiên của bạn.
 💡 Lưu ý:
 Cần khởi động lại YouTube để có hiệu lực.";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "YTKACE sử dụng dữ liệu SponsorBlock.
+Licensed under CC BY-NC-SA 4.0." = "YTNext sử dụng dữ liệu SponsorBlock.
 Cấp phép theo CC BY-NC-SA 4.0.";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "Đã tải xuống %@ nhưng không thể ghép video và âm thanh. Hãy thử định dạng %@ khác.\n%@";
 "VLC" = "VLC";
@@ -746,7 +746,7 @@ Cấp phép theo CC BY-NC-SA 4.0.";
 "Up to 480p" = "Tối đa 480p";
 "Up to 720p" = "Tối đa 720p";
 "playlist" = "danh sách phát";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "PHỤ ĐỀ";
 "TRANSCRIPT" = "BẢN CHÉP LỜI";
 "Replace clickbait thumbnails with community-picked " = "Thay hình thu nhỏ giật tít bằng khung hình do cộng đồng chọn ";
@@ -820,7 +820,7 @@ Cấp phép theo CC BY-NC-SA 4.0.";
 "Text and Icon" = "Văn bản và biểu tượng";
 "Color" = "Màu";
 "Top Bar Buttons" = "Nút thanh trên cùng";
-"YTKACE Toasts and Popups" = "Thông báo và cửa sổ bật lên của YTKACE";
+"YTKACE Toasts and Popups" = "Thông báo và cửa sổ bật lên của YTNext";
 "Tab bar, menus, toasts, and player" = "Thanh tab, menu, thông báo và trình phát";
 "Reload" = "Tải lại";
 "HLS Streams" = "Luồng HLS";
@@ -889,7 +889,7 @@ Cấp phép theo CC BY-NC-SA 4.0.";
 "Top Bar" = "Thanh trên cùng";
 "LOGO" = "LOGO";
 "General" = "Chung";
-"Language for YTKACE menus. System follows your iPhone." = "Ngôn ngữ cho menu YTKACE. Hệ thống sẽ theo ngôn ngữ của iPhone.";
+"Language for YTKACE menus. System follows your iPhone." = "Ngôn ngữ cho menu YTNext. Hệ thống sẽ theo ngôn ngữ của iPhone.";
 "Starts YouTube faster." = "Mở YouTube nhanh hơn.";
 "Device Layout" = "Bố cục thiết bị";
 "iPhone" = "iPhone";
@@ -1072,8 +1072,8 @@ Cấp phép theo CC BY-NC-SA 4.0.";
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "Không có yêu cầu trình phát YouTube phù hợp.";
 "Play any video once so YTKACE can prepare downloads, then try again." = "Phát một video bất kỳ một lần để YTKACE chuẩn bị tải xuống rồi thử lại.";
-"Keep the YTKACE or Library tab so settings stay reachable." = "Giữ tab YTKACE hoặc Thư viện để vẫn mở được cài đặt.";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "Tắt rung trong YouTube, kể cả rung của YTKACE.";
+"Keep the YTKACE or Library tab so settings stay reachable." = "Giữ tab YTNext hoặc Thư viện để vẫn mở được cài đặt.";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "Tắt rung trong YouTube, kể cả rung của YTNext.";
 "Prevent Open in Shorts" = "Không mở trong Shorts";
 "Turn Off Haptics" = "Tắt rung";
 "Scroll the playlist once so YTKACE can read it, then try again." = "Cuộn danh sách phát một lần để YTKACE đọc được rồi thử lại.";

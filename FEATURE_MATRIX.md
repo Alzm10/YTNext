@@ -25,3 +25,5 @@ Statuses describe source at the YTKACE v1.2.0 baseline unless a YTNext milestone
 | Tooling | Five baseline synthetic Python tests and source provenance check passed | Fully implemented |
 | Older host references | Historical docs cite host 21.26.4. This version is not the release comparison baseline. | Deprecated |
 | Cross-platform runtime | No Android target, and no full simulator host target | Unsupported |
+
+On the YTNext development branch, safe mode and its recovery screen are implemented but unverified on iOS. The portable startup state transitions pass their fixture. Initial settings branding, onboarding, and tab presentation are implemented but unverified on iOS. Backup namespace validation and per-file replacement are implemented but unverified with an actual media library.

@@ -24,6 +24,7 @@ typedef NS_ENUM(NSInteger, YTKACEFullscreenOrientation) {
 };
 
 FOUNDATION_EXPORT void YTKACERegisterDefaults(void);
+void YTKACEPerformStartupMaintenance(void);
 FOUNDATION_EXPORT BOOL YTKACEMasterEnabled(void);
 FOUNDATION_EXPORT BOOL YTKACEFeatureEnabled(NSString *key);
 FOUNDATION_EXPORT BOOL YTKACEDownloadsEnabled(void);

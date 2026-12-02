@@ -17,3 +17,5 @@ Start with the owner's iPhone 17 Pro Max on iOS 27.2.1 or the current installed 
 ## Failure and performance fixtures
 
 Include malformed plists and archives, absent files, disk quota, duplicate names, bad external JSON, timeout or cancellation, unsupported runtime interfaces and interrupted operations. Establish cold and warm launch, main-thread time, memory, scrolling, background wakeups, request counts, playback battery and indexing baselines using Instruments before setting regression thresholds.
+
+The portable startup fixture tests ordinary completed launches, one interruption, two interruptions, the safe-mode latch, manual recovery and saturation. Source CI also includes an Apple Foundation fixture for foreign preference keys, empty and legacy backups and invalid shapes. On device, verify that Safe Mode opens the recovery screen from the gear, that the latch survives restarting, and that manual recovery returns to normal after restarting. Test both a supported private host selector and unavailable selectors.

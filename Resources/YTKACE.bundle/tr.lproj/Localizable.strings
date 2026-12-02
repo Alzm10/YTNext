@@ -240,7 +240,7 @@
 "The image is still loading." = "Görsel hâlâ yükleniyor.";
 "The video could not be saved." = "Video kaydedilemedi.";
 "Top" = "Üst";
-"YTKACE Library" = "YTKACE Kitaplığı";
+"YTKACE Library" = "YTNext Kitaplığı";
 "YouTube needs permission to add to Photos." = "YouTube'un Fotoğraflar'a ekleme izni gerekiyor.";
 "Your changes take effect once YouTube restarts." = "Değişiklikler YouTube yeniden başlatıldığında geçerli olur.";
 "Restore" = "Geri Yükle";
@@ -492,7 +492,7 @@
 "OVERLAY" = "KATMAN";
 "OVERLAY CONTROLLER" = "KATMAN DENETİMLERİ";
 "OVERLAY PLAYER" = "KATMAN OYNATICISI";
-"Settings live in the YTKACE tab, behind the gear icon." = "Ayarlar, YTKACE sekmesindeki dişli simgesinde bulunur.";
+"Settings live in the YTKACE tab, behind the gear icon." = "Ayarlar, YTNext sekmesindeki dişli simgesinde bulunur.";
 "Original audio" = "Orijinal ses";
 "PREVIOUS & NEXT BUTTONS" = "ÖNCEKİ VE SONRAKİ DÜĞMELERİ";
 "PiP failed to start." = "PiP başlatılamadı.";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "Aktarım erken sona erdi. Bir kez daha deneyin veya daha düşük bir kalite seçin.";
 "This is not a YTKACE backup" = "Bu bir YTKACE yedeği değil";
 "Title copied" = "Başlık kopyalandı";
-"To change these, open the YTKACE tab and use the gear icon above." = "Bunları değiştirmek için YTKACE sekmesini açıp yukarıdaki dişli simgesine dokunun.";
+"To change these, open the YTKACE tab and use the gear icon above." = "Bunları değiştirmek için YTNext sekmesini açıp yukarıdaki dişli simgesine dokunun.";
 "Unknown" = "Bilinmiyor";
 "Unknown error" = "Bilinmeyen hata";
 "Unknown size" = "Bilinmeyen boyut";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "Video bilgileri kullanılamıyor";
 "WLater" = "Daha Sonra İzle";
 "Warning: Backup was not saved to Files app." = "Uyarı: Yedek Dosyalar uygulamasına kaydedilmedi.";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "YTKACE İndir";
 "YTKACE Faster" = "YTKACE Hızlandır";
 "YTKACE Loop" = "YTKACE Döngü";
 "YTKACE PiP" = "YTKACE PiP";
-"YTKACE Settings" = "YTKACE Ayarları";
+"YTKACE Settings" = "YTNext Ayarları";
 "YTKACE Slower" = "YTKACE Yavaşlat";
 "YTKACE Speed" = "YTKACE Hız";
-"YTKACE features" = "YTKACE özellikleri";
+"YTKACE features" = "YTNext özellikleri";
 "YTKACE follows your YouTube language." = "YTKACE, YouTube dilinizi kullanır.";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTKACE, SponsorBlock verilerini kullanır.\nCC BY-NC-SA 4.0 ile lisanslanmıştır.";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "YTNext, SponsorBlock verilerini kullanır.\nCC BY-NC-SA 4.0 ile lisanslanmıştır.";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\nClean-room geliştirme\nMIT lisanslı kod\nEpic tarafından geliştirildi";
 "YouTube Download" = "YouTube İndirme";
 "YouTube Video" = "YouTube Videosu";
@@ -643,7 +643,7 @@
 "Save your changes with the checkmark above." = "Değişikliklerinizi yukarıdaki onay işaretiyle kaydedin.";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "Saniye: %@";
@@ -692,7 +692,7 @@ Oynatma hatalarını yakalar ve oturumunuzu otomatik olarak geri yükler.
 💡 Not:
 Geçerli olması için YouTube'un yeniden başlatılması gerekir.";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "YTKACE, SponsorBlock verilerini kullanır.
+Licensed under CC BY-NC-SA 4.0." = "YTNext, SponsorBlock verilerini kullanır.
 CC BY-NC-SA 4.0 ile lisanslanmıştır.";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "%@ indirildi ancak video ve ses birleştirilemedi. Başka bir %@ biçimi deneyin.\n%@";
 "VLC" = "VLC";
@@ -746,7 +746,7 @@ CC BY-NC-SA 4.0 ile lisanslanmıştır.";
 "Up to 480p" = "480p'ye kadar";
 "Up to 720p" = "720p'ye kadar";
 "playlist" = "oynatma listesi";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "ALTYAZILAR";
 "TRANSCRIPT" = "TRANSKRİPT";
 "Replace clickbait thumbnails with community-picked " = "Tık tuzağı küçük resimleri, topluluğun seçtiği karelerle değiştirir. ";
@@ -820,7 +820,7 @@ CC BY-NC-SA 4.0 ile lisanslanmıştır.";
 "Text and Icon" = "Metin ve Simge";
 "Color" = "Renk";
 "Top Bar Buttons" = "Üst Çubuk Düğmeleri";
-"YTKACE Toasts and Popups" = "YTKACE Mesajları ve Açılır Pencereleri";
+"YTKACE Toasts and Popups" = "YTNext Mesajları ve Açılır Pencereleri";
 "Tab bar, menus, toasts, and player" = "Sekme çubuğu, menüler, açılır mesajlar ve oynatıcı";
 "Reload" = "Yeniden Yükle";
 "HLS Streams" = "HLS Akışları";
@@ -889,7 +889,7 @@ CC BY-NC-SA 4.0 ile lisanslanmıştır.";
 "Top Bar" = "Üst Çubuk";
 "LOGO" = "LOGO";
 "General" = "Genel";
-"Language for YTKACE menus. System follows your iPhone." = "YTKACE menülerinin dili. Sistem, iPhone'unuzun dilini kullanır.";
+"Language for YTKACE menus. System follows your iPhone." = "YTNext menülerinin dili. Sistem, iPhone'unuzun dilini kullanır.";
 "Starts YouTube faster." = "YouTube'u daha hızlı açar.";
 "Device Layout" = "Cihaz Düzeni";
 "iPhone" = "iPhone";
@@ -1072,8 +1072,8 @@ CC BY-NC-SA 4.0 ile lisanslanmıştır.";
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "Eşleşen YouTube oynatıcı isteği yok.";
 "Play any video once so YTKACE can prepare downloads, then try again." = "YTKACE'nin indirmeleri hazırlaması için bir videoyu bir kez oynatıp tekrar dene.";
-"Keep the YTKACE or Library tab so settings stay reachable." = "Ayarlara ulaşabilmek için YTKACE veya Kitaplık sekmesini tut.";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "YTKACE'ninki dahil YouTube'daki titreşimi kapatır.";
+"Keep the YTKACE or Library tab so settings stay reachable." = "Ayarlara ulaşabilmek için YTNext veya Kitaplık sekmesini tut.";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "YTNext'ninki dahil YouTube'daki titreşimi kapatır.";
 "Prevent Open in Shorts" = "Shorts'ta açmayı engelle";
 "Turn Off Haptics" = "Titreşimi kapat";
 "Scroll the playlist once so YTKACE can read it, then try again." = "YTKACE'nin okuyabilmesi için oynatma listesini bir kez kaydırıp tekrar dene.";

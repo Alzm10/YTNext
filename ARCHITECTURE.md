@@ -28,3 +28,9 @@ flowchart TD
 ```
 
 Dependencies between inherited groups are not uniformly explicit. Settings entry invokes top-navigation visibility and glass drawing helpers, download controls depend on request observation and local import, and caption export is used by AirPlay and the library. Process-wide hooks are not uninstalled while their callers could be active. See the [baseline inventory](docs/audit/baseline-inventory.json) for the dependency entry points and [ADR index](docs/adr/0001-foundation-boundaries.md) for the project boundary.
+
+## Launch recovery
+
+`Runtime/StartupRecovery.mm` writes a small protected local state record before the enhancement installs optional hooks. The checkpoint completes after the app becomes active or enters the background normally. Two consecutive incomplete startups latch safe mode. An interruption is a process that did not reach a checkpoint, which includes some intentional force-quits during launch. Safe mode keeps the guarded settings gear path and opens a small recovery screen. The earlier startup setting remains intact if a requested change cannot be written. Users can set the next launch behavior and share a redacted report.
+
+This checkpoint is early. It does not detect a crash later in a session or establish last-known-good preference rollback. The two settings entry selectors get a narrow method signature check. Comprehensive compatibility and dependency resolution remain in the backlog.

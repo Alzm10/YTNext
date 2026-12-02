@@ -240,7 +240,7 @@
 "The image is still loading." = "لا تزال الصورة قيد التحميل.";
 "The video could not be saved." = "تعذّر حفظ الفيديو.";
 "Top" = "الأعلى";
-"YTKACE Library" = "مكتبة YTKACE";
+"YTKACE Library" = "مكتبة YTNext";
 "YouTube needs permission to add to Photos." = "يحتاج YouTube إلى إذن للإضافة إلى الصور.";
 "Your changes take effect once YouTube restarts." = "تسري التغييرات بعد إعادة تشغيل YouTube.";
 "Restore" = "استعادة";
@@ -492,7 +492,7 @@
 "OVERLAY" = "طبقة المشغّل";
 "OVERLAY CONTROLLER" = "عناصر تحكم الطبقة";
 "OVERLAY PLAYER" = "طبقة المشغّل";
-"Settings live in the YTKACE tab, behind the gear icon." = "الإعدادات موجودة في علامة تبويب YTKACE، خلف أيقونة الترس.";
+"Settings live in the YTKACE tab, behind the gear icon." = "الإعدادات موجودة في علامة تبويب YTNext، خلف أيقونة الترس.";
 "Original audio" = "الصوت الأصلي";
 "PREVIOUS & NEXT BUTTONS" = "زرّا السابق والتالي";
 "PiP failed to start." = "تعذّر بدء صورة داخل صورة.";
@@ -576,7 +576,7 @@
 "The transfer ended early. Try once more, or drop to a lower quality." = "انتهى النقل قبل اكتماله. حاول مرة أخرى أو اختر جودة أقل.";
 "This is not a YTKACE backup" = "هذه ليست نسخة احتياطية لـ YTKACE";
 "Title copied" = "تم نسخ العنوان";
-"To change these, open the YTKACE tab and use the gear icon above." = "لتغيير هذه الإعدادات، افتح علامة تبويب YTKACE واستخدم أيقونة الترس في الأعلى.";
+"To change these, open the YTKACE tab and use the gear icon above." = "لتغيير هذه الإعدادات، افتح علامة تبويب YTNext واستخدم أيقونة الترس في الأعلى.";
 "Unknown" = "غير معروف";
 "Unknown error" = "خطأ غير معروف";
 "Unknown size" = "حجم غير معروف";
@@ -590,17 +590,17 @@
 "Video information unavailable" = "معلومات الفيديو غير متاحة";
 "WLater" = "المشاهدة لاحقًا";
 "Warning: Backup was not saved to Files app." = "تحذير: لم يتم حفظ النسخة الاحتياطية في تطبيق الملفات.";
-"YTKACE" = "YTKACE";
+"YTKACE" = "YTNext";
 "YTKACE Download" = "تنزيل YTKACE";
 "YTKACE Faster" = "YTKACE أسرع";
 "YTKACE Loop" = "تكرار YTKACE";
 "YTKACE PiP" = "صورة داخل صورة YTKACE";
-"YTKACE Settings" = "إعدادات YTKACE";
+"YTKACE Settings" = "إعدادات YTNext";
 "YTKACE Slower" = "YTKACE أبطأ";
 "YTKACE Speed" = "سرعة YTKACE";
-"YTKACE features" = "ميزات YTKACE";
+"YTKACE features" = "ميزات YTNext";
 "YTKACE follows your YouTube language." = "يتّبع YTKACE لغة YouTube.";
-"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "يستخدم YTKACE بيانات SponsorBlock.\nمرخّصة بموجب CC BY-NC-SA 4.0.";
+"YTKACE uses SponsorBlock data.\nLicensed under CC BY-NC-SA 4.0." = "يستخدم YTNext بيانات SponsorBlock.\nمرخّصة بموجب CC BY-NC-SA 4.0.";
 "YTKACE\nClean-room implementation\nMIT licensed code\nBuilt by Epic" = "YTKACE\nتنفيذ مستقل من الصفر\nشيفرة مرخّصة بموجب MIT\nمن تطوير Epic";
 "YouTube Download" = "تنزيل من YouTube";
 "YouTube Video" = "فيديو YouTube";
@@ -643,7 +643,7 @@
 "Save your changes with the checkmark above." = "احفظ التغييرات بعلامة الاختيار في الأعلى.";
 "YTKACE %@  •  YouTube %@
 %@
-%@  •  iOS %@" = "YTKACE %@  •  YouTube %@
+%@  •  iOS %@" = "YTNext %@  •  YouTube %@
 %@
 %@  •  iOS %@";
 "Seconds: %@" = "الثواني: %@";
@@ -692,7 +692,7 @@ This requires a YouTube restart to take effect." = "✅ سيتم تثبيت آل
 💡 ملاحظة:
 يلزم إعادة تشغيل YouTube ليسري ذلك.";
 "YTKACE uses SponsorBlock data.
-Licensed under CC BY-NC-SA 4.0." = "يستخدم YTKACE بيانات SponsorBlock.
+Licensed under CC BY-NC-SA 4.0." = "يستخدم YTNext بيانات SponsorBlock.
 مرخّصة بموجب CC BY-NC-SA 4.0.";
 "%@ downloaded, but its video and audio could not be merged. Try another %@ format.\n%@" = "تم تنزيل %@، لكن تعذّر دمج الفيديو والصوت. جرّب تنسيق %@ آخر.\n%@";
 "VLC" = "VLC";
@@ -746,7 +746,7 @@ Licensed under CC BY-NC-SA 4.0." = "يستخدم YTKACE بيانات SponsorBloc
 "Up to 480p" = "حتى 480p";
 "Up to 720p" = "حتى 720p";
 "playlist" = "قائمة التشغيل";
-"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@";
+"YTKACE %@  •  YouTube %@\n%@\n%@  •  iOS %@" = "YTNext %@  •  YouTube %@\n%@\n%@  •  iOS %@";
 "SUBTITLES" = "الترجمة";
 "TRANSCRIPT" = "النص";
 "Replace clickbait thumbnails with community-picked " = "يستبدل الصور المصغّرة المضلّلة بلقطات يختارها المجتمع ";
@@ -820,7 +820,7 @@ Licensed under CC BY-NC-SA 4.0." = "يستخدم YTKACE بيانات SponsorBloc
 "Text and Icon" = "النص والأيقونة";
 "Color" = "اللون";
 "Top Bar Buttons" = "أزرار الشريط العلوي";
-"YTKACE Toasts and Popups" = "رسائل YTKACE والنوافذ المنبثقة";
+"YTKACE Toasts and Popups" = "رسائل YTNext والنوافذ المنبثقة";
 "Tab bar, menus, toasts, and player" = "شريط علامات التبويب والقوائم والرسائل والمشغّل";
 "Reload" = "إعادة التحميل";
 "HLS Streams" = "بث HLS";
@@ -889,7 +889,7 @@ Licensed under CC BY-NC-SA 4.0." = "يستخدم YTKACE بيانات SponsorBloc
 "Top Bar" = "الشريط العلوي";
 "LOGO" = "الشعار";
 "General" = "عام";
-"Language for YTKACE menus. System follows your iPhone." = "لغة قوائم YTKACE. يتّبع خيار \"النظام\" لغة iPhone.";
+"Language for YTKACE menus. System follows your iPhone." = "لغة قوائم YTNext. يتّبع خيار \"النظام\" لغة iPhone.";
 "Starts YouTube faster." = "يفتح YouTube بشكل أسرع.";
 "Device Layout" = "تخطيط الجهاز";
 "iPhone" = "iPhone";
@@ -1072,8 +1072,8 @@ Licensed under CC BY-NC-SA 4.0." = "يستخدم YTKACE بيانات SponsorBloc
 "SABR" = "SABR";
 "No matching YouTube player request is available." = "لا يوجد طلب مشغل YouTube مطابق.";
 "Play any video once so YTKACE can prepare downloads, then try again." = "شغّل أي فيديو مرة واحدة حتى يجهّز YTKACE التنزيلات، ثم أعد المحاولة.";
-"Keep the YTKACE or Library tab so settings stay reachable." = "أبقِ تبويب YTKACE أو المكتبة حتى تبقى الإعدادات متاحة.";
-"Stops vibration feedback in YouTube, including YTKACE's own." = "يوقف الاهتزاز في YouTube، بما في ذلك اهتزاز YTKACE.";
+"Keep the YTKACE or Library tab so settings stay reachable." = "أبقِ تبويب YTNext أو المكتبة حتى تبقى الإعدادات متاحة.";
+"Stops vibration feedback in YouTube, including YTKACE's own." = "يوقف الاهتزاز في YouTube، بما في ذلك اهتزاز YTNext.";
 "Prevent Open in Shorts" = "منع الفتح في Shorts";
 "Turn Off Haptics" = "إيقاف الاهتزاز";
 "Scroll the playlist once so YTKACE can read it, then try again." = "مرّر قائمة التشغيل مرة واحدة حتى يتمكن YTKACE من قراءتها، ثم أعد المحاولة.";
