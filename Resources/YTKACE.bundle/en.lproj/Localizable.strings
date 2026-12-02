@@ -1311,3 +1311,17 @@ Licensed under CC BY-NC-SA 4.0.";
 "GitHub Releases" = "GitHub Releases";
 "Open the project's release history." = "Open the project's release history.";
 "PROJECT" = "PROJECT";
+
+/* Settings dashboard */
+"Player Studio" = "Player Studio";
+"Appearance" = "Appearance";
+"OLED, dimming and layout" = "OLED, dimming and layout";
+"Media Library" = "Media Library";
+"Find and play saved video and audio" = "Find and play saved video and audio";
+"Privacy" = "Privacy";
+"Sharing links and search visibility" = "Sharing links and search visibility";
+"Backup and Restore" = "Backup and Restore";
+"Language, sharing, and prompts" = "Language, sharing, and prompts";
+"NAVIGATION" = "NAVIGATION";
+"PRIVACY" = "PRIVACY";
+"PROMPTS" = "PROMPTS";

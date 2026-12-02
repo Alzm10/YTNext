@@ -12,6 +12,6 @@
 | F-08 | P1 | Defer external activity and redact diagnostics | F-01, service-specific review | No onboarding discovery without a user action; review every raw export and consent path |
 | F-09 | P1 | Complete source supply chain checks | F-02, F-04 | Authoritative dependency advisory databases, FFmpeg relink materials, SBOM validation, independent hash verification, changelog and provenance |
 | F-10 | P1 | Device validation and launch performance | F-02, F-04, F-05 | Owner checklist is ready. Record approval, cold/warm launch, accessibility, restore interruption and supported device results. |
-| F-11 | P2 | Foundation settings and compatible iPad experience | F-07, F-10 | System Health added to both settings entry points. Verify discoverability, accessibility and iPad presentation |
+| F-11 | P2 | Foundation settings and compatible iPad experience | F-07, F-10 | Shared dashboard and multiword page search implemented. Verify discoverability, accessibility and iPad presentation. Add profile, filter and AI routes after product integration |
 | P-01 | P2 | Implement and verify player backlog | F-10 | Confirm upstream report before change; reproduce on authorized playback and owned media |
 | P-02 | P2 | Build profiles, filters, library and intelligence milestones | F-10, P-01 | Viewing profile and filter model implemented. Portable rule fixture passed. Verify Foundation JSON and keep host wiring gated by compatibility. Continue bookmarks, search and intelligence work |

@@ -31,3 +31,5 @@ The backup checksum helper now verifies the bytes copied during both export and 
 The first independent product model provides versioned viewing profiles and a deterministic local filter preview. Portable C++ tests pass for channel and title decisions. The Apple Foundation serialization fixture awaits CI. Host feed integration is gated by compatibility testing.
 
 YTNext has an original settings mark, a consistent development version, UIKit onboarding, and a shared About and Updates page with upstream credit and links. Native appearance and accessibility checks are pending.
+
+Both settings paths share the dashboard routes for Player Studio, appearance, navigation, privacy, backup and the media library. Search includes page names and multiword queries. Device UI verification remains open.

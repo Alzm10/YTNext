@@ -12,6 +12,19 @@ static UIViewController *YTKACEControllerForPageID(NSString *pageID) {
 
 static NSArray<NSDictionary *> *YTKACESearchIndex(void) {
     NSMutableArray<NSDictionary *> *records = [NSMutableArray array];
+    for (NSDictionary *group in YTKACESettingsMenu()) {
+        NSString *header = YTKACELocalized(group[@"header"]);
+        for (NSDictionary *row in group[@"rows"]) {
+            NSString *pageID = row[@"id"];
+            NSString *title = YTKACELocalized(row[@"title"]);
+            NSString *subtitle = YTKACELocalized(row[@"detail"]);
+            NSDictionary *item = @{@"type": @"controller", @"title": title,
+                @"subtitle": subtitle, @"asset": @"", @"symbol": row[@"symbol"],
+                @"builder": [^UIViewController *{ return YTKACEControllerForPageID(pageID); } copy]};
+            [records addObject:@{@"en": row[@"title"], @"title": title, @"subtitle": subtitle,
+                @"item": item, @"header": @"", @"pageTitle": header, @"pageID": pageID}];
+        }
+    }
     for (NSDictionary *page in YTKACEAllPageDefinitions()) {
         NSArray *sections = page[@"sections"];
         NSArray *headers = page[@"headers"];
@@ -62,9 +75,26 @@ NSArray<NSDictionary *> *YTKACEFilterSettings(NSString *query) {
     NSString *trimmed = [query stringByTrimmingCharactersInSet:
         NSCharacterSet.whitespaceCharacterSet];
     if (trimmed.length == 0) return @[];
+    NSMutableArray<NSString *> *tokens = [NSMutableArray array];
+    for (NSString *token in [trimmed componentsSeparatedByCharactersInSet:
+        NSCharacterSet.whitespaceAndNewlineCharacterSet]) {
+        if (token.length != 0) [tokens addObject:token];
+    }
+    if (tokens.count > 8 || trimmed.length > 128) return @[];
     NSMutableArray<NSDictionary *> *scored = [NSMutableArray array];
     for (NSDictionary *record in YTKACESearchIndex()) {
         NSInteger score = YTKACEMatchScore(record, trimmed);
+        if (score == NSNotFound && tokens.count > 1) {
+            score = 4;
+            for (NSString *token in tokens) {
+                NSInteger match = YTKACEMatchScore(record, token);
+                if (match == NSNotFound) {
+                    score = NSNotFound;
+                    break;
+                }
+                score += match;
+            }
+        }
         if (score == NSNotFound) continue;
         NSMutableDictionary *entry = [record mutableCopy];
         entry[@"score"] = @(score);
@@ -80,8 +110,9 @@ NSArray<NSDictionary *> *YTKACEFilterSettings(NSString *query) {
 void YTKACEOpenSettingsRecord(NSDictionary *record, UIViewController *presenter) {
     UIViewController *page = YTKACEControllerForPageID(record[@"pageID"]);
     if (page == nil || presenter == nil) return;
-    NSIndexPath *target = [NSIndexPath indexPathForRow:[record[@"row"] integerValue]
-                                             inSection:[record[@"section"] integerValue]];
+    NSIndexPath *target = record[@"row"] != nil
+        ? [NSIndexPath indexPathForRow:[record[@"row"] integerValue] inSection:[record[@"section"] integerValue]]
+        : nil;
     SEL push = NSSelectorFromString(@"pushViewController:");
     if ([presenter respondsToSelector:push]) {
         ((void (*)(id, SEL, id))objc_msgSend)(presenter, push, page);
@@ -90,6 +121,7 @@ void YTKACEOpenSettingsRecord(NSDictionary *record, UIViewController *presenter)
     } else {
         return;
     }
+    if (target == nil) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         if (![page isKindOfClass:UITableViewController.class]) return;

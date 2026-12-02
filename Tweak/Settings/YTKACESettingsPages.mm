@@ -1,5 +1,6 @@
 #import "YTKACESettingsPages.h"
 #import "YTNextRecoveryController.h"
+#import "YTKACEDownloadsController.h"
 #import "../UI/OverlayButtonHost.h"
 #import "YTKACESettingsSearch.h"
 #import "../Features/Downloads/SABRDownloader.h"
@@ -1760,7 +1761,7 @@ static NSDictionary *YTKACESponsorBlockDefinition(void) {
 }
 
 static NSDictionary *YTKACEPlayerDefinition(void) {
-    return YTKACEPageDefinition(@"player", @"Player", @[
+    return YTKACEPageDefinition(@"player", @"Player Studio", @[
         @[
             @{@"type": @"layout", @"title": YTKACELocalized(@"Button Layout"), @"en": @"Button Layout", @"subtitle": @""},
             YTKACEToggleDetail(@"PiP Button", @"Add a button that opens the video in picture in picture.", YTKACEPiPKey),
@@ -2222,6 +2223,39 @@ static NSDictionary *YTKACEGeneralDefinition(void) {
                 YTKACELanguageKey, languageTitles, YTKACEAvailableLanguages(), 0)
         ],
         @[
+            YTKACEToggleDetail(@"Use iOS Share Sheet", @"Use the iOS share sheet instead of YouTube's.",
+                               @"YTKACE.Preference.Sharing.NativeSheet"),
+            YTKACEToggleDetail(@"Share at Current Time",
+                               @"Links shared from the iOS share sheet start where you are in the video.",
+                               @"YTKACE.Preference.Sharing.Timestamp"),
+            YTKACEToggleDetail(@"Open Links Directly",
+                               @"Skips YouTube's redirect page when you open a link from a description or comment.",
+                               @"YTKACE.Preference.Sharing.DirectLinks"),
+            YTKACEToggle(@"Hold Avatar to Enlarge", @"YTKACE.Preference.Profiles.Preview", @"", @""),
+            YTKACEToggleDetail(@"Save Post Images",
+                @"Adds a save button when you open an image from a community post.",
+                @"YTKACE.Preference.Posts.SaveImage"),
+            YTKACEToggleDetail(@"Hold to Copy Text", @"Hold a post or comment to copy its text.",
+                               @"YTKACE.Preference.Posts.CopyText"),
+            YTKACEToggleDetail(@"Mini Player for Kids Videos",
+                @"Allow the mini player on made-for-kids videos.",
+                @"YTKACE.Preference.Playback.KidsMiniPlayer")
+        ],
+        @[
+            YTKACEToggleDetail(@"Block Premium Prompts", @"Also hides \"Are you still watching?\" and upgrade dialogs.",
+                               @"YTKACE.Preference.Ads.PremiumPromosHidden"),
+            YTKACEToggleDetail(@"Hide YouTube Pop-up Messages",
+                @"Hides the small messages YouTube shows at the bottom, like Saved to Watch later.",
+                @"YTKACE.Preference.App.HUDAlertsHidden"),
+            YTKACEToggleDetail(@"Skip Age Gate", @"Skip the age check screen. Some videos may still be blocked.",
+                               @"YTKACE.Preference.Content.AgeGateBypass")
+        ]
+    ], @[YTKACELocalized(@"LANGUAGE"), YTKACELocalized(@"SHARING & EXTRAS"), YTKACELocalized(@"PROMPTS")]);
+}
+
+static NSDictionary *YTNextAppearanceDefinition(void) {
+    return YTKACEPageDefinition(@"appearance", @"Appearance", @[
+        @[
             YTKACEToggleDetail(@"OLED Black", @"Pure black background in dark mode.", YTKACEOLEDKey),
             YTKACEPercentSlider(@"Extra Dim",
                                 @"YTKACE.Preference.Appearance.ExtraDim",
@@ -2239,43 +2273,21 @@ static NSDictionary *YTKACEGeneralDefinition(void) {
                                @"YTKACE.Preference.App.DragDropDisabled"),
             YTKACEToggleDetail(@"Turn Off Haptics", @"Stops vibration feedback in YouTube, including YTKACE's own.",
                                @"YTKACE.Preference.App.HapticsDisabled")
-        ],
+        ]
+    ], @[YTKACELocalized(@"APPEARANCE")]);
+}
+
+static NSDictionary *YTNextPrivacyDefinition(void) {
+    return YTKACEPageDefinition(@"privacy", @"Privacy", @[
         @[
-            YTKACEToggleDetail(@"Use iOS Share Sheet", @"Use the iOS share sheet instead of YouTube's.",
-                               @"YTKACE.Preference.Sharing.NativeSheet"),
-            YTKACEToggleDetail(@"Share at Current Time",
-                               @"Links shared from the iOS share sheet start where you are in the video.",
-                               @"YTKACE.Preference.Sharing.Timestamp"),
             YTKACEToggleDetail(@"Clean Copied Links",
                                @"Removes tracking like si= from links you copy or share.",
                                @"YTKACE.Preference.Sharing.CleanLinks"),
-            YTKACEToggleDetail(@"Open Links Directly",
-                               @"Skips YouTube's redirect page when you open a link from a description or comment.",
-                               @"YTKACE.Preference.Sharing.DirectLinks"),
-            YTKACEToggle(@"Hold Avatar to Enlarge", @"YTKACE.Preference.Profiles.Preview", @"", @""),
-            YTKACEToggleDetail(@"Save Post Images",
-                @"Adds a save button when you open an image from a community post.",
-                @"YTKACE.Preference.Posts.SaveImage"),
-            YTKACEToggleDetail(@"Hold to Copy Text", @"Hold a post or comment to copy its text.",
-                               @"YTKACE.Preference.Posts.CopyText"),
-            YTKACEToggleDetail(@"Mini Player for Kids Videos",
-                @"Allow the mini player on made-for-kids videos.",
-                @"YTKACE.Preference.Playback.KidsMiniPlayer")
-        ],
-        @[
             YTKACEToggleDetail(@"Remove Search History", @"Hides past searches. Searches are still saved.",
                                @"YTKACE.Preference.Privacy.SearchHistoryDisabled"),
-            YTKACEToggle(@"Hide Voice Search", @"YTKACE.Preference.Search.VoiceButtonHidden", @"", @""),
-            YTKACEToggleDetail(@"Block Premium Prompts", @"Also hides \"Are you still watching?\" and upgrade dialogs.",
-                               @"YTKACE.Preference.Ads.PremiumPromosHidden"),
-            YTKACEToggleDetail(@"Hide YouTube Pop-up Messages",
-                @"Hides the small messages YouTube shows at the bottom, like Saved to Watch later.",
-                @"YTKACE.Preference.App.HUDAlertsHidden"),
-            YTKACEToggleDetail(@"Skip Age Gate", @"Skip the age check screen. Some videos may still be blocked.",
-                               @"YTKACE.Preference.Content.AgeGateBypass")
+            YTKACEToggle(@"Hide Voice Search", @"YTKACE.Preference.Search.VoiceButtonHidden", @"", @"")
         ]
-    ], @[YTKACELocalized(@"LANGUAGE"), YTKACELocalized(@"APPEARANCE"), YTKACELocalized(@"SHARING & EXTRAS"),
-         YTKACELocalized(@"PRIVACY & PROMPTS")]);
+    ], @[YTKACELocalized(@"PRIVACY")]);
 }
 
 static NSDictionary *YTKACEBackupDefinition(void) {
@@ -2329,7 +2341,7 @@ static NSDictionary *YTKACEBackupDefinition(void) {
         if (files == 1) return [NSString stringWithFormat:YTKACELocalized(@"1 file · %@"), total];
         return [NSString stringWithFormat:YTKACELocalized(@"%lu files · %@"), (unsigned long)files, total];
     };
-    return YTKACEPageDefinition(@"backup", @"Backup", @[
+    return YTKACEPageDefinition(@"backup", @"Backup and Restore", @[
         @[
             YTKACEActionDetail(@"Back Up", @"Save settings and media to a ZIP file.", backup),
             YTKACEActionDetail(@"Restore", @"Open a YTKACE backup from Files.", restore)
@@ -2507,8 +2519,7 @@ NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
         @{@"id": @"watch", @"title": @"Watch Page", @"detail": @"Comments, suggestions, and the button row", @"symbol": @"rectangle.on.rectangle"},
         @{@"id": @"feed", @"title": @"Home & Feed", @"detail": @"Home redesign, shelves, mixes, and posts", @"symbol": @"house"},
         @{@"id": @"shorts", @"title": @"Shorts", @"detail": @"Playback, limit, and buttons", @"symbol": @"shorts"},
-        @{@"id": @"tabs", @"title": @"Tabs", @"detail": @"Choose, reorder, and rename tabs", @"symbol": @"rectangle.bottomthird.inset.filled"},
-        @{@"id": @"topbar", @"title": @"Top Bar", @"detail": @"Logo, buttons, and status bar", @"symbol": @"rectangle.topthird.inset.filled"}
+        @{@"id": @"appearance", @"title": @"Appearance", @"detail": @"OLED, dimming and layout", @"symbol": @"circle.lefthalf.filled"}
     ]];
     if (YTKACELiquidGlassAvailable()) {
         [look addObject:@{@"id": @"glass", @"title": @"Liquid Glass", @"detail": @"Tab bar, menus, toasts, and player", @"symbol": @"drop"}];
@@ -2516,26 +2527,34 @@ NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
     return @[
         @{@"header": @"YTNext", @"rows": @[
             @{@"id": @"system-health", @"title": @"System Health", @"detail": @"Compatibility, launch recovery, and diagnostics", @"symbol": @"heart.text.square"},
+            @{@"id": @"media-library", @"title": @"Media Library", @"detail": @"Find and play saved video and audio", @"symbol": @"books.vertical"},
             @{@"id": @"about", @"title": @"About and Updates", @"detail": @"Release history, source and attribution", @"symbol": @"info.circle"}
         ]},
         @{@"header": @"PLAYBACK", @"rows": @[
-            @{@"id": @"player", @"title": @"Player", @"detail": @"Buttons, speed, background audio, and controls", @"symbol": @"play.rectangle"},
+            @{@"id": @"player", @"title": @"Player Studio", @"detail": @"Buttons, speed, background audio, and controls", @"symbol": @"play.rectangle"},
             @{@"id": @"quality", @"title": @"Video Quality", @"detail": @"Default quality on Wi-Fi and mobile data", @"symbol": @"sparkles.tv"},
             @{@"id": @"captions", @"title": @"Captions", @"detail": @"Captions on or off, language, and transcript", @"symbol": @"captions.bubble"},
             @{@"id": @"gestures", @"title": @"Gestures", @"detail": @"Brightness, volume, double tap, and seeking", @"symbol": @"hand.draw"},
             @{@"id": @"sponsorblock", @"title": @"SponsorBlock", @"detail": @"Skip or mark sponsored segments", @"symbol": @"sponsor"}
         ]},
         @{@"header": @"LOOK & LAYOUT", @"rows": look},
+        @{@"header": @"NAVIGATION", @"rows": @[
+            @{@"id": @"tabs", @"title": @"Tabs", @"detail": @"Choose, reorder, and rename tabs", @"symbol": @"rectangle.bottomthird.inset.filled"},
+            @{@"id": @"topbar", @"title": @"Top Bar", @"detail": @"Logo, buttons, and status bar", @"symbol": @"rectangle.topthird.inset.filled"}
+        ]},
         @{@"header": @"APP", @"rows": @[
+            @{@"id": @"privacy", @"title": @"Privacy", @"detail": @"Sharing links and search visibility", @"symbol": @"hand.raised"},
             @{@"id": @"downloads", @"title": @"Downloads", @"detail": @"Download button, where to save, and storage", @"symbol": @"arrow.down.circle"},
-            @{@"id": @"backup", @"title": @"Backup", @"detail": @"Back up and restore settings and downloads", @"symbol": @"arrow.clockwise.icloud"},
-            @{@"id": @"general", @"title": @"General", @"detail": @"Language, appearance, privacy, and prompts", @"symbol": @"gearshape"}
+            @{@"id": @"backup", @"title": @"Backup and Restore", @"detail": @"Back up and restore settings and downloads", @"symbol": @"arrow.clockwise.icloud"},
+            @{@"id": @"general", @"title": @"General", @"detail": @"Language, sharing, and prompts", @"symbol": @"gearshape"}
         ]}
     ];
 }
 
 static NSDictionary *YTKACEDefinitionForPage(NSString *pageID) {
     if ([pageID isEqualToString:@"about"]) return YTNextAboutDefinition();
+    if ([pageID isEqualToString:@"appearance"]) return YTNextAppearanceDefinition();
+    if ([pageID isEqualToString:@"privacy"]) return YTNextPrivacyDefinition();
     if ([pageID isEqualToString:@"sponsorblock"]) return YTKACESponsorBlockDefinition();
     if ([pageID isEqualToString:@"player"]) return YTKACEPlayerDefinition();
     if ([pageID isEqualToString:@"quality"]) return YTKACEQualityDefinition();
@@ -2554,6 +2573,11 @@ static NSDictionary *YTKACEDefinitionForPage(NSString *pageID) {
 
 UIViewController *YTKACEMakeSettingsPage(NSString *pageID) {
     if ([pageID isEqualToString:@"system-health"]) return YTNextMakeRecoveryController(NO);
+    if ([pageID isEqualToString:@"media-library"]) {
+        YTKACEDownloadsController *controller = [YTKACEDownloadsController new];
+        controller.hidesSettingsButton = YES;
+        return controller;
+    }
     if ([pageID isEqualToString:@"tabs"]) return YTKACEMakeTabBarOptionsController();
     NSDictionary *definition = YTKACEDefinitionForPage(pageID);
     return definition != nil ? YTKACEPageFromDefinition(definition) : nil;

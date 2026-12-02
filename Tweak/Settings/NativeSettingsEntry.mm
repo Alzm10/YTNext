@@ -2,7 +2,6 @@
 #import "YTKACESettingsSearch.h"
 #import "../Runtime/Localization.h"
 #import "YTKACERootOptionsController.h"
-#import "YTKACEDownloadsController.h"
 #import "../Runtime/Hooking.h"
 #import "../UI/Assets.h"
 #import "../YTKACE.h"
@@ -28,8 +27,7 @@ typedef UIViewController * _Nonnull (^YTKACENativeBuilder)(void);
 
 static NSArray<NSDictionary *> *YTKACENativeLayout(void) {
     NSMutableArray *layout = [NSMutableArray arrayWithArray:@[
-        @{@"kind": @"search"},
-        @{@"kind": @"row", @"title": @"Downloads & Library"}
+        @{@"kind": @"search"}
     ]];
     for (NSDictionary *section in YTKACESettingsMenu()) {
         [layout addObject:@{@"kind": @"header", @"title": section[@"header"]}];
@@ -93,7 +91,6 @@ static NSArray *YTKACEOrderedGroupCategories(id receiver, SEL selector, NSUInteg
 
 static NSString *YTKACENativeSettingsSubtitle(NSString *title) {
     NSString *value = YTKACENativeMenuRow(title)[@"detail"];
-    if ([title isEqualToString:@"Downloads & Library"]) value = @"Saved video, audio, Shorts, imports and backups";
     if ([title isEqualToString:@"itzzace"]) value = @"Developer";
     return value != nil ? YTKACELocalized(value) : nil;
 }
@@ -384,11 +381,6 @@ static void YTKACEUpdateNativeSettingsSection(id receiver, SEL selector,
         return;
     }
     NSMutableDictionary<NSString *, YTKACENativeBuilder> *builders = [@{
-        @"Downloads & Library": [^UIViewController *{
-            YTKACEDownloadsController *controller = [YTKACEDownloadsController new];
-            controller.hidesSettingsButton = YES;
-            return controller;
-        } copy],
         @"itzzace": [^UIViewController *{
             NSURL *URL = [NSURL URLWithString:@"https://github.com/itzzace/ytkace"];
             [UIApplication.sharedApplication openURL:URL options:@{}
