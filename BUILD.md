@@ -8,7 +8,22 @@ Portable minimum tools are Python 3.11+, Bash, Git and a C compiler. Native veri
 
 The inherited `control` continues to identify the baseline as 1.2.0. It is not a YTNext release version. Source-only verification does not access or embed a host app, invoke signing tools, or publish artifacts.
 
-Run `bash Scripts/verify-source.sh` locally. On a Mac with pinned Xcode 26.5 build 17F42, run `DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer python3 Tools/compile_ios_sources.py`. The compile check produces temporary arm64 objects and reports the SDK build. It does not claim linking or bit-for-bit package reproducibility.
+Run `bash Scripts/verify-source.sh` locally. For the Apple SDK check, install full Xcode 26.5 (build `17F42`) from Apple Developer Downloads. Open Xcode once to finish first-launch setup, and install the iOS platform if Xcode prompts for it. Install Python 3.11 or later. The iPhoneOS SDK must report build `23F73`.
+
+From a clean clone on macOS, run the candidate and baseline checks with the same toolchain:
+
+```bash
+git switch develop
+git pull --ff-only
+export DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer
+python3 Tools/compile_ios_sources.py
+baseline_dir="$(mktemp -d)"
+git archive 2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4 | tar -xf - -C "$baseline_dir"
+cp Tools/compile_ios_sources.py "$baseline_dir/Tools/"
+python3 "$baseline_dir/Tools/compile_ios_sources.py"
+```
+
+The script builds temporary arm64 objects, links the dylib and Safari extension, and prints the Mach-O architecture, deployment platform and linked libraries. It uses the framework, system-library and static archive lists from each revision's Makefile. The temporary products are discarded on exit. No dependency download or cache is required for the direct Xcode check. The Theos Makefile build remains a separate check.
 
 The new source-only workflow uses read-only permissions and pinned checkout v6. The inherited IPA, DEB and Pages jobs were removed from the development branch. Their original definitions remain in Git history for comparison.
 
@@ -16,4 +31,6 @@ The new source-only workflow uses read-only permissions and pinned checkout v6. 
 
 The FFmpeg source rebuild uses a SHA-256 pin for the fetched 8.1.2 tarball. An alternate FFmpeg version requires its own expected digest. The checked-in FFmpeg archives are independently covered by the vendored component lock.
 
-The iOS jobs use the macOS 26 Intel runner with the same pinned Xcode 26.5 build and an explicit arm64 iPhoneOS target. They were moved from the arm64 runner queue after neither iOS job was assigned a runner during initial verification. Both environments use a native Apple SDK.
+The iOS jobs use `macos-26-intel` and explicitly target arm64 iPhoneOS. GitHub also supports the Apple Silicon label `macos-26`. The initial Apple Silicon jobs showed no runner assignment, while both subsequent Intel runs completed. Job records establish where the jobs waited. The runner service did not provide a repository-visible capacity or account concurrency diagnosis. Standard GitHub-hosted runner minutes are free for this public repository, with concurrent macOS job limits that depend on the account plan. The workflow grants read-only contents permissions and has no workflow-level concurrency group. Account-wide utilization and repository Actions policy require authenticated owner visibility.
+
+References: [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [Actions limits](https://docs.github.com/en/actions/reference/limits), and [Xcode versions on the macOS runner image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md).
