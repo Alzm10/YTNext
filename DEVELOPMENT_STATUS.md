@@ -67,4 +67,4 @@ The [Beta 4 build record](docs/BETA_4_VALIDATION.md) identifies the private IPA,
 
 Beta 5 adds [Home Filters and the bookmark manager](docs/BETA_5_PRODUCT.md). The Home adapter processes verified standalone video cards on a current Home surface. Bookmark Backups is available through the existing settings dashboard and uses its own versioned JSON.
 
-The [Beta 5 build record](docs/BETA_5_VALIDATION.md) identifies the verified private IPA, passing native and portable regressions, and the device checklist. Home feed coverage and device measurements remain pending.
+The [Beta 5 build record](docs/BETA_5_VALIDATION.md) identifies the verified private IPA, passing native and portable regressions, and the device checklist. The owner reported 29/29 passes, including the Beta 4 in-place update, bookmarks and Home Filters. The private rollback IPA passed SHA-256 and ZIP verification. Broader Home feed coverage and device measurements remain pending.

@@ -28,4 +28,38 @@ The portable suite passed 20 Python tests and skipped two Apple-only cases local
 5. Check both settings entry points, search, Favorites and Recent Changes, large text, VoiceOver, light and dark appearance, Player Studio speed, seek and chapter controls, and lock-screen local media playback.
 6. Keep the [verified Beta 4 backup](BETA_4_VALIDATION.md) and follow the [rollback procedure](LOCAL_BETA.md#upgrade-and-rollback). For an app reinstall that removes the container, retain both the settings and media ZIP and the separate bookmark JSON.
 
-Beta 5 device behavior, Home renderer coverage and performance on the pinned iPhone remain to be confirmed.
+## Owner-reported device results
+
+All 29 acceptance checks passed on the owner’s iPhone. The five beta reports total 95 passes, including repeated regression checks. The source-only milestone `v1.0.0-beta.5` points to the enhancement revision above. The private rollback copy was preserved and its SHA-256 and ZIP integrity were independently rechecked.
+
+1. SideStore updated Beta 4 in place.
+2. YTNext launched without crashing.
+3. The Google account remained signed in.
+4. Previous settings were retained.
+5. The YouTube home feed loaded.
+6. YouTube video playback worked.
+7. YTNext settings opened.
+8. System Health opened.
+9. Settings search worked.
+10. Beta 4 bookmarks were retained.
+11. Bookmark Manager opened.
+12. Bookmarks were grouped by video.
+13. Bookmark search worked.
+14. Existing bookmark notes could be edited.
+15. Duplicate bookmarks were prevented.
+16. Bookmark JSON export worked.
+17. Bookmark JSON import preserved existing entries.
+18. Home Filters opened.
+19. Channel blocking worked.
+20. Title phrase filtering worked.
+21. Whole-word matching worked.
+22. Unrelated videos stayed visible.
+23. The hidden-card count reflected the tested filter.
+24. Pausing filters and refreshing restored hidden cards.
+25. Filter rules persisted after relaunch.
+26. Player controls and timestamp seeking still worked.
+27. Local media and lock-screen controls still worked.
+28. YTNext closed and relaunched.
+29. The original YTKACE still worked.
+
+Device performance measurements and broader Home renderer coverage remain pending.
