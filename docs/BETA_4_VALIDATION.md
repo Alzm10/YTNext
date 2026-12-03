@@ -4,6 +4,7 @@ Beta 4 adds opt-in video bookmarks, validates seek calls, and reduces work durin
 
 | Item | Recorded value |
 | --- | --- |
+| Source-only milestone tag | `v1.0.0-beta.4` |
 | Enhancement revision | `b6c6dde67f3bcd2b55ac09ecb1ac6854f8169e10` |
 | Source-only CI | [Run 47096921598](https://github.com/Alzm10/YTNext/actions/runs/47096921598) passed portable and supply-chain checks, Xcode compilation and linking, Theos, owned packaging and Foundation fixtures, and static analysis |
 | Private build | Debian Clang and LLD 19.1.7, arm64 iPhoneOS, deployment target 15.0, Mach-O SDK version 16.4. All 119 translation units compiled and both targets linked |
@@ -30,4 +31,35 @@ The search workload built its index once across 100 queries and verified explici
 5. Check the plus and minus speed buttons, default custom speed, tap-to-seek, and any existing Duo chapter controls your configuration exposes. Repeat local media seek and stop as a Beta 3 regression check.
 6. For rollback, retain your external backup and use the [verified Beta 3 IPA](BETA_3_VALIDATION.md) and [rollback procedure](LOCAL_BETA.md#upgrade-and-rollback). Beta 4 bookmarks remain in the app container during a supported in-place rollback. The existing settings and media export does not include them.
 
-Beta 4’s physical-device results and device-level startup, memory and responsiveness measurements are pending.
+## Owner-reported physical-device validation
+
+The owner reported 24 passes on iPhone 17 Pro Max with iOS 27.2.1 on December 3, 2026.
+
+| Check | Result |
+| --- | --- |
+| SideStore updated Beta 3 in place | Passed |
+| YTNext launched without crashing | Passed |
+| Google account stayed signed in | Passed |
+| Previous settings were retained | Passed |
+| YouTube home feed loaded | Passed |
+| Video playback worked | Passed |
+| YTNext settings opened | Passed |
+| System Health opened | Passed |
+| Settings search worked | Passed |
+| Player Studio opened | Passed |
+| Timestamp bookmarks could be enabled | Passed |
+| Multiple timestamps could be saved | Passed |
+| Bookmark notes could be saved | Passed |
+| Selecting a bookmark sought to the correct timestamp | Passed |
+| Different videos had separate bookmark lists | Passed |
+| Bookmarks could be deleted | Passed |
+| Bookmarks persisted after relaunch | Passed |
+| Tap-to-seek worked | Passed |
+| Chapter navigation worked | Passed |
+| Playback speed controls worked | Passed |
+| Local media playback worked | Passed |
+| Lock-screen media controls worked | Passed |
+| Closing and relaunching worked | Passed |
+| Original YTKACE continued working | Passed |
+
+The verified private IPA and checksum remain available for rollback. Device timing, memory and power remain unmeasured.
