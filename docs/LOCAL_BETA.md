@@ -22,16 +22,16 @@ The pinned [YTKACE baseline](https://github.com/Alzm10/YTNext/commit/2e97fd5ed77
 | Optional behavior | The repacker removed a migration extension, enabled file sharing and an audio background mode in the plist and could add the Open in YTKACE Safari extension. | SideStore export retains compatible PlugIns extensions, checks their metadata and requested entitlements, and updates their bundle IDs with the host ID. |
 | Output | The upstream workflow uploaded a bundled IPA as a GitHub Actions artifact. | The IPA and checksum stay local. No proprietary host or installable beta goes into GitHub Actions. |
 
-The approved 21.47.6 build and an iPhone acceptance run remain release gates. An app or extension that depends on another team's app groups, nondefault keychain groups or other unverified entitlements needs an approved compatible build. Review allowed runtime integrations with the rights holder.
+The [Beta 1 device record](BETA_1_VALIDATION.md) covers an owner-reported smoke test on one iPhone. An app or extension that depends on another team's app groups, nondefault keychain groups or other unverified entitlements needs an approved compatible build. Review allowed runtime integrations with the rights holder.
 
 ## 1. Compile the enhancement
 
-Use Xcode 26.5 build 17F42 with iPhoneOS SDK 23F73, Python 3.10 or newer and Git. Install Xcode from [Apple Developer Downloads](https://developer.apple.com/download/all/), open it once and finish first-launch setup. Keep the checkout separate from the private host files. Replace the commit placeholder below with the approved Beta 1 commit once it is recorded.
+Use Xcode 26.5 build 17F42 with iPhoneOS SDK 23F73, Python 3.10 or newer and Git. Install Xcode from [Apple Developer Downloads](https://developer.apple.com/download/all/), open it once and finish first-launch setup. Keep the checkout separate from the private host files. The tag identifies the Beta 1 source. This is the pinned macOS verification toolchain. The [build record](BETA_1_VALIDATION.md) identifies the configuration of the device-tested binary.
 
 ```bash
 git clone --branch develop https://github.com/Alzm10/YTNext.git
 cd YTNext
-git checkout --detach APPROVED_BETA_COMMIT
+git checkout --detach v1.0.0-beta.1
 export DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer
 xcodebuild -version
 xcrun --sdk iphoneos --show-sdk-build-version

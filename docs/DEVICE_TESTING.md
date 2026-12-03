@@ -1,6 +1,6 @@
 # YTNext owner acceptance checklist
 
-Primary target is the owner's iPhone 17 Pro Max on the installed iOS version. The last reported version was iOS 27.2.1. Use an iPad on an approved host for the separate iPad checks. Record the exact OS, host version, source commit, artifact SHA-256, signing method and test data type for each run.
+Primary target is the owner's iPhone 17 Pro Max on the installed iOS version. The last reported version was iOS 27.2.1. Use an iPad on an approved host for the separate iPad checks. Record the exact OS, host version, source commit, artifact SHA-256, signing method and test data type for each run. The [Beta 1 record](BETA_1_VALIDATION.md) lists the nine checks the owner reported passing.
 
 ## Automated checks
 
