@@ -13,6 +13,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
 import package_local_beta as beta
+import sidestore_export as sidestore
 import integrate_local_beta as local
 
 
@@ -193,6 +194,46 @@ class BetaPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "extensions"):
             self.metadata()
 
+    def add_fixture_extension(self, parent_id):
+        extension = self.app / "PlugIns/FixtureShare.appex"
+        extension.mkdir(parents=True)
+        info = {
+            "CFBundleIdentifier": parent_id + ".share",
+            "CFBundlePackageType": "XPC!",
+            "CFBundleExecutable": "FixtureShare",
+            "CFBundleVersion": self.fixture_host_build,
+            "CFBundleShortVersionString": "21.47.6",
+            "MinimumOSVersion": "17.0",
+            "NSExtension": {"NSExtensionPointIdentifier": "com.apple.share-services",
+                            "NSExtensionPrincipalClass": "FixtureShare"},
+        }
+        (extension / "Info.plist").write_bytes(plistlib.dumps(info))
+        return extension, info
+
+    def test_sidestore_evaluates_extension_identifiers_and_versions(self):
+        extension, info = self.add_fixture_extension(self.bundle_id)
+        executable = extension / "FixtureShare"
+        beta.inspect_metadata(self.app, None, self.fixture_host_build, allow_extensions=True)
+        result = sidestore.inspect_extensions(self.app, self.info, [executable], "org.example.beta")
+        self.assertEqual(result[0][-1], "org.example.beta.share")
+        info["CFBundleIdentifier"] = "org.example.different.share"
+        (extension / "Info.plist").write_bytes(plistlib.dumps(info))
+        with self.assertRaisesRegex(ValueError, "app ID as a prefix"):
+            sidestore.inspect_extensions(self.app, self.info, [executable], "org.example.beta")
+        info["CFBundleIdentifier"] = self.bundle_id + ".share"
+        info["CFBundleVersion"] = "1"
+        (extension / "Info.plist").write_bytes(plistlib.dumps(info))
+        with self.assertRaisesRegex(ValueError, "mismatched CFBundleVersion"):
+            sidestore.inspect_extensions(self.app, self.info, [executable], "org.example.beta")
+
+    def test_sidestore_rejects_entitlements_that_require_a_different_team(self):
+        result = subprocess.CompletedProcess([], 0, plistlib.dumps({
+            "com.apple.security.application-groups": ["group.org.example.owner"]
+        }), b"")
+        with patch.object(sidestore.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(ValueError, "unsupported entitlements"):
+                sidestore.inspect_entitlements(self.app / "Fixture", self.bundle_id)
+
     @unittest.skipUnless(sys.platform == "darwin", "requires Apple signing and packaging tools")
     def test_native_prelinked_host_and_profile_free_archive(self):
         frameworks = self.app / "Frameworks"
@@ -212,27 +253,55 @@ class BetaPackageTests(unittest.TestCase):
                         "-o", str(host)], check=True)
         original_loads = local.macho_inject.list_dylibs(host.read_bytes())
         self.assertIn(beta.LOAD_NAME, original_loads[0])
-        shutil.copytree(beta.ROOT / "Resources/YTKACE.bundle", self.app / "YTKACE.bundle")
-        notices = self.app / "Licenses"
-        notices.mkdir()
-        for name, source_path in beta.NOTICE_FILES.items():
-            shutil.copyfile(beta.ROOT / source_path, notices / name)
-        with self.assertRaisesRegex(ValueError, "embedded library differs"):
-            beta.inspect_integration(self.app, reference, self.bundle_id, self.fixture_host_build)
 
-        # Update the library in this owned fixture. The already-linked executable is unchanged.
-        shutil.copyfile(reference, embedded)
-        beta.inspect_integration(self.app, reference, self.bundle_id, self.fixture_host_build)
-        local.sign_code(self.app, [embedded], "-", self.entitlements)
-        with self.assertRaisesRegex(ValueError, "Provisioning profile"):
-            beta.inspect_app(self.app, reference, self.bundle_id, self.fixture_host_build)
-        # Test archive assembly separately. The production CLI still enforces provisioning.
-        output = self.root / "prelinked-fixture.ipa"
-        beta.write_ipa(self.app, output)
+        original_id = "org.example.fixture.base"
+        self.info.update(CFBundleIdentifier=original_id, CFBundleDisplayName="Fixture")
+        self.write_info()
+        extension, _ = self.add_fixture_extension(original_id)
+        extension_source = self.root / "FixtureShare.m"
+        extension_source.write_text("#import <UIKit/UIKit.h>\n"
+                                    "@interface FixtureShare : UIViewController @end\n"
+                                    "@implementation FixtureShare @end\n")
+        subprocess.run([*compiler, "-Wl,-e,_NSExtensionMain", "-fobjc-arc", "-fapplication-extension",
+                        str(extension_source), "-framework", "Foundation", "-framework", "UIKit",
+                        "-o", str(extension / "FixtureShare")], check=True)
+        old_resources = self.app / "YTKACE.bundle"
+        old_resources.mkdir()
+        (old_resources / "old.txt").write_text("old owned fixture resource")
+        for bundle in (self.app, extension):
+            (bundle / "embedded.mobileprovision").write_bytes(b"owned profile placeholder")
+        original_files = {
+            path.relative_to(self.app): path.read_bytes()
+            for path in self.app.rglob("*") if path.is_file()
+        }
+
+        output = self.root / beta.BETA_FILENAME
+        subprocess.run([
+            sys.executable, str(beta.ROOT / "Tools/package_local_beta.py"), "--authorized",
+            "--app", str(self.app), "--dylib", str(reference),
+            "--bundle-id", self.bundle_id, "--host-build", self.fixture_host_build, "--output", str(output),
+        ], check=True)
+
+        checksum = output.with_suffix(".ipa.sha256").read_text().split()
+        self.assertEqual(checksum, [hashlib.sha256(output.read_bytes()).hexdigest(), output.name])
         with zipfile.ZipFile(output) as ipa:
-            self.assertNotIn("Payload/Fixture.app/embedded.mobileprovision", ipa.namelist())
-            self.assertEqual(local.macho_inject.list_dylibs(ipa.read("Payload/Fixture.app/Fixture")),
-                             original_loads)
+            prefix = "Payload/YTNext.app/"
+            self.assertFalse(any(name.endswith(".mobileprovision") for name in ipa.namelist()))
+            self.assertEqual(local.macho_inject.list_dylibs(ipa.read(prefix + "Fixture")), original_loads)
+            info = plistlib.loads(ipa.read(prefix + "Info.plist"))
+            self.assertEqual(info["CFBundleIdentifier"], self.bundle_id)
+            self.assertEqual(info["CFBundleVersion"], self.fixture_host_build)
+            extension_info = plistlib.loads(ipa.read(prefix + "PlugIns/FixtureShare.appex/Info.plist"))
+            self.assertEqual(extension_info["CFBundleIdentifier"], self.bundle_id + ".share")
+            self.assertIn(prefix + "PlugIns/FixtureShare.appex/_CodeSignature/CodeResources", ipa.namelist())
+            self.assertEqual(ipa.read(prefix + "Licenses/YTNext-MIT.txt"), (beta.ROOT / "LICENSE").read_bytes())
+            self.assertNotIn(prefix + "YTKACE.bundle/old.txt", ipa.namelist())
+            self.assertEqual(ipa.read(prefix + "YTKACE.bundle/YTNextMark.png"),
+                             (beta.ROOT / "Resources/YTKACE.bundle/YTNextMark.png").read_bytes())
+        self.assertEqual({
+            path.relative_to(self.app): path.read_bytes()
+            for path in self.app.rglob("*") if path.is_file()
+        }, original_files)
 
     @unittest.skipUnless(sys.platform == "darwin", "requires Apple signing and packaging tools")
     def test_native_owned_binary_integration_signing_and_archive(self):

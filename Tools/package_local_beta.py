@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package an authorized, already integrated YouTube 21.47.6 development build locally."""
+"""Export an authorized, prelinked YouTube 21.47.6 app for SideStore or Apple development."""
 
 import argparse
 import datetime
@@ -14,6 +14,10 @@ import tempfile
 import zipfile
 
 from list_macho import is_macho
+
+
+BUNDLE_ID_PATTERN = r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
+BETA_FILENAME = "YTNext-1.0-Beta-1-YouTube-21.47.6.ipa"
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,12 +58,12 @@ def plist_dictionary(data, label):
 
 
 def validate_bundle_id(bundle_id):
-    require(re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", bundle_id), "Invalid bundle ID.")
+    require(re.fullmatch(BUNDLE_ID_PATTERN, bundle_id), "Invalid bundle ID.")
     require(bundle_id.casefold() != STOCK_HOST_BUNDLE_ID,
             "Choose a separate beta bundle ID owned by your development team.")
 
 
-def inspect_metadata(app, bundle_id, host_build):
+def inspect_metadata(app, bundle_id, host_build, *, allow_extensions=False):
     require(app.is_dir() and app.suffix == ".app", "Supply a compatible local .app directory.")
     if bundle_id is not None:
         validate_bundle_id(bundle_id)
@@ -68,7 +72,10 @@ def inspect_metadata(app, bundle_id, host_build):
     files = []
     for path in app.rglob("*"):
         require(not path.is_symlink(), "The local beta accepts only bundles without symlinks.")
-        require(path.suffix not in {".appex", ".app"}, "Export the host without optional extensions.")
+        require(path.suffix != ".app", "Nested app bundles are unsupported.")
+        if path.suffix == ".appex":
+            require(allow_extensions and path.is_dir() and path.parent == app / "PlugIns",
+                    "App extensions must be direct child bundles of PlugIns in SideStore mode.")
         require(path.is_dir() or path.is_file(), "The app contains an unsupported file type.")
         if path.is_file():
             files.append(path)
@@ -88,9 +95,7 @@ def inspect_metadata(app, bundle_id, host_build):
             and int(minimum_os.split(".")[0]) >= TARGET_HOST_MINIMUM_IOS,
             f"Expected an iPhoneOS deployment target of {TARGET_HOST_MINIMUM_IOS} or later.")
     require(1 in info.get("UIDeviceFamily", []), "Enable iPhone in the host's targeted device family.")
-    executable = info.get("CFBundleExecutable", "")
-    require(isinstance(executable, str) and re.fullmatch(r"[A-Za-z0-9_.-]+", executable) and executable not in {".", ".."},
-            "Invalid host executable name.")
+    executable = bundle_executable(app, info)
     primary_icon = info.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {})
     icon_files = primary_icon.get("CFBundleIconFiles", [])
     legacy_icons = any(
@@ -100,7 +105,14 @@ def inspect_metadata(app, bundle_id, host_build):
     )
     require((primary_icon.get("CFBundleIconName") and (app / "Assets.car").is_file()) or legacy_icons,
             "Include the authorized YTNext app icon in the host target.")
-    return app / executable, files
+    return executable, files
+
+
+def bundle_executable(bundle, info):
+    name = info.get("CFBundleExecutable")
+    require(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_.-]+", name) and name not in {".", ".."},
+            f"Invalid executable name in {bundle.name}.")
+    return bundle / name
 
 
 def inspect_profile(entitlements, profile, bundle_id, now):
@@ -147,8 +159,28 @@ def inspect_runpath(commands):
             "The authorized app must already have an @executable_path/Frameworks runpath.")
 
 
-def inspect_integration(app, reference_dylib, bundle_id, host_build):
-    executable, files = inspect_metadata(app, bundle_id, host_build)
+def signable_components(app, executable, code):
+    """Return the supported nested code in signing order."""
+    components = set()
+    for binary in code:
+        if binary == executable:
+            continue
+        parts = binary.relative_to(app).parts
+        require(parts[0] == "Frameworks", "Nested code must be in the app's Frameworks directory.")
+        if len(parts) == 2 and binary.suffix == ".dylib":
+            components.add(binary)
+        elif len(parts) == 3 and Path(parts[1]).suffix == ".framework":
+            framework = binary.parent
+            info = plist_dictionary((framework / "Info.plist").read_bytes(), "Framework Info.plist")
+            require(info.get("CFBundleExecutable") == binary.name,
+                         f"{framework.name} must contain only its declared executable.")
+            components.add(framework)
+        else:
+            raise ValueError("Only flat iOS frameworks and dylibs are supported.")
+    return sorted(components)
+
+
+def inspect_linked_host(app, executable, files):
     dylib = app / "Frameworks" / "YTKACE.dylib"
     code = [path for path in files if is_macho(path)]
     require(executable in code and dylib in code, "Integrate the YTNext library before packaging.")
@@ -159,6 +191,14 @@ def inspect_integration(app, reference_dylib, bundle_id, host_build):
     loads = run("Host link inspection", "xcrun", "otool", "-L", str(executable))
     require(any(line.strip().startswith(LOAD_NAME.encode() + b" (") for line in loads.splitlines()),
             "Integrate the library into the authorized host app.")
+
+    return code
+
+
+def inspect_integration(app, reference_dylib, bundle_id, host_build, *, allow_extensions=False):
+    executable, files = inspect_metadata(app, bundle_id, host_build, allow_extensions=allow_extensions)
+    dylib = app / "Frameworks" / "YTKACE.dylib"
+    code = inspect_linked_host(app, executable, files)
 
     def uuid(path):
         info = run("Library UUID inspection", "xcrun", "dwarfdump", "--uuid", str(path))
@@ -207,40 +247,64 @@ def inspect_app(app, reference_dylib, bundle_id, host_build):
                 "The signing certificate is absent from the development provisioning profile.")
 
 
-def write_ipa(app, output):
-    require(output.suffix == ".ipa" and not output.exists(), "Choose a new .ipa output path.")
+def write_ipa(app, output, *, prepare=None):
+    checksum = output.with_suffix(".ipa.sha256")
+    require(output.suffix == ".ipa" and not output.exists() and not checksum.exists(),
+            "Choose a new .ipa output path and checksum path.")
     require(not output.is_relative_to(app), "Write the IPA outside the app bundle.")
     with tempfile.TemporaryDirectory(prefix=".ytnext-package-", dir=output.parent) as directory:
         work = Path(directory)
         (work / "Payload").mkdir()
-        staged_app = work / "Payload" / app.name
+        staged_app = work / "Payload" / ("YTNext.app" if prepare else app.name)
         run("App staging", "ditto", str(app), str(staged_app))
+        if prepare:
+            prepare(staged_app)
         run("Staged signature verification", "codesign", "--verify", "--deep", "--strict", str(staged_app))
         archive = work / "beta.ipa"
         run("IPA creation", "ditto", "-c", "-k", "--norsrc", "--keepParent",
             str(work / "Payload"), str(archive))
         with zipfile.ZipFile(archive) as ipa:
             members = ipa.namelist()
-            require(all(path == "Payload/" or path.startswith(f"Payload/{app.name}/") for path in members)
-                    and f"Payload/{app.name}/Info.plist" in members and len(set(members)) == len(members)
+            prefix = f"Payload/{staged_app.name}/"
+            require(all(path == "Payload/" or path.startswith(prefix) for path in members)
+                    and f"{prefix}Info.plist" in members and len(set(members)) == len(members)
                     and ipa.testzip() is None,
                     "The generated IPA did not pass integrity verification.")
-        # Publish atomically without overwriting an existing IPA.
+        digest = hashlib.sha256()
+        with archive.open("rb") as handle:
+            for block in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(block)
+        digest_file = work / "SHA256"
+        digest_file.write_text(f"{digest.hexdigest()}  {output.name}\n", encoding="utf-8")
         output.hardlink_to(archive)
-    digest = hashlib.sha256()
-    with output.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
+        try:
+            checksum.hardlink_to(digest_file)
+        except OSError:
+            output.unlink()
+            raise
     print(f"Local IPA written. SHA-256 {digest.hexdigest()}")
+
+
+def export(app, reference_dylib, bundle_id, host_build, output, signing):
+    if signing == "development":
+        inspect_app(app, reference_dylib, bundle_id, host_build)
+        write_ipa(app, output)
+    else:
+        # Keep the SideStore preparation focused on the export copy.
+        from sidestore_export import prepare
+        inspect_metadata(app, None, host_build, allow_extensions=True)
+        write_ipa(app, output, prepare=lambda staged: prepare(staged, reference_dylib, bundle_id, host_build))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--app", type=Path, required=True, help="authorized Xcode-built .app")
+    parser.add_argument("--app", type=Path, required=True, help="authorized local .app already linked to the enhancement")
     parser.add_argument("--dylib", type=Path, required=True, help="original local YTNext build")
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--host-build", required=True, help="recorded original host CFBundleVersion")
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=Path.home() / "YTNext-Private" / BETA_FILENAME)
+    parser.add_argument("--signing", choices=("sidestore", "development"), default="sidestore",
+                        help="SideStore-managed signing or already Apple development-signed input")
     parser.add_argument("--authorized", action="store_true",
                         help="confirm authorization for this exact source, host and local device use")
     args = parser.parse_args()
@@ -253,8 +317,7 @@ def main():
         require(output.parent.is_dir(), "Create a private local output directory first.")
         require(not output.is_relative_to(ROOT), "Save the IPA outside the repository.")
         require(shutil.which("xcrun"), "Install Xcode and select its developer directory.")
-        inspect_app(app, args.dylib.resolve(), args.bundle_id, args.host_build)
-        write_ipa(app, output)
+        export(app, args.dylib.resolve(), args.bundle_id, args.host_build, output, args.signing)
     except (ValueError, OSError, zipfile.BadZipFile) as error:
         parser.exit(1, f"Beta packaging failed. {error}\n")
 

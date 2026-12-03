@@ -14,27 +14,7 @@ import tempfile
 import macho_inject
 import package_local_beta as beta
 from list_macho import is_macho
-
-
-def signable_components(app, executable, code):
-    """Return the supported nested code in signing order."""
-    components = set()
-    for binary in code:
-        if binary == executable:
-            continue
-        parts = binary.relative_to(app).parts
-        beta.require(parts[0] == "Frameworks", "Nested code must be in the app's Frameworks directory.")
-        if len(parts) == 2 and binary.suffix == ".dylib":
-            components.add(binary)
-        elif len(parts) == 3 and Path(parts[1]).suffix == ".framework":
-            framework = binary.parent
-            info = beta.plist_dictionary((framework / "Info.plist").read_bytes(), "Framework Info.plist")
-            beta.require(info.get("CFBundleExecutable") == binary.name,
-                         f"{framework.name} must contain only its declared executable.")
-            components.add(framework)
-        else:
-            raise ValueError("Only flat iOS frameworks and dylibs are supported.")
-    return sorted(components)
+from package_local_beta import signable_components
 
 
 def integrate(app, reference_dylib, bundle_id, host_build, output):
@@ -160,7 +140,7 @@ def main():
             output = args.output.parent.resolve() / args.output.name
             beta.require(not output.is_relative_to(beta.ROOT), "Keep the integrated app outside the repository.")
             integrate(*common, output)
-            print("Integrated beta app created. Apply the Apple development signature before packaging.")
+            print("Integrated beta app created. Use the default SideStore export or apply an Apple development signature.")
         else:
             profile = args.profile.resolve()
             beta.require(not profile.is_relative_to(beta.ROOT), "Keep provisioning files outside the repository.")
