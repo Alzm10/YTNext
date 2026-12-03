@@ -176,7 +176,8 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
 @property(nonatomic, strong) id timeObserver;
 @property(nonatomic, assign) BOOL scrubbing;
 @property(nonatomic, assign) NSInteger sleepMinutes;
-@property(nonatomic, copy) NSURL *artworkURL;
+@property(nonatomic, strong) UIImage *displayedArtwork;
+@property(nonatomic, assign) BOOL hasDisplayedArtwork;
 @end
 
 @implementation YTKACEAudioPlayerController
@@ -664,9 +665,10 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
     NSURL *URL = self.session.currentURL;
     self.titleLabel.text = URL.lastPathComponent.stringByDeletingPathExtension ?: @"Audio";
     self.channelLabel.text = URL == nil ? nil : YTKACEStoredChannelName(URL);
-    if (![URL isEqual:self.artworkURL]) {
-        self.artworkURL = URL;
-        UIImage *artwork = URL == nil ? nil : YTKACEMediaArtworkImage(URL);
+    UIImage *artwork = self.session.currentArtwork;
+    if (!self.hasDisplayedArtwork || artwork != self.displayedArtwork) {
+        self.hasDisplayedArtwork = YES;
+        self.displayedArtwork = artwork;
         self.artworkView.image = artwork ?: [UIImage systemImageNamed:@"music.note"];
         self.miniArtwork.image = self.artworkView.image;
     }

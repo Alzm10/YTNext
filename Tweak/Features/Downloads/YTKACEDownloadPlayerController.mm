@@ -5,6 +5,7 @@
 #import "../../Runtime/Hooking.h"
 #import "MediaArtwork.h"
 #import "NowPlayingDurationObserver.h"
+#import "PlaybackArtworkLoader.h"
 #import "DownloadSponsor.h"
 #import "GlobalDownloadMiniPlayer.h"
 #import "DownloadLog.h"
@@ -144,6 +145,9 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, strong) NSMutableSet<NSNumber *> *handledSegments;
 @property(nonatomic, strong, nullable) NSArray *remoteTargets;
 @property(nonatomic, strong) YTNextNowPlayingDurationObserver *durationObserver;
+@property(nonatomic, strong) YTNextPlaybackArtworkLoader<UIImage *> *artworkLoader;
+@property(nonatomic, strong, nullable) UIImage *nowPlayingImage;
+@property(nonatomic, strong, nullable) MPMediaItemArtwork *nowPlayingArtwork;
 @end
 
 @implementation YTKACEDownloadPlaybackSession
@@ -174,6 +178,9 @@ static YTKACEDownloadPlaybackSession *YTKACESharedPlaybackSession;
             YTKACEDownloadPlaybackSession *session = weakSelf;
             if (item == session.player.currentItem) [session updateNowPlayingInfo];
         }];
+    self.artworkLoader = [[YTNextPlaybackArtworkLoader alloc]
+        initWithReader:^UIImage *(NSURL *url) { return YTKACEMediaArtworkImage(url); }
+        update:^{ [weakSelf notifyChange]; }];
     self.playlist = @[];
     self.sponsorSegments = @[];
     self.handledSegments = [NSMutableSet set];
@@ -518,6 +525,11 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 
 - (void)dealloc {
     [self rememberPosition];
+    [self endTrackingPosition];
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+- (void)endTrackingPosition {
     if (self.resumeObserver != nil) {
         [self.player removeTimeObserver:self.resumeObserver];
         self.resumeObserver = nil;
@@ -526,7 +538,6 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
         [self.player removeTimeObserver:self.sponsorObserver];
         self.sponsorObserver = nil;
     }
-    [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
 - (void)loadURL:(NSURL *)URL
@@ -639,11 +650,17 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 // Seeks finish later; Now Playing is refreshed once the new time is in, or it
 // shows the old one.
 - (void)seekPlayerTo:(NSTimeInterval)target {
+    AVPlayerItem *item = self.player.currentItem;
+    if (item == nil) return;
     __weak YTKACEDownloadPlaybackSession *weakSelf = self;
     [self.player seekToTime:CMTimeMakeWithSeconds(target, 600)
             toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero
-          completionHandler:^(__unused BOOL finished) {
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateNowPlayingInfo]; });
+          completionHandler:^(BOOL finished) {
+        if (!finished) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTKACEDownloadPlaybackSession *session = weakSelf;
+            if (session.player.currentItem == item) [session updateNowPlayingInfo];
+        });
     }];
 }
 
@@ -729,7 +746,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 - (void)playPrevious {
     NSTimeInterval current = CMTimeGetSeconds(self.player.currentTime);
     if (isfinite(current) && current > 5.0) {
-        [self.player seekToTime:kCMTimeZero];
+        [self seekToTime:0.0];
         return;
     }
     if (self.playlist.count == 0 || self.currentIndex == NSNotFound) {
@@ -747,9 +764,15 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 
 - (void)stop {
     [self.player pause];
+    [self.player.currentItem cancelPendingSeeks];
+    [self endTrackingPosition];
     [self.durationObserver observeItem:nil];
+    [self.artworkLoader observeURL:nil];
+    self.nowPlayingImage = nil;
+    self.nowPlayingArtwork = nil;
     [self.player replaceCurrentItemWithPlayerItem:nil];
     self.currentURL = nil;
+    self.continueInBackground = NO;
     self.playlist = @[];
     self.sponsorSegments = @[];
     [self setPrompt:nil];
@@ -761,18 +784,22 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)itemDidEnd:(NSNotification *)notification {
-    if (notification.object != self.player.currentItem) {
-        return;
-    }
-    NSTimeInterval duration = CMTimeGetSeconds(self.player.currentItem.duration);
-    NSTimeInterval position = CMTimeGetSeconds(self.player.currentTime);
+    AVPlayerItem *item = self.player.currentItem;
+    if (item == nil || notification.object != item) return;
+    NSTimeInterval duration = CMTimeGetSeconds(item.duration);
+    NSTimeInterval position = CMTimeGetSeconds(item.currentTime);
     YTKACEStoreCompleted(self.currentURL, duration, position);
     if (self.pauseAtEnd) {
         self.pauseAtEnd = NO;
         [self pause];
     } else if (self.repeatEnabled) {
-        [self.player seekToTime:kCMTimeZero completionHandler:^(__unused BOOL finished) {
-            [self play];
+        __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+        [self.player seekToTime:kCMTimeZero completionHandler:^(BOOL finished) {
+            if (!finished) return;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                YTKACEDownloadPlaybackSession *session = weakSelf;
+                if (session.player.currentItem == item) [session play];
+            });
         }];
     } else if (self.autoplayEnabled) {
         [self playNext];
@@ -789,6 +816,10 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     });
 }
 
+- (UIImage *)currentArtwork {
+    return [self.artworkLoader artworkForURL:self.currentURL];
+}
+
 - (void)updateNowPlayingInfo {
     if (!NSThread.isMainThread) {
         __weak YTKACEDownloadPlaybackSession *weakSelf = self;
@@ -799,6 +830,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     NSURL *url = self.currentURL;
     if (url == nil || item == nil) return;
     [self.durationObserver observeItem:item];
+    [self.artworkLoader observeURL:url];
     NSMutableDictionary *info = [NSMutableDictionary dictionary];
     info[MPMediaItemPropertyTitle] =
         url.lastPathComponent.stringByDeletingPathExtension ?: @"YTKACE";
@@ -807,15 +839,15 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     if (isfinite(duration) && duration > 0.0) info[MPMediaItemPropertyPlaybackDuration] = @(duration);
     if (isfinite(elapsed) && elapsed >= 0.0) info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(elapsed);
     info[MPNowPlayingInfoPropertyPlaybackRate] = @(self.player.rate);
-    UIImage *image = YTKACEMediaArtworkImage(url);
-    if (image != nil) {
-        MPMediaItemArtwork *artwork = [[MPMediaItemArtwork alloc]
-            initWithBoundsSize:image.size requestHandler:^UIImage *(CGSize size) {
-                (void)size;
+    UIImage *image = [self.artworkLoader artworkForURL:url];
+    if (self.nowPlayingImage != image) {
+        self.nowPlayingImage = image;
+        self.nowPlayingArtwork = image == nil ? nil : [[MPMediaItemArtwork alloc]
+            initWithBoundsSize:image.size requestHandler:^UIImage *(__unused CGSize size) {
                 return image;
             }];
-        info[MPMediaItemPropertyArtwork] = artwork;
     }
+    info[MPMediaItemPropertyArtwork] = self.nowPlayingArtwork;
     MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = info;
 }
 

@@ -23,6 +23,7 @@ extern NSNotificationName const YTKACELibraryFullPlayerWillHideNotification;
 
 @property(nonatomic, strong, readonly) AVPlayer *player;
 @property(nonatomic, copy, readonly, nullable) NSURL *currentURL;
+@property(nonatomic, strong, readonly, nullable) UIImage *currentArtwork;
 @property(nonatomic, copy, readonly) NSArray<NSURL *> *playlist;
 @property(nonatomic, assign, readonly) NSInteger currentIndex;
 @property(nonatomic, assign) BOOL autoplayEnabled;

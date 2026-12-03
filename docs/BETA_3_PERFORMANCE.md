@@ -1,0 +1,17 @@
+# Beta 3 performance and reliability audit
+
+The baseline for this pass is the exact [device-tested Beta 2 build](BETA_2_VALIDATION.md).
+
+| Area | Source finding | Beta 3 treatment |
+| --- | --- | --- |
+| Main-thread media work and image allocations | Lock-screen metadata and the mini-player each read sidecars or AVFoundation metadata and construct artwork on refresh. The full audio player also loads the active image separately. | One background loader serves all three surfaces. It retains the current result, including a missing-artwork outcome, until a different URL or stop. The lock-screen wrapper is reused while its image stays current. |
+| UI polling and redraw | The mini-player fires every 350 ms, reapplies card geometry and updates progress twice when visible. Its window and view hierarchy checks continue during background audio. | Only one progress update per visible tick. Unchanged card frames avoid frame and shadow rewrites. Background audio keeps playing while the UI timer is suspended. Foreground activation restores the UI. |
+| Observer and callback lifetime | The shared player retains its two periodic time observers after a stop. Canceled seeks still publish metadata and canceled repeat seeks can invoke play. | Stop detaches the observers, cancels seeks and clears active artwork. Seek completions check success and current item before changing UI or playback. |
+| Startup | The constructor checks pending restore state, registers hooks and runs scratch cleanup. Native settings retries until host interfaces appear. | Leave restore ordering and hook registration intact. The local mini-player defers creating its views and playback session until needed. Measure constructor and cleanup costs before moving them across launch phases. |
+| Network and cache scope | SponsorBlock uses an ephemeral session and a 128-entry cache. Concurrent misses for the same key can overlap. DeArrow and audio queue caches have count limits. | Keep request behavior and privacy scope stable for this beta. Use an isolated transport fixture before changing coalescing or failure caching. |
+| Settings | Search rebuilds localized descriptors on every valid query. Dynamic descriptors can depend on preferences and host state. | Defer indexing changes until ranking, language switch and preference invalidation have fixtures. |
+| Interface and playback defects | The iPad and host player reproduction list remains open. Beta 2 validated the reported local lock-screen track transition on the owner’s iPhone. | Keep the known working path and retest it with delayed artwork, interrupted seeks, PiP, rotation and app lifecycle changes. |
+
+VLC iOS separates current playback metadata from the previous item and clears that association on stop. NewPipe separates its playback presentation from app navigation and exposes an independently managed player queue. SponsorBlock documents a different lookup protocol, which requires privacy and transport tests before adoption. No competitor code or assets were imported. [VLC playback service](https://github.com/videolan/vlc-ios/blob/master/Sources/Playback/Control/VLCPlaybackService.m) · [NewPipe](https://github.com/TeamNewPipe/NewPipe) · [SponsorBlock lookup design](https://github.com/ajayyy/SponsorBlock/wiki/K-Anonymity)
+
+The owned artwork fixture counts loader calls over 100 requests for an unchanged URL and checks delayed, missing and superseded results. Device measurements of frame time, memory, power and startup require Instruments on the test iPhone.

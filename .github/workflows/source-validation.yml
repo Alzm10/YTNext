@@ -158,6 +158,10 @@ jobs:
             -framework AVFoundation -framework Foundation Tests/test_now_playing_duration.m \
             Tweak/Features/Downloads/NowPlayingDurationObserver.m -o "$fixture_dir/test-now-playing-duration"
           "$fixture_dir/test-now-playing-duration"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation Tests/test_playback_artwork.m \
+            Tweak/Features/Downloads/PlaybackArtworkLoader.m -o "$fixture_dir/test-playback-artwork"
+          "$fixture_dir/test-playback-artwork"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:

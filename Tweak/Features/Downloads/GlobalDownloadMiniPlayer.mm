@@ -1,6 +1,5 @@
 #import "GlobalDownloadMiniPlayer.h"
 #import "../../YTKACE.h"
-#import "MediaArtwork.h"
 #import "YTKACEAudioPlayerController.h"
 #import "YTKACEDownloadPlayerController.h"
 #import "../../Runtime/Preferences.h"
@@ -92,8 +91,8 @@ static BOOL YTKACEIsFullPlayer(UIViewController *controller) {
         [controller isKindOfClass:YTKACEAudioPlayerController.class];
 }
 
-static BOOL YTKACEGlobalFullPlayerVisible(void) {
-    UIViewController *controller = YTKACEGlobalWindow().rootViewController;
+static BOOL YTKACEGlobalFullPlayerVisible(UIWindow *window) {
+    UIViewController *controller = window.rootViewController;
     while (controller != nil) {
         if (YTKACEIsFullPlayer(controller)) return YES;
         if (controller.presentedViewController != nil) {
@@ -199,6 +198,9 @@ static UIButton *YTKACEMiniButton(NSString *symbol, CGFloat size, id target, SEL
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(applicationBecameActive:)
         name:UIApplicationDidBecomeActiveNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self
+        selector:@selector(applicationEnteredBackground:)
+        name:UIApplicationDidEnterBackgroundNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(fullPlayerWillShow:)
         name:YTKACELibraryFullPlayerWillShowNotification object:nil];
@@ -350,37 +352,34 @@ static UIButton *YTKACEMiniButton(NSString *symbol, CGFloat size, id target, SEL
     self.closeButton.frame = CGRectMake(width - 38.0, 2.0, 36.0, 36.0);
     self.playButton.frame = CGRectMake(2.0, height - 40.0, 38.0, 36.0);
     self.progressView.frame = CGRectMake(0.0, height - 3.0, width, 3.0);
-    [self updateProgress];
 }
 
 - (void)updateProgress {
-    AVPlayer *player = YTKACEDownloadPlaybackSession.sharedSession.player;
+    YTKACEDownloadPlaybackSession *session = YTKACEDownloadPlaybackSession.existingSession;
+    AVPlayer *player = session.player;
+    if (self.card.hidden || player.currentItem == nil) return;
     NSTimeInterval elapsed = CMTimeGetSeconds(player.currentTime);
     NSTimeInterval duration = CMTimeGetSeconds(player.currentItem.duration);
     CGFloat ratio = isfinite(elapsed) && isfinite(duration) && duration > 0.0
         ? (CGFloat)MAX(0.0, MIN(1.0, elapsed / duration)) : 0.0;
     self.progressView.progress = ratio;
     self.progressView.duration = duration;
-    self.progressView.segments = YTKACEDownloadPlaybackSession.sharedSession.sponsorSegments;
+    self.progressView.segments = session.sponsorSegments;
     [self.progressView setNeedsDisplay];
 }
 
-- (BOOL)shouldHideCard {
-    return (YTKACEGlobalFullPlayerVisible() && !self.fullPlayerHiding) ||
-        [YTKACELibraryPiP sharedPiP].active;
-}
-
-- (void)layoutCard {
-    UIWindow *window = YTKACEGlobalWindow();
+- (void)layoutCardInWindow:(UIWindow *)window {
     if (window == nil || self.card.superview != window || self.dismissing) return;
-    BOOL hidden = [self shouldHideCard];
-    if (!YTKACEGlobalFullPlayerVisible()) self.fullPlayerHiding = NO;
+    BOOL fullPlayerVisible = YTKACEGlobalFullPlayerVisible(window);
+    BOOL hidden = (fullPlayerVisible && !self.fullPlayerHiding) ||
+        [YTKACELibraryPiP sharedPiP].active;
+    if (!fullPlayerVisible) self.fullPlayerHiding = NO;
     self.card.hidden = hidden;
     [self updateVideoAttachment:!hidden || self.fullPlayerHiding];
     if (hidden || self.interacting) return;
     CGRect area = [self allowedAreaInWindow:window];
-    [self applyFrame:[self frameForCorner:self.corner
-                                     size:[self cardSizeInArea:area] area:area]];
+    CGRect frame = [self frameForCorner:self.corner size:[self cardSizeInArea:area] area:area];
+    if (!CGRectEqualToRect(frame, self.card.frame)) [self applyFrame:frame];
 }
 
 - (void)updateVideoAttachment:(BOOL)visible {
@@ -405,7 +404,7 @@ static UIButton *YTKACEMiniButton(NSString *symbol, CGFloat size, id target, SEL
 
 - (CGRect)targetFrame {
     UIWindow *window = YTKACEGlobalWindow();
-    NSURL *URL = YTKACEDownloadPlaybackSession.sharedSession.currentURL;
+    NSURL *URL = YTKACEDownloadPlaybackSession.existingSession.currentURL;
     if (window == nil || URL == nil) return CGRectNull;
     self.audio = [URL.path containsString:@"/Downloads/Audio/"];
     CGRect area = [self allowedAreaInWindow:window];
@@ -477,7 +476,7 @@ static UIButton *YTKACEMiniButton(NSString *symbol, CGFloat size, id target, SEL
         gesture.state == UIGestureRecognizerStateCancelled) {
         [NSUserDefaults.standardUserDefaults setDouble:self.baseSize forKey:YTKACEMiniSizeKey];
         self.interacting = NO;
-        [self layoutCard];
+        [self layoutCardInWindow:window];
     }
 }
 
@@ -499,7 +498,7 @@ static UIButton *YTKACEMiniButton(NSString *symbol, CGFloat size, id target, SEL
 
 - (void)fullPlayerWillHide:(NSNotification *)notification {
     (void)notification;
-    if (YTKACEDownloadPlaybackSession.sharedSession.currentURL == nil) return;
+    if (YTKACEDownloadPlaybackSession.existingSession.currentURL == nil) return;
     self.fullPlayerHiding = YES;
     [self refresh];
 }
@@ -518,24 +517,35 @@ static UIButton *YTKACEMiniButton(NSString *symbol, CGFloat size, id target, SEL
 
 - (void)applicationBecameActive:(NSNotification *)notification {
     (void)notification;
-    if (self.card == nil) return;
+    if (YTKACEDownloadPlaybackSession.existingSession.currentURL == nil) return;
     dispatch_async(dispatch_get_main_queue(), ^{ [self refresh]; });
 }
 
+- (void)stopPositionTimer {
+    [self.positionTimer invalidate];
+    self.positionTimer = nil;
+}
+
+- (void)applicationEnteredBackground:(NSNotification *)notification {
+    (void)notification;
+    [self stopPositionTimer];
+}
+
 - (void)refresh {
-    [self buildUI];
     YTKACEDownloadPlaybackSession *session =
-        YTKACEDownloadPlaybackSession.sharedSession;
+        YTKACEDownloadPlaybackSession.existingSession;
     NSURL *URL = session.currentURL;
     if (URL == nil) {
         [self.card removeFromSuperview];
-        [self.positionTimer invalidate];
-        self.positionTimer = nil;
-        [self updateVideoAttachment:NO];
+        self.artworkView.image = nil;
+        [self stopPositionTimer];
+        if (self.card != nil) [self updateVideoAttachment:NO];
         return;
     }
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) return;
     UIWindow *window = YTKACEGlobalWindow();
     if (window == nil) return;
+    [self buildUI];
     if (self.card.superview != window) {
         [self.card removeFromSuperview];
         [window addSubview:self.card];
@@ -543,24 +553,34 @@ static UIButton *YTKACEMiniButton(NSString *symbol, CGFloat size, id target, SEL
     [window bringSubviewToFront:self.card];
     self.audio = [URL.path containsString:@"/Downloads/Audio/"];
     self.artworkView.hidden = !self.audio;
-    self.artworkView.image = self.audio ? YTKACEMediaArtworkImage(URL) : nil;
+    self.artworkView.image = self.audio ? session.currentArtwork : nil;
     UIImageSymbolConfiguration *configuration =
         [UIImageSymbolConfiguration configurationWithPointSize:15.0
                                                         weight:UIImageSymbolWeightBold];
     NSString *symbol = session.player.rate == 0.0f ? @"play.fill" : @"pause.fill";
     [self.playButton setImage:[UIImage systemImageNamed:symbol withConfiguration:configuration]
                      forState:UIControlStateNormal];
-    [self layoutCard];
+    [self layoutCardInWindow:window];
+    [self updateProgress];
     if (self.positionTimer == nil) {
         __weak YTKACEGlobalDownloadMiniPlayer *weakSelf = self;
         self.positionTimer = [NSTimer scheduledTimerWithTimeInterval:0.35
-            repeats:YES block:^(__unused NSTimer *timer) {
+            repeats:YES block:^(NSTimer *timer) {
                 YTKACEGlobalDownloadMiniPlayer *strongSelf = weakSelf;
-                [strongSelf layoutCard];
-                [strongSelf updateProgress];
+                if (strongSelf == nil) {
+                    [timer invalidate];
+                    return;
+                }
                 UIWindow *activeWindow = YTKACEGlobalWindow();
-                if (strongSelf.card.superview != activeWindow) [strongSelf refresh];
-                [activeWindow bringSubviewToFront:strongSelf.card];
+                if (strongSelf.card.superview != activeWindow) {
+                    [strongSelf refresh];
+                    return;
+                }
+                [strongSelf layoutCardInWindow:activeWindow];
+                [strongSelf updateProgress];
+                if (activeWindow.subviews.lastObject != strongSelf.card) {
+                    [activeWindow bringSubviewToFront:strongSelf.card];
+                }
             }];
     }
 }
@@ -579,7 +599,7 @@ static UIButton *YTKACEMiniButton(NSString *symbol, CGFloat size, id target, SEL
         YTKACEDownloadPlaybackSession.sharedSession;
     if (session.currentURL == nil) return;
     UIViewController *presenter = YTKACEGlobalPresenter();
-    if (presenter == nil || YTKACEGlobalFullPlayerVisible()) {
+    if (presenter == nil || YTKACEGlobalFullPlayerVisible(YTKACEGlobalWindow())) {
         return;
     }
     BOOL audio = [session.currentURL.path containsString:@"/Downloads/Audio/"];
