@@ -149,6 +149,7 @@ static UIImage *YTKACEChipImage(NSString *identifier) {
                                     @"yt_outline_sleep_timer_24pt", @"yt_outline_moon_24pt"], @"moon.zzz");
     }
     if ([identifier isEqualToString:@"sponsorblock"]) return [UIImage systemImageNamed:@"shield.lefthalf.filled"];
+    if ([identifier isEqualToString:@"bookmarks"]) return [UIImage systemImageNamed:@"bookmark"];
     if ([identifier isEqualToString:@"transcript"]) return [UIImage systemImageNamed:@"doc.plaintext"];
     if ([identifier isEqualToString:@"yt.autoplay"]) return YTKACEAutoplayImage();
     if ([identifier isEqualToString:@"yt.cast"]) {

@@ -27,6 +27,13 @@
 }
 @end
 
+@interface OwnedOverlay : NSObject
+@property(nonatomic, strong) id eventsDelegate;
+@end
+
+@implementation OwnedOverlay
+@end
+
 @interface IncompatibleTimeline : NSObject
 - (void)seekToTime:(id)value;
 - (NSInteger)currentVideoID;
@@ -48,6 +55,10 @@ int main(void) {
         uint64_t milliseconds = 0;
         assert(YTNextPlayerBookmarkPosition(player, &milliseconds) && milliseconds == 7125);
         assert([YTNextPlayerBookmarkID(player) isEqualToString:player.currentVideoID]);
+        assert(YTNextPlayerBookmarkSource(player) == player);
+        OwnedOverlay *overlay = [OwnedOverlay new];
+        overlay.eventsDelegate = player;
+        assert(YTNextPlayerBookmarkSource(overlay) == player);
         assert(YTNextSeekToBookmark(player, @"AbcD_123-xy", milliseconds));
         assert(player.seek == 7.125 && player.simpleCalls == 1);
         assert(!YTNextSeekToBookmark(player, @"AbcD_123-xy", 91000));
@@ -68,6 +79,8 @@ int main(void) {
         assert(YTNextPlayerBookmarkID(incompatible) == nil);
         assert(!YTNextPlayerBookmarkPosition(incompatible, &milliseconds));
         assert(!YTNextPlayerSupportsSeek(incompatible));
+        overlay.eventsDelegate = incompatible;
+        assert(YTNextPlayerBookmarkSource(overlay) == nil);
         assert(!YTNextSeekPlayer(incompatible, 10.0, YES));
     }
     return 0;

@@ -57,7 +57,7 @@ NSString *YTNextPlayerBookmarkTitle(id player) {
 }
 
 static double BookmarkDuration(id player) {
-    for (NSString *name in @[@"currentVideoTotalMediaTime", @"currentVideoDuration", @"totalMediaTime",
+    for (NSString *name in @[@"currentVideoTotalMediaTime", @"currentVideoTotalTime", @"currentVideoDuration", @"totalMediaTime",
                               @"maximumSeekableTime"]) {
         double duration = NumberResult(player, name);
         if (isfinite(duration) && duration > 0.0) return duration;
@@ -68,6 +68,7 @@ static double BookmarkDuration(id player) {
 BOOL YTNextPlayerBookmarkPosition(id player, uint64_t *milliseconds) {
     double duration = BookmarkDuration(player);
     double current = NumberResult(player, @"currentVideoMediaTime");
+    if (!isfinite(current)) current = NumberResult(player, @"mediaTime");
     if (!isfinite(duration) || !isfinite(current) || current < 0.0 || current > duration
         || current > 9007199254740.0) return NO;
     if (milliseconds != NULL) *milliseconds = (uint64_t)llround(current * 1000.0);
@@ -78,6 +79,22 @@ BOOL YTNextPlayerSupportsSeek(id player) {
     return MethodMatches(player, @"seekToTime:", "v@:d")
         || MethodMatches(player, @"seekToTime:seekSource:", "v@:dq")
         || MethodMatches(player, @"didSeekToTime:toleranceBefore:toleranceAfter:", "v@:ddd");
+}
+
+static BOOL CanBookmarkPlayer(id player) {
+    return YTNextPlayerSupportsSeek(player) && YTNextPlayerBookmarkPosition(player, NULL)
+        && YTNextPlayerBookmarkID(player) != nil;
+}
+
+id YTNextPlayerBookmarkSource(id source) {
+    if (source == nil) return nil;
+    if (CanBookmarkPlayer(source)) return source;
+    // Limit the fallback to known player relationships on this responder.
+    for (NSString *name in @[@"playerViewController", @"playerController", @"eventsDelegate"]) {
+        id candidate = ObjectResult(source, name);
+        if (candidate != source && CanBookmarkPlayer(candidate)) return candidate;
+    }
+    return nil;
 }
 
 BOOL YTNextSeekPlayer(id player, double seconds, BOOL preferDetailed) {

@@ -202,15 +202,15 @@ static UIViewController *BookmarkPresenter(UIWindow *window) {
     UIView *overlay = self.overlay;
     UIWindow *window = overlay.window;
     if (window == nil) return;
-    UIResponder *player = overlay;
-    uint64_t milliseconds = 0;
-    NSString *videoID = nil;
-    for (NSUInteger depth = 0; player != nil && depth < 20; depth++, player = player.nextResponder) {
-        if (!YTNextPlayerSupportsSeek(player) || !YTNextPlayerBookmarkPosition(player, &milliseconds)) continue;
-        videoID = YTNextPlayerBookmarkID(player);
-        if (videoID != nil) break;
+    id player = nil;
+    UIResponder *responder = overlay;
+    for (NSUInteger depth = 0; responder != nil && player == nil && depth < 20; depth++) {
+        player = YTNextPlayerBookmarkSource(responder);
+        responder = responder.nextResponder;
     }
-    if (videoID == nil) {
+    uint64_t milliseconds = 0;
+    NSString *videoID = YTNextPlayerBookmarkID(player);
+    if (videoID == nil || !YTNextPlayerBookmarkPosition(player, &milliseconds)) {
         YTKACEShowNotice(YTKACELocalized(@"Timestamp bookmarks are unavailable for this video."));
         return;
     }
