@@ -4,6 +4,7 @@
 #import "../../Runtime/Preferences.h"
 #import "../../Runtime/Hooking.h"
 #import "MediaArtwork.h"
+#import "NowPlayingDurationObserver.h"
 #import "DownloadSponsor.h"
 #import "GlobalDownloadMiniPlayer.h"
 #import "DownloadLog.h"
@@ -142,6 +143,7 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, copy, readwrite, nullable) NSDictionary<NSString *, id> *promptedSegment;
 @property(nonatomic, strong) NSMutableSet<NSNumber *> *handledSegments;
 @property(nonatomic, strong, nullable) NSArray *remoteTargets;
+@property(nonatomic, strong) YTNextNowPlayingDurationObserver *durationObserver;
 @end
 
 @implementation YTKACEDownloadPlaybackSession
@@ -166,6 +168,12 @@ static YTKACEDownloadPlaybackSession *YTKACESharedPlaybackSession;
         return nil;
     }
     self.player = [AVPlayer new];
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    self.durationObserver = [[YTNextNowPlayingDurationObserver alloc]
+        initWithHandler:^(AVPlayerItem *item) {
+            YTKACEDownloadPlaybackSession *session = weakSelf;
+            if (item == session.player.currentItem) [session updateNowPlayingInfo];
+        }];
     self.playlist = @[];
     self.sponsorSegments = @[];
     self.handledSegments = [NSMutableSet set];
@@ -543,7 +551,6 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
         }
     }
     [self play];
-    [self notifyChange];
 }
 
 - (void)updatePlaylist:(NSArray<NSURL *> *)playlist {
@@ -740,6 +747,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 
 - (void)stop {
     [self.player pause];
+    [self.durationObserver observeItem:nil];
     [self.player replaceCurrentItemWithPlayerItem:nil];
     self.currentURL = nil;
     self.playlist = @[];
@@ -782,27 +790,24 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)updateNowPlayingInfo {
-    if (self.currentURL == nil) return;
+    if (!NSThread.isMainThread) {
+        __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateNowPlayingInfo]; });
+        return;
+    }
+    AVPlayerItem *item = self.player.currentItem;
+    NSURL *url = self.currentURL;
+    if (url == nil || item == nil) return;
+    [self.durationObserver observeItem:item];
     NSMutableDictionary *info = [NSMutableDictionary dictionary];
     info[MPMediaItemPropertyTitle] =
-        self.currentURL.lastPathComponent.stringByDeletingPathExtension ?: @"YTKACE";
-    NSTimeInterval duration = CMTimeGetSeconds(self.player.currentItem.duration);
-    NSTimeInterval elapsed = CMTimeGetSeconds(self.player.currentTime);
-    if (!(isfinite(duration) && duration > 0.0) &&
-        self.player.currentItem.status != AVPlayerItemStatusFailed) {
-        // The item is still loading. Without a duration the lock screen
-        // shows --:-- and its scrubber can't be dragged, so try again.
-        NSURL *url = self.currentURL;
-        __weak YTKACEDownloadPlaybackSession *weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            YTKACEDownloadPlaybackSession *strongSelf = weakSelf;
-            if ([strongSelf.currentURL isEqual:url]) [strongSelf updateNowPlayingInfo];
-        });
-    }
+        url.lastPathComponent.stringByDeletingPathExtension ?: @"YTKACE";
+    NSTimeInterval duration = CMTimeGetSeconds(item.duration);
+    NSTimeInterval elapsed = CMTimeGetSeconds(item.currentTime);
     if (isfinite(duration) && duration > 0.0) info[MPMediaItemPropertyPlaybackDuration] = @(duration);
     if (isfinite(elapsed) && elapsed >= 0.0) info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(elapsed);
     info[MPNowPlayingInfoPropertyPlaybackRate] = @(self.player.rate);
-    UIImage *image = YTKACEMediaArtworkImage(self.currentURL);
+    UIImage *image = YTKACEMediaArtworkImage(url);
     if (image != nil) {
         MPMediaItemArtwork *artwork = [[MPMediaItemArtwork alloc]
             initWithBoundsSize:image.size requestHandler:^UIImage *(CGSize size) {

@@ -33,3 +33,5 @@ Verify settings organization with an isolated defaults domain. Test malformed li
 The offline transcript fixture checks payload field minimization, empty and oversized selections, invalid endpoints, and consent rejection for a different request or provider, a changed endpoint and receipt reuse. Provider transport and Keychain access require separate owned-device tests.
 
 Verify the OLED installer on an authorized host in normal and safe mode. On a supported host, switch OLED appearance in ordinary settings, then disable the OLED hook module for the next launch and confirm that its status and the saved appearance choice persist separately.
+
+The Now Playing duration fixture checks that the observer attaches once, reports a delayed duration on the main queue, ignores an earlier item’s queued callback after a switch, and detaches when playback stops or the observer is released. On device, lock the screen while playing imported media with distinct A/B titles and artwork. Advance to B and verify the title, artwork, start time and scrubber. Repeat with rapid changes, pause before duration loads, and stop playback.

@@ -154,6 +154,10 @@ jobs:
             -framework Foundation Tests/test_transcript_processing.m Tweak/Product/YTNextTranscriptProcessing.m \
             -o "$fixture_dir/test-transcript-processing"
           "$fixture_dir/test-transcript-processing"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework AVFoundation -framework Foundation Tests/test_now_playing_duration.m \
+            Tweak/Features/Downloads/NowPlayingDurationObserver.m -o "$fixture_dir/test-now-playing-duration"
+          "$fixture_dir/test-now-playing-duration"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:
