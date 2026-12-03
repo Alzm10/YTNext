@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+#import "Features/Playback/CaptionCues.h"
 
 @class UIView;
 @class CALayer;
@@ -48,7 +49,7 @@ BOOL YTKACEQueueVideoIsLive(NSString * _Nullable videoID, id _Nullable player);
 void YTKACEInstallCaptionHooks(void);
 void YTKACEInstallAirPlayCaptionHooks(void);
 void YTKACEInstallTranscriptHooks(void);
-NSArray<NSDictionary *> *_Nullable YTKACEParseCaptionCues(NSData *data);
+
 NSArray *_Nullable YTKACECaptionTracksForResponse(id playerResponse);
 NSArray<NSDictionary *> *_Nullable YTKACECaptionChoicesForResponse(id playerResponse);
 NSString *YTKACECaptionTrackLabel(id track);

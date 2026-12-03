@@ -6,6 +6,10 @@
 #import "../../UI/Notice.h"
 #import "../../UI/OverlayButtonHost.h"
 #import "../Downloads/DownloadLog.h"
+#import "../../Runtime/ModuleRegistry.h"
+#import "PlayerTimeline.h"
+
+#import <math.h>
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
@@ -17,7 +21,8 @@ static NSString *const YTKACETranscriptKey =
 
 static id YTKACETranscriptSend(id receiver, NSString *name) {
     SEL selector = NSSelectorFromString(name);
-    if (receiver == nil || ![receiver respondsToSelector:selector]) return nil;
+    if (receiver == nil ||
+        !YTNextMethodMatches(NSStringFromClass(object_getClass(receiver)), name, NO, "@@:")) return nil;
     return ((id (*)(id, SEL))objc_msgSend)(receiver, selector);
 }
 
@@ -83,13 +88,13 @@ static NSString *YTKACETimestamp(double seconds) {
 }
 
 static NSString *YTKACEParseTranscript(NSData *data, BOOL timestamps) {
-    if (data.length == 0) return nil;
+    if (data.length == 0 || data.length > 8 * 1024 * 1024) return nil;
     NSDictionary *root = [NSJSONSerialization JSONObjectWithData:data
                                                          options:0
                                                            error:NULL];
     if (![root isKindOfClass:NSDictionary.class]) return nil;
     NSArray *events = root[@"events"];
-    if (![events isKindOfClass:NSArray.class]) return nil;
+    if (![events isKindOfClass:NSArray.class] || events.count > 20000) return nil;
 
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (NSDictionary *event in events) {
@@ -100,7 +105,9 @@ static NSString *YTKACEParseTranscript(NSData *data, BOOL timestamps) {
         for (NSDictionary *segment in segments) {
             if (![segment isKindOfClass:NSDictionary.class]) continue;
             NSString *text = segment[@"utf8"];
-            if ([text isKindOfClass:NSString.class]) [line appendString:text];
+            if (![text isKindOfClass:NSString.class]) continue;
+            if (text.length > 4096 - line.length) return nil;
+            [line appendString:text];
         }
         NSString *trimmed = [line stringByTrimmingCharactersInSet:
             NSCharacterSet.whitespaceAndNewlineCharacterSet];
@@ -109,6 +116,7 @@ static NSString *YTKACEParseTranscript(NSData *data, BOOL timestamps) {
             NSNumber *start = event[@"tStartMs"];
             const double seconds = [start isKindOfClass:NSNumber.class]
                 ? start.doubleValue / 1000.0 : 0.0;
+            if (!isfinite(seconds) || seconds < 0 || seconds > 8640000.0) continue;
             [lines addObject:[NSString stringWithFormat:@"[%@] %@",
                               YTKACETimestamp(seconds), trimmed]];
         } else {
@@ -139,40 +147,6 @@ static NSURL *YTKACEURLFromValue(id value) {
     id nested = YTKACEProbe(value, @[@"baseUrl", @"URL", @"url", @"privateDoNotAccessOrElseSafeUrlStringValue"]);
     if (nested != nil && nested != value) return YTKACEURLFromValue(nested);
     return nil;
-}
-
-NSArray<NSDictionary *> *YTKACEParseCaptionCues(NSData *data) {
-    if (data.length == 0) return nil;
-    NSDictionary *root = [NSJSONSerialization JSONObjectWithData:data
-                                                         options:0 error:NULL];
-    if (![root isKindOfClass:NSDictionary.class]) return nil;
-    NSArray *events = root[@"events"];
-    if (![events isKindOfClass:NSArray.class]) return nil;
-    NSMutableArray<NSDictionary *> *cues = [NSMutableArray array];
-    for (NSDictionary *event in events) {
-        if (![event isKindOfClass:NSDictionary.class]) continue;
-        NSArray *segments = event[@"segs"];
-        if (![segments isKindOfClass:NSArray.class]) continue;
-        NSMutableString *line = [NSMutableString string];
-        for (NSDictionary *segment in segments) {
-            if (![segment isKindOfClass:NSDictionary.class]) continue;
-            NSString *piece = segment[@"utf8"];
-            if ([piece isKindOfClass:NSString.class]) [line appendString:piece];
-        }
-        NSString *trimmed = [line stringByTrimmingCharactersInSet:
-            NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        if (trimmed.length == 0) continue;
-        NSNumber *startMs = event[@"tStartMs"];
-        NSNumber *durationMs = event[@"dDurationMs"];
-        if (![startMs isKindOfClass:NSNumber.class]) continue;
-        const double start = startMs.doubleValue / 1000.0;
-        const double duration = [durationMs isKindOfClass:NSNumber.class]
-            ? durationMs.doubleValue / 1000.0 : 2.0;
-        [cues addObject:@{ @"start": @(start),
-                           @"end": @(start + MAX(duration, 0.4)),
-                           @"text": trimmed }];
-    }
-    return cues.count != 0 ? cues : nil;
 }
 
 static BOOL YTKACESkipObject(id object) {
@@ -532,17 +506,135 @@ static void YTKACEFetchTranscript(id track,
     NSURLSessionDataTask *task = [NSURLSession.sharedSession
         dataTaskWithURL:URL
       completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        (void)response;
-        NSString *text = error != nil
-            ? nil : YTKACEParseTranscript(data, timestamps);
+        BOOL success = [response isKindOfClass:NSHTTPURLResponse.class] &&
+            [(NSHTTPURLResponse *)response statusCode] == 200;
+        NSString *text = error != nil || !success ? nil : YTKACEParseTranscript(data, timestamps);
         dispatch_async(dispatch_get_main_queue(), ^{ completion(text); });
     }];
     [task resume];
 }
 
+@interface YTNextTranscriptBrowser : UITableViewController <UISearchResultsUpdating>
+@property(nonatomic, copy) NSArray<NSDictionary *> *cues;
+@property(nonatomic, copy) NSArray<NSDictionary *> *visibleCues;
+@property(nonatomic, copy) BOOL (^seek)(double);
+@property(nonatomic, strong) dispatch_queue_t queue;
+@property(nonatomic, copy) dispatch_block_t pendingSearch;
+@property(nonatomic) NSUInteger searchRevision;
+@end
+
+@implementation YTNextTranscriptBrowser
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = YTKACELocalized(@"Transcript");
+    self.visibleCues = self.cues;
+    self.queue = dispatch_queue_create("org.ytnext.transcript-search", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
+    UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
+    search.searchResultsUpdater = self;
+    search.obscuresBackgroundDuringPresentation = NO;
+    search.searchBar.placeholder = YTKACELocalized(@"Search transcript");
+    self.navigationItem.searchController = search;
+    self.navigationItem.hidesSearchBarWhenScrolling = NO;
+    self.definesPresentationContext = YES;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 68;
+    [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"cue"];
+}
+
+- (void)close {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)dealloc {
+    if (_pendingSearch != nil) dispatch_block_cancel(_pendingSearch);
+}
+
+- (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
+    NSString *query = searchController.searchBar.text ?: @"";
+    NSArray *cues = self.cues;
+    NSUInteger revision = ++self.searchRevision;
+    if (self.pendingSearch != nil) dispatch_block_cancel(self.pendingSearch);
+    __weak YTNextTranscriptBrowser *weakSelf = self;
+    dispatch_block_t search = dispatch_block_create((dispatch_block_flags_t)0, ^{
+        NSArray *matches = YTNextFilterCaptionCues(cues, query);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextTranscriptBrowser *browser = weakSelf;
+            if (browser == nil || browser.searchRevision != revision) return;
+            browser.pendingSearch = nil;
+            browser.visibleCues = matches;
+            if (matches.count == 0) {
+                UILabel *empty = [UILabel new];
+                empty.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+                empty.adjustsFontForContentSizeCategory = YES;
+                empty.textAlignment = NSTextAlignmentCenter;
+                empty.textColor = UIColor.secondaryLabelColor;
+                empty.numberOfLines = 0;
+                empty.text = YTKACELocalized(@"No matching transcript lines");
+                browser.tableView.backgroundView = empty;
+            } else {
+                browser.tableView.backgroundView = nil;
+            }
+            [browser.tableView reloadData];
+        });
+    });
+    self.pendingSearch = search;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 120 * NSEC_PER_MSEC), self.queue, search);
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    (void)tableView;
+    (void)section;
+    return (NSInteger)self.visibleCues.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cue" forIndexPath:path];
+    NSDictionary *cue = self.visibleCues[(NSUInteger)path.row];
+    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
+    content.text = cue[@"text"];
+    content.secondaryText = YTKACETimestamp([cue[@"start"] doubleValue]);
+    content.textProperties.numberOfLines = 0;
+    cell.contentConfiguration = content;
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
+    [tableView deselectRowAtIndexPath:path animated:YES];
+    NSDictionary *cue = self.visibleCues[(NSUInteger)path.row];
+    UIAlertController *actions = [UIAlertController alertControllerWithTitle:
+        YTKACETimestamp([cue[@"start"] doubleValue]) message:nil preferredStyle:UIAlertControllerStyleAlert];
+    if (self.seek != nil) {
+        __weak YTNextTranscriptBrowser *weakSelf = self;
+        [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Jump to Timestamp")
+            style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+                YTNextTranscriptBrowser *browser = weakSelf;
+                if (browser == nil) return;
+                if (browser.seek([cue[@"start"] doubleValue])) {
+                    [browser close];
+                } else {
+                    YTKACEShowNotice(YTKACELocalized(@"Transcript timestamp is unavailable for the current video"));
+                }
+            }]];
+    }
+    [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Copy Line")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            UIPasteboard.generalPasteboard.string = cue[@"text"];
+            YTKACEShowNotice(YTKACELocalized(@"Transcript line copied"));
+        }]];
+    [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    UIViewController *presenter = self.navigationItem.searchController.isActive ? self.navigationItem.searchController : self;
+    [presenter presentViewController:actions animated:YES completion:nil];
+}
+@end
+
 @interface YTKACETranscriptCoordinator : NSObject
 @property(nonatomic, weak) UIView *overlay;
 @property(nonatomic, weak) UIButton *button;
+@property(nonatomic) NSUInteger browserRevision;
 + (instancetype)sharedCoordinator;
 - (void)presentTranscript;
 @end
@@ -573,11 +665,71 @@ static void YTKACEFetchTranscript(id track,
     });
 }
 
+- (void)browse:(id)track {
+    NSURL *URL = YTKACETrackJSONURL(track);
+    if (![URL.scheme.lowercaseString isEqualToString:@"https"] || URL.host.length == 0 ||
+        URL.user != nil || URL.password != nil) {
+        YTKACEShowNotice(YTKACELocalized(@"No transcript available"));
+        return;
+    }
+    UIView *overlay = self.overlay;
+    id host = YTKACETranscriptPlayer(overlay);
+    if (host == nil) return;
+    NSString *videoID = YTNextPlayerBookmarkID(host);
+    __weak id originalVideo = YTKACETranscriptSend(host, @"activeVideo");
+    if (videoID == nil && originalVideo == nil) return;
+    __weak UIView *weakOverlay = overlay;
+    __weak id weakHost = host;
+    __weak YTKACETranscriptCoordinator *weakSelf = self;
+    NSUInteger revision = ++self.browserRevision;
+    YTKACEShowNotice(YTKACELocalized(@"Loading transcript…"));
+    [[NSURLSession.sharedSession dataTaskWithURL:URL
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            BOOL success = [response isKindOfClass:NSHTTPURLResponse.class] &&
+                [(NSHTTPURLResponse *)response statusCode] == 200;
+            NSArray *cues = error != nil || !success ? nil : YTKACEParseCaptionCues(data);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                YTKACETranscriptCoordinator *coordinator = weakSelf;
+                UIView *currentOverlay = weakOverlay;
+                id currentHost = weakHost;
+                if (coordinator == nil || revision != coordinator.browserRevision ||
+                    currentOverlay.window == nil || currentOverlay != coordinator.overlay ||
+                    currentHost == nil || currentHost != YTKACETranscriptPlayer(currentOverlay) ||
+                    (videoID != nil && ![videoID isEqual:YTNextPlayerBookmarkID(currentHost)]) ||
+                    (videoID == nil && (originalVideo == nil || originalVideo !=
+                        YTKACETranscriptSend(currentHost, @"activeVideo")))) return;
+                if (cues.count == 0) {
+                    YTKACEShowNotice(YTKACELocalized(@"No transcript available"));
+                    return;
+                }
+                UIViewController *presenter = YTKACETranscriptPresenter();
+                if (presenter == nil || presenter.isBeingDismissed || presenter.presentedViewController != nil) return;
+                YTNextTranscriptBrowser *browser = [[YTNextTranscriptBrowser alloc] initWithStyle:UITableViewStyleInsetGrouped];
+                browser.cues = cues;
+                if (videoID != nil && YTNextPlayerBookmarkSource(currentHost) != nil) {
+                    browser.seek = ^BOOL(double seconds) {
+                        UIView *activeOverlay = weakOverlay;
+                        id activeHost = weakHost;
+                        if (activeOverlay.window == nil || activeOverlay != weakSelf.overlay ||
+                            activeHost == nil || activeHost != YTKACETranscriptPlayer(activeOverlay)) return NO;
+                        return YTNextSeekToBookmark(YTNextPlayerBookmarkSource(activeHost), videoID,
+                            (uint64_t)llround(seconds * 1000.0));
+                    };
+                }
+                UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:browser];
+                navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+                [presenter presentViewController:navigation animated:YES completion:nil];
+            });
+        }] resume];
+}
+
 - (void)presentOptionsForTrack:(id)track {
     __weak YTKACETranscriptCoordinator *weakSelf = self;
     YTKACEPresentNativeSheet(YTKACELocalized(@"Transcript"),
                              YTKACETrackLabel(track),
                              self.button, @[
+        @{ @"title": YTKACELocalized(@"Browse Transcript"),
+           @"handler": ^{ [weakSelf browse:track]; } },
         @{ @"title": YTKACELocalized(@"Copy Text"),
            @"handler": ^{ [weakSelf deliver:track timestamps:NO share:NO]; } },
         @{ @"title": YTKACELocalized(@"Copy With Timestamps"),

@@ -1,9 +1,25 @@
 #import "../Tweak/Product/YTNextTranscriptProcessing.h"
+#import "../Tweak/Features/Playback/CaptionCues.h"
 #include <assert.h>
 #include <stdio.h>
 
 int main(void) {
     @autoreleasepool {
+        NSData *captions = [NSJSONSerialization dataWithJSONObject:@{@"events": @[
+            @{@"tStartMs": @1250, @"dDurationMs": @2000, @"segs": @[@{@"utf8": @"  Café "}, @{@"utf8": @"notes"}]},
+            @{@"tStartMs": @83000, @"segs": @[@{@"utf8": @"Another line"}]},
+            @{@"tStartMs": @(-1), @"segs": @[@{@"utf8": @"Invalid time"}]},
+            @{@"tStartMs": @"1200", @"segs": @[@{@"utf8": @"Invalid type"}]}
+        ]} options:0 error:nil];
+        NSArray<NSDictionary *> *cues = YTKACEParseCaptionCues(captions);
+        assert(cues.count == 2 && [cues[0][@"start"] doubleValue] == 1.25);
+        assert([cues[0][@"end"] doubleValue] == 3.25);
+        assert([YTNextFilterCaptionCues(cues, @"  CAFE ") isEqual:@[cues[0]]]);
+        assert(YTNextFilterCaptionCues(cues, @"  ") == cues);
+        assert(YTNextFilterCaptionCues(cues, @"missing").count == 0);
+        assert(YTKACEParseCaptionCues([NSMutableData dataWithLength:8 * 1024 * 1024 + 1]) == nil);
+        assert(YTKACEParseCaptionCues([@"[]" dataUsingEncoding:NSUTF8StringEncoding]) == nil);
+
         NSUUID *identifier = NSUUID.UUID;
         for (NSString *address in @[@"http://provider.example", @"https://user@provider.example",
                                     @"https://provider.example?token=example", @"https://provider.example#fragment"]) {
@@ -44,6 +60,6 @@ int main(void) {
         assert([YTNextTranscriptProcessingPayload(request, external, consent) isEqual:localPayload]);
         assert(YTNextTranscriptProcessingPayload(request, external, consent) == nil);
     }
-    puts("Transcript provider and consent fixtures passed");
+    puts("Transcript cue validation, search, provider and consent fixtures passed");
     return 0;
 }

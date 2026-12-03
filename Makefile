@@ -68,6 +68,7 @@ YTKACE_FILES = \
 	Tweak/Features/Playback/CaptionControls.mm \
 	Tweak/Features/Playback/AirPlayCaptions.mm \
 	Tweak/Features/Playback/TranscriptExport.mm \
+	Tweak/Features/Playback/CaptionCues.m \
 	Tweak/Features/Playback/SleepTimerControls.mm \
 	Tweak/Features/Playback/EndTime.mm \
 	Tweak/Features/Playback/VideoBookmarks.mm \
