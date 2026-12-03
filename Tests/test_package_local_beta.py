@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
@@ -177,18 +178,36 @@ class BetaPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cover the app identifier"):
             local.signing_entitlements(self.profile, self.bundle_id, identity, self.now)
 
+    def test_rejects_encrypted_device_code_before_integration(self):
+        with patch.object(beta, "run", side_effect=[b"arm64", b"    platform IOS\n",
+                                                     b"    cmd LC_ENCRYPTION_INFO_64\n  cryptid 1\n"]):
+            with self.assertRaisesRegex(ValueError, "encrypted"):
+                beta.inspect_device_code(self.app / "Fixture")
+
     @unittest.skipUnless(sys.platform == "darwin", "requires Apple signing and packaging tools")
     def test_native_owned_binary_integration_signing_and_archive(self):
         source = self.root / "fixture.c"
         source.write_text("int fixture(void) { return 0; }\n")
         main = self.root / "main.c"
-        main.write_text("int main(void) { return 0; }\n")
+        main.write_text("int fixture(void);\nint main(void) { return fixture(); }\n")
         dylib = self.root / "YTKACE.dylib"
         compiler = ["xcrun", "--sdk", "iphoneos", "clang", "-target", "arm64-apple-ios17.0"]
         subprocess.run([*compiler, "-dynamiclib", "-Wl,-install_name,@rpath/YTKACE.dylib",
                         str(source), "-o", str(dylib)], check=True)
+        framework = self.app / "Frameworks/FixtureSupport.framework"
+        framework.mkdir(parents=True)
+        framework_binary = framework / "FixtureSupport"
+        (framework / "Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleIdentifier": "org.example.fixture.support",
+            "CFBundlePackageType": "FMWK",
+            "CFBundleExecutable": "FixtureSupport",
+            "CFBundleVersion": "1",
+        }))
+        install_name = "@rpath/FixtureSupport.framework/FixtureSupport"
+        subprocess.run([*compiler, "-dynamiclib", f"-Wl,-install_name,{install_name}",
+                        str(source), "-o", str(framework_binary)], check=True)
         executable = self.app / "Fixture"
-        subprocess.run([*compiler, str(main), "-Wl,-rpath,@executable_path/Frameworks",
+        subprocess.run([*compiler, str(main), str(framework_binary), "-Wl,-rpath,@executable_path/Frameworks",
                         "-Wl,-headerpad,0x100", "-o", str(executable)], check=True)
 
         self.info.update(CFBundleIdentifier="org.example.fixture.base", CFBundleDisplayName="Fixture")
@@ -212,6 +231,7 @@ class BetaPackageTests(unittest.TestCase):
         self.assertEqual((output_app / "Info.plist").read_bytes(), integrated_info)
         # Use an ad hoc signature only inside this fixture to test codesign and ZIP assembly.
         components = local.signable_components(output_app, integrated_main, code)
+        self.assertEqual({item.name for item in components}, {"YTKACE.dylib", "FixtureSupport.framework"})
         local.sign_code(output_app, components, "-", self.entitlements)
         with self.assertRaisesRegex(ValueError, "Provisioning profile"):
             beta.inspect_app(output_app, dylib, self.bundle_id, self.fixture_host_build)
@@ -222,6 +242,9 @@ class BetaPackageTests(unittest.TestCase):
             self.assertEqual(ipa.read("Payload/YTNext.app/Info.plist"), integrated_info)
             names = local.macho_inject.list_dylibs(ipa.read("Payload/YTNext.app/Fixture"))
             self.assertIn(beta.LOAD_NAME, names[0])
+            self.assertIn(install_name, names[0])
+            self.assertIn("Payload/YTNext.app/Frameworks/FixtureSupport.framework/FixtureSupport",
+                          ipa.namelist())
 
 
 if __name__ == "__main__":
