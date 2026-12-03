@@ -109,6 +109,11 @@ jobs:
       - name: Qualify FFmpeg 8.1.4 in an isolated source tree
         if: ${{ matrix.revision == 'candidate' && (inputs.qualify_ffmpeg || (github.event_name == 'push' && contains(github.event.head_commit.message, '[ffmpeg-candidate]'))) }}
         run: bash Scripts/qualify-ffmpeg.sh
+      - name: Test local beta packaging with an owned device-build fixture
+        if: ${{ !cancelled() && matrix.revision == 'candidate' }}
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+        run: python3 -m unittest discover -s Tests -p test_package_local_beta.py -v
       - name: Test backup validation with Foundation
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:

@@ -12,3 +12,5 @@ Only the owner can approve public publication or consequential production change
 A failing or unavailable required check keeps the candidate in development. Stable and beta channels remain unconfigured until a candidate completes development and owner review.
 
 Generate the source SBOM with `python3 Tools/supply_chain.py sbom`, artifact manifests with `python3 Tools/supply_chain.py checksums PATH...`, and draft changelog entries with `bash Tools/changelog_since.sh BASE_REVISION`. Review open advisory candidates and licenses. The manifest generation commands do not sign, upload, or publish anything.
+
+For the first private device beta, use the [authorized local build, SideStore installation and rollback guide](docs/LOCAL_BETA.md). Record each gate against the exact beta commit and host before packaging.

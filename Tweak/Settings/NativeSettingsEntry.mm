@@ -169,7 +169,7 @@ static Class YTKACESettingIconClass(void) {
 
 static UIImage *YTKACENativeSettingsIconImage(NSString *title) {
     if ([title isEqualToString:@"SponsorBlock"]) {
-        return YTKACEAssetImage(@"sponsorblock_shield_template", @"play.shield");
+        return [UIImage systemImageNamed:@"play.shield"];
     }
     if ([title isEqualToString:@"Shorts"]) return YTKACEShortsImage(NO);
     if ([title isEqualToString:@"Downloads & Library"]) {

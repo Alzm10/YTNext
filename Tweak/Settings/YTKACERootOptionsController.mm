@@ -34,8 +34,7 @@ static UIImage *YTKACETemplateImage(NSString *asset, NSString *symbol) {
 }
 
 static UIImage *YTKACESponsorIcon(void) {
-    return YTKACETemplateImage(@"sponsorblock_shield_template",
-                               @"play.shield");
+    return YTKACETemplateImage(@"", @"play.shield");
 }
 
 static UIImage *YTKACEShortsIcon(void) {

@@ -4,11 +4,11 @@ YTNext is based on YTKACE v1.2.0 by itzzace and contributors. The original MIT c
 
 ## FFmpeg
 
-YTKACE statically links FFmpeg 8.1.2 for local media processing. It is built from the official release tarball by `Scripts/build-ffmpeg.sh`, without `--enable-gpl` and without `--enable-nonfree`, so the result is LGPL only. Licence texts ship in the repository at `Vendor/FFmpeg/COPYING.LGPLv2.1` and `COPYING.LGPLv3`. See https://ffmpeg.org/legal.html.
+The checked-in YTNext build statically links FFmpeg 8.1.2 for local media processing. It is built from the official release tarball by `Scripts/build-ffmpeg.sh`, without `--enable-gpl` and without `--enable-nonfree`, so the result is LGPL only. Licence texts ship in the repository at `Vendor/FFmpeg/COPYING.LGPLv2.1` and `COPYING.LGPLv3`. See https://ffmpeg.org/legal.html.
 
 ## SponsorBlock and DeArrow
 
-SponsorBlock and DeArrow community data is provided by the SponsorBlock service under CC BY-NC-SA 4.0. See [SponsorBlock's database and API license](https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License) and the [DeArrow project](https://dearrow.ajay.app/). Verify terms and attribution for any use or redistribution of DeArrow thumbnails and derived data separately. The shield image in the inherited resource bundle has two conflicting provenance statements. Its redistribution requires a documented origin or an independently created replacement. See [asset provenance](docs/ASSET_PROVENANCE.md).
+SponsorBlock and DeArrow community data is provided by the SponsorBlock service under CC BY-NC-SA 4.0. See [SponsorBlock's database and API license](https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License) and the [DeArrow project](https://dearrow.ajay.app/). Verify terms and attribution for any use or redistribution of DeArrow thumbnails and derived data separately. YTNext uses an SF Symbol in settings for SponsorBlock and no longer bundles the inherited shield image. See [asset provenance](docs/ASSET_PROVENANCE.md).
 
 ## AiSList
 
@@ -58,7 +58,8 @@ YTKACE uses UIKit, AVFoundation and SF Symbols supplied by iOS. SF Symbols artwo
 | --- | --- |
 | Statically linked FFmpeg | Preserve notices and the applicable LGPL text. Provide exact corresponding FFmpeg source, any changes, and build instructions. Verify that recipients can replace FFmpeg and relink the distributed combination using the required application source or object materials and can exercise the LGPL rights associated with that process. Keep access to the matching materials with the distributed version. |
 | SponsorBlock, DeArrow and AiSList | Preserve author, data and license attribution at use. Review noncommercial and share-alike terms, where applicable, and obtain separate terms before use outside those grants. Verify requests and reports against the applicable service policy. |
-| DuoKit, screenshots, Safari and SponsorBlock images | Verify a per-file grant or prepare owned replacements for release. DuoKit's vendored files have no separately identified upstream source or license in the reviewed tree. |
+| DuoKit | The public YTKACE history introduces the code as part of a YTKACE contributor change ([initial commit](https://github.com/Alzm10/YTNext/commit/c3501c79781bd5368169146d27a27cd9840c3f50)), under the repository's MIT grant with no separate header or license. Preserve the root notice and the contributor history. Confirm whether any externally owned code was included. |
+| Inherited marketing screenshots and Safari extension images | Keep these out of the initial local beta. Record a per-file right or use a replacement before redistributing them. |
 | Host and inherited playback integrations | Record the permission basis for the exact host and candidate. Review inherited integrations before enabling them in a distributed build. Keep any proprietary host executable and credentials out of source CI and public release artifacts. |
 
 References: [FFmpeg's legal guidance](https://ffmpeg.org/legal.html), [LGPL 2.1 section 6](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), [YouTube terms](https://www.youtube.com/t/terms), and [asset provenance](docs/ASSET_PROVENANCE.md).

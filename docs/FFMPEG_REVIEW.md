@@ -54,7 +54,7 @@ These three dispositions are based on upstream release ancestry and source. The 
 | CVE-2026-125245, CVE-2026-125255 | Exact MJPEG backports `e47b960` and `c12ed23` are in the tag. |
 | CVE-2026-107676, CVE-2026-125212, CVE-2026-135724 | Exact HDR, encoder frame size and stream group backports `a5b6b9d`, `d95f15e` and `8b80aed` are in the tag. |
 | CVE-2026-66037 | The bundled IAMF backport `1005b29` and the 8.1.4 parser reject an out-of-range label count against remaining metadata before allocating. |
-| CVE-2025-25469 | The upstream advisory describes a leak. Its linked fix is in `libavformat/iamf_parse.c` and frees temporary codec data on failure. Its equivalent in 8.1.4 requires separate verification. |
+| CVE-2025-25469 | The linked fix `d5873be` is in `libavformat/iamf_parse.c`. The 8.1.4 source frees the allocated parameter on the same invalid subblock-duration path and also frees it at the earlier duration guard. |
 
 ### Owned media regression
 

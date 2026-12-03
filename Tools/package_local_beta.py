@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Package an already integrated, development-signed iOS app for local testing."""
+
+import argparse
+import datetime
+import hashlib
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+from list_macho import is_macho
+
+
+ROOT = Path(__file__).resolve().parents[1]
+LOAD_NAME = "@rpath/YTKACE.dylib"
+NOTICE_FILES = {
+    "YTNext-MIT.txt": "LICENSE",
+    "Third-Party-Notices.md": "THIRD_PARTY_NOTICES.md",
+    "FFmpeg-LGPL-2.1.txt": "Vendor/FFmpeg/COPYING.LGPLv2.1",
+    "FFmpeg-LGPL-3.0.txt": "Vendor/FFmpeg/COPYING.LGPLv3",
+}
+SAFE_ENTITLEMENTS = {
+    "application-identifier", "com.apple.developer.team-identifier",
+    "get-task-allow", "keychain-access-groups",
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def run(label, *command):
+    result = subprocess.run(command, capture_output=True, check=False)
+    require(result.returncode == 0, f"{label} failed. Check the authorized Xcode build locally.")
+    return result.stdout
+
+
+def read_plist(path):
+    return plistlib.loads(path.read_bytes())
+
+
+def inspect_metadata(app, bundle_id, version, build):
+    require(app.is_dir() and app.suffix == ".app", "Supply an Xcode-built .app directory.")
+    require(re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", bundle_id), "Invalid bundle ID.")
+    require(re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version), "Expected a numeric marketing version.")
+    require(re.fullmatch(r"[1-9]\d*(?:\.\d+){0,2}", build), "Expected a numeric build version.")
+    files = []
+    for path in app.rglob("*"):
+        require(not path.is_symlink(), "The local beta accepts only bundles without symlinks.")
+        require(path.suffix not in {".appex", ".app"}, "Export the host without optional extensions.")
+        require(path.is_dir() or path.is_file(), "The app contains an unsupported file type.")
+        if path.is_file():
+            files.append(path)
+
+    info = read_plist(app / "Info.plist")
+    require(isinstance(info, dict), "The host Info.plist must contain a dictionary.")
+    expected = {
+        "CFBundleIdentifier": bundle_id, "CFBundleDisplayName": "YTNext",
+        "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version,
+        "CFBundleVersion": build, "CFBundleSupportedPlatforms": ["iPhoneOS"],
+    }
+    for key, value in expected.items():
+        require(info.get(key) == value, f"Set {key} in the host project and rebuild for iPhoneOS.")
+    require(1 in info.get("UIDeviceFamily", []), "Enable iPhone in the host's targeted device family.")
+    executable = info.get("CFBundleExecutable", "")
+    require(isinstance(executable, str) and re.fullmatch(r"[A-Za-z0-9_.-]+", executable) and executable not in {".", ".."},
+            "Invalid host executable name.")
+    primary_icon = info.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {})
+    icon_files = primary_icon.get("CFBundleIconFiles", [])
+    legacy_icons = any(
+        path.parent == app
+        and any(path.stem == icon or path.stem.partition("@")[0] == icon for icon in icon_files)
+        for path in files if path.suffix == ".png"
+    )
+    require((primary_icon.get("CFBundleIconName") and (app / "Assets.car").is_file()) or legacy_icons,
+            "Include the authorized YTNext app icon in the host target.")
+    return app / executable, files
+
+
+def inspect_profile(entitlements, profile, bundle_id, now):
+    require(set(entitlements) <= SAFE_ENTITLEMENTS,
+            "The host uses capabilities that this SideStore beta path cannot verify.")
+    team = entitlements.get("com.apple.developer.team-identifier")
+    require(isinstance(team, str) and team in profile.get("TeamIdentifier", []),
+            "The code signature and provisioning profile must use the same development team.")
+    prefix, _, identifier = entitlements.get("application-identifier", "").partition(".")
+    require(identifier == bundle_id and prefix in profile.get("ApplicationIdentifierPrefix", []),
+            "The signed application identifier must match the authorized bundle ID.")
+    provisioned = profile.get("Entitlements", {})
+    allowed_id = provisioned.get("application-identifier")
+    require(allowed_id in {f"{prefix}.{bundle_id}", f"{prefix}.*"},
+            "The development profile does not cover the app identifier.")
+    groups = entitlements.get("keychain-access-groups", [])
+    require(isinstance(groups, list) and all(group == f"{prefix}.{bundle_id}" for group in groups),
+            "Use the app's default keychain group for the SideStore beta.")
+    if groups:
+        allowed_groups = provisioned.get("keychain-access-groups", [])
+        require(any(group in allowed_groups or f"{prefix}.*" in allowed_groups for group in groups),
+                "The development profile does not cover the app keychain group.")
+    expiry = profile.get("ExpirationDate")
+    require(isinstance(expiry, datetime.datetime) and expiry > now,
+            "Rebuild with an unexpired development provisioning profile.")
+    require(bool(profile.get("ProvisionedDevices")) and entitlements.get("get-task-allow") is True
+            and provisioned.get("get-task-allow") is True,
+            "Export an Apple development-signed device build from Xcode.")
+
+
+def inspect_app(app, reference_dylib, bundle_id, version, build):
+    executable, files = inspect_metadata(app, bundle_id, version, build)
+    dylib = app / "Frameworks" / "YTKACE.dylib"
+    code = [path for path in files if is_macho(path)]
+    require(executable in code and dylib in code, "Build and embed the YTNext library in Xcode.")
+    for path in code:
+        architectures = run("Architecture inspection", "xcrun", "lipo", "-archs", str(path))
+        require(architectures.strip() == b"arm64", f"{path.name} must contain one arm64 device slice.")
+        platform = run("Platform inspection", "xcrun", "vtool", "-show-build", str(path))
+        require(re.search(rb"^\s*platform IOS\s*$", platform, re.M),
+                f"{path.name} must target iPhoneOS.")
+    loads = run("Host link inspection", "xcrun", "otool", "-L", str(executable))
+    require(any(line.strip().startswith(LOAD_NAME.encode() + b" (") for line in loads.splitlines()),
+            "Link the library in the authorized host project.")
+    commands = run("Host load command inspection", "xcrun", "otool", "-l", str(executable))
+    require(not re.search(rb"^\s*cryptid [1-9]\d*\s*$", commands, re.M),
+            "Build a device app from authorized source in Xcode.")
+    require(re.search(rb"^\s*path @executable_path/Frameworks \(offset \d+\)", commands, re.M),
+            "Set the host runpath to @executable_path/Frameworks.")
+
+    def uuid(path):
+        info = run("Library UUID inspection", "xcrun", "dwarfdump", "--uuid", str(path))
+        match = re.match(rb"UUID: ([A-F0-9-]{36}) \(arm64\)", info, re.I)
+        require(match, "Could not identify the arm64 YTNext build UUID.")
+        return match[1]
+
+    require(uuid(dylib) == uuid(reference_dylib), "The embedded library differs from the supplied build.")
+    resources = ROOT / "Resources" / "YTKACE.bundle"
+    packaged_resources = app / "YTKACE.bundle"
+    source_files = {path.relative_to(resources) for path in resources.rglob("*") if path.is_file()}
+    actual_files = {path.relative_to(packaged_resources) for path in packaged_resources.rglob("*")
+                    if path.is_file()}
+    require(source_files == actual_files, "The embedded YTKACE.bundle must match the source resource bundle.")
+    for path in sorted(source_files):
+        require((resources / path).read_bytes() == (packaged_resources / path).read_bytes(),
+                f"Copy the approved YTKACE.bundle unchanged. Check {path.name}.")
+
+    for filename, source in NOTICE_FILES.items():
+        notice = app / "Licenses" / filename
+        require(notice.is_file() and notice.read_bytes() == (ROOT / source).read_bytes(),
+                f"Include the exact release notice at Licenses/{filename}.")
+
+    run("Bundle signature verification", "codesign", "--verify", "--deep", "--strict", str(app))
+    entitlements = plistlib.loads(run(
+        "Signed entitlement inspection", "codesign", "-d", "--entitlements", "-", str(app)))
+    profile = plistlib.loads(run(
+        "Provisioning profile inspection", "security", "cms", "-D", "-i",
+        str(app / "embedded.mobileprovision")))
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    inspect_profile(entitlements, profile, bundle_id, now)
+
+
+def write_ipa(app, output):
+    require(output.suffix == ".ipa" and not output.exists(), "Choose a new .ipa output path.")
+    require(not output.is_relative_to(app), "Write the IPA outside the app bundle.")
+    with tempfile.TemporaryDirectory(prefix=".ytnext-package-", dir=output.parent) as directory:
+        work = Path(directory)
+        (work / "Payload").mkdir()
+        staged_app = work / "Payload" / app.name
+        run("App staging", "ditto", str(app), str(staged_app))
+        run("Staged signature verification", "codesign", "--verify", "--deep", "--strict", str(staged_app))
+        archive = work / "beta.ipa"
+        run("IPA creation", "ditto", "-c", "-k", "--norsrc", "--keepParent",
+            str(work / "Payload"), str(archive))
+        with zipfile.ZipFile(archive) as ipa:
+            members = ipa.namelist()
+            require(all(path == "Payload/" or path.startswith(f"Payload/{app.name}/") for path in members)
+                    and f"Payload/{app.name}/Info.plist" in members and len(set(members)) == len(members)
+                    and ipa.testzip() is None,
+                    "The generated IPA did not pass integrity verification.")
+        # Publish atomically without overwriting an existing IPA.
+        output.hardlink_to(archive)
+    digest = hashlib.sha256()
+    with output.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    print(f"Local IPA written. SHA-256 {digest.hexdigest()}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--app", type=Path, required=True, help="authorized Xcode-built .app")
+    parser.add_argument("--dylib", type=Path, required=True, help="original local YTNext build")
+    parser.add_argument("--bundle-id", required=True)
+    parser.add_argument("--version", default="1.0")
+    parser.add_argument("--build", default="1")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--authorized", action="store_true",
+                        help="confirm authorization for this exact source, host and local device use")
+    args = parser.parse_args()
+    if sys.platform != "darwin" or not args.authorized:
+        parser.error("Use an authorized Mac build and confirm authorization with --authorized.")
+    try:
+        app = args.app.resolve()
+        output = args.output.parent.resolve() / args.output.name
+        require(output.parent.is_dir(), "Create a private local output directory first.")
+        require(not output.is_relative_to(ROOT), "Save the IPA outside the repository.")
+        require(shutil.which("xcrun"), "Install Xcode and select its developer directory.")
+        inspect_app(app, args.dylib.resolve(), args.bundle_id, args.version, args.build)
+        write_ipa(app, output)
+    except (ValueError, OSError, zipfile.BadZipFile) as error:
+        parser.exit(1, f"Beta packaging failed. {error}\n")
+
+
+if __name__ == "__main__":
+    main()
