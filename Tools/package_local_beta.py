@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package an already integrated, development-signed iOS app for local testing."""
+"""Package an authorized, already integrated YouTube 21.47.6 development build locally."""
 
 import argparse
 import datetime
@@ -18,6 +18,9 @@ from list_macho import is_macho
 
 ROOT = Path(__file__).resolve().parents[1]
 LOAD_NAME = "@rpath/YTKACE.dylib"
+TARGET_HOST_VERSION = "21.47.6"
+TARGET_HOST_MINIMUM_IOS = 17
+STOCK_HOST_BUNDLE_ID = "com.google.ios.youtube"
 NOTICE_FILES = {
     "YTNext-MIT.txt": "LICENSE",
     "Third-Party-Notices.md": "THIRD_PARTY_NOTICES.md",
@@ -50,11 +53,13 @@ def plist_dictionary(data, label):
     return value
 
 
-def inspect_metadata(app, bundle_id, version, build):
+def inspect_metadata(app, bundle_id, host_build):
     require(app.is_dir() and app.suffix == ".app", "Supply an Xcode-built .app directory.")
     require(re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", bundle_id), "Invalid bundle ID.")
-    require(re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version), "Expected a numeric marketing version.")
-    require(re.fullmatch(r"[1-9]\d*(?:\.\d+){0,2}", build), "Expected a numeric build version.")
+    require(bundle_id.casefold() != STOCK_HOST_BUNDLE_ID,
+            "Choose a separate beta bundle ID owned by your development team.")
+    require(re.fullmatch(r"[1-9][0-9]*(?:\.[0-9]+){0,2}", host_build),
+            "Pass the recorded CFBundleVersion of the authorized YouTube build.")
     files = []
     for path in app.rglob("*"):
         require(not path.is_symlink(), "The local beta accepts only bundles without symlinks.")
@@ -66,11 +71,18 @@ def inspect_metadata(app, bundle_id, version, build):
     info = plist_dictionary((app / "Info.plist").read_bytes(), "The host Info.plist")
     expected = {
         "CFBundleIdentifier": bundle_id, "CFBundleDisplayName": "YTNext",
-        "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version,
-        "CFBundleVersion": build, "CFBundleSupportedPlatforms": ["iPhoneOS"],
+        "CFBundlePackageType": "APPL", "CFBundleSupportedPlatforms": ["iPhoneOS"],
     }
     for key, value in expected.items():
         require(info.get(key) == value, f"Set {key} in the host project and rebuild for iPhoneOS.")
+    require(info.get("CFBundleShortVersionString") == TARGET_HOST_VERSION,
+            f"Supply the authorized YouTube {TARGET_HOST_VERSION} build with its original marketing version.")
+    require(info.get("CFBundleVersion") == host_build,
+            "The host CFBundleVersion differs from the recorded authorized build.")
+    minimum_os = info.get("MinimumOSVersion")
+    require(isinstance(minimum_os, str) and re.fullmatch(r"[0-9]{1,2}(?:\.[0-9]{1,2}){0,2}", minimum_os)
+            and int(minimum_os.split(".")[0]) >= TARGET_HOST_MINIMUM_IOS,
+            f"Expected an iPhoneOS deployment target of {TARGET_HOST_MINIMUM_IOS} or later.")
     require(1 in info.get("UIDeviceFamily", []), "Enable iPhone in the host's targeted device family.")
     executable = info.get("CFBundleExecutable", "")
     require(isinstance(executable, str) and re.fullmatch(r"[A-Za-z0-9_.-]+", executable) and executable not in {".", ".."},
@@ -115,8 +127,8 @@ def inspect_profile(entitlements, profile, bundle_id, now):
             "Export an Apple development-signed device build from Xcode.")
 
 
-def inspect_app(app, reference_dylib, bundle_id, version, build):
-    executable, files = inspect_metadata(app, bundle_id, version, build)
+def inspect_app(app, reference_dylib, bundle_id, host_build):
+    executable, files = inspect_metadata(app, bundle_id, host_build)
     dylib = app / "Frameworks" / "YTKACE.dylib"
     code = [path for path in files if is_macho(path)]
     require(executable in code and dylib in code, "Build and embed the YTNext library in Xcode.")
@@ -206,8 +218,7 @@ def main():
     parser.add_argument("--app", type=Path, required=True, help="authorized Xcode-built .app")
     parser.add_argument("--dylib", type=Path, required=True, help="original local YTNext build")
     parser.add_argument("--bundle-id", required=True)
-    parser.add_argument("--version", default="1.0")
-    parser.add_argument("--build", default="1")
+    parser.add_argument("--host-build", required=True, help="recorded original host CFBundleVersion")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--authorized", action="store_true",
                         help="confirm authorization for this exact source, host and local device use")
@@ -220,7 +231,7 @@ def main():
         require(output.parent.is_dir(), "Create a private local output directory first.")
         require(not output.is_relative_to(ROOT), "Save the IPA outside the repository.")
         require(shutil.which("xcrun"), "Install Xcode and select its developer directory.")
-        inspect_app(app, args.dylib.resolve(), args.bundle_id, args.version, args.build)
+        inspect_app(app, args.dylib.resolve(), args.bundle_id, args.host_build)
         write_ipa(app, output)
     except (ValueError, OSError, zipfile.BadZipFile) as error:
         parser.exit(1, f"Beta packaging failed. {error}\n")

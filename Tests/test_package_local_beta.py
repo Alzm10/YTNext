@@ -15,6 +15,7 @@ import package_local_beta as beta
 
 class BetaPackageTests(unittest.TestCase):
     bundle_id = "org.example.fixture.ytnext"
+    fixture_host_build = "1234"
 
     def setUp(self):
         workspace = tempfile.TemporaryDirectory()
@@ -28,8 +29,9 @@ class BetaPackageTests(unittest.TestCase):
             "CFBundleName": "YTNext",
             "CFBundlePackageType": "APPL",
             "CFBundleExecutable": "Fixture",
-            "CFBundleShortVersionString": "1.0",
-            "CFBundleVersion": "1",
+            "CFBundleShortVersionString": "21.47.6",
+            "CFBundleVersion": self.fixture_host_build,
+            "MinimumOSVersion": "17.0",
             "CFBundleSupportedPlatforms": ["iPhoneOS"],
             "UIDeviceFamily": [1, 2],
             "CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon"]}},
@@ -59,7 +61,7 @@ class BetaPackageTests(unittest.TestCase):
         (self.app / "Info.plist").write_bytes(plistlib.dumps(self.info))
 
     def metadata(self):
-        return beta.inspect_metadata(self.app, self.bundle_id, "1.0", "1")
+        return beta.inspect_metadata(self.app, self.bundle_id, self.fixture_host_build)
 
     def verify_profile(self):
         beta.inspect_profile(self.entitlements, self.profile, self.bundle_id, self.now)
@@ -68,6 +70,32 @@ class BetaPackageTests(unittest.TestCase):
         executable, files = self.metadata()
         self.assertEqual(executable, self.app / "Fixture")
         self.assertIn(self.app / "AppIcon@3x.png", files)
+
+    def test_requires_exact_host_version_and_recorded_build(self):
+        self.info["CFBundleShortVersionString"] = "1.0"
+        self.write_info()
+        with self.assertRaisesRegex(ValueError, r"YouTube 21\.47\.6"):
+            self.metadata()
+        self.info["CFBundleShortVersionString"] = "21.47.5"
+        self.write_info()
+        with self.assertRaisesRegex(ValueError, "original marketing version"):
+            self.metadata()
+        self.info["CFBundleShortVersionString"] = "21.47.6"
+        self.info["CFBundleVersion"] = "1"
+        self.write_info()
+        with self.assertRaisesRegex(ValueError, "recorded authorized build"):
+            self.metadata()
+
+    def test_rejects_below_target_deployment_version_and_stock_bundle_id(self):
+        self.info["MinimumOSVersion"] = "16.6"
+        self.write_info()
+        with self.assertRaisesRegex(ValueError, "deployment target"):
+            self.metadata()
+        self.info["MinimumOSVersion"] = "17.0"
+        self.info["CFBundleIdentifier"] = "com.google.ios.youtube"
+        self.write_info()
+        with self.assertRaisesRegex(ValueError, "separate beta bundle ID"):
+            beta.inspect_metadata(self.app, "com.google.ios.youtube", self.fixture_host_build)
 
     def test_rejects_simulator_metadata_and_bundle_id_mismatch(self):
         self.info["CFBundleSupportedPlatforms"] = ["iPhoneSimulator"]
@@ -137,7 +165,7 @@ class BetaPackageTests(unittest.TestCase):
         frameworks = self.app / "Frameworks"
         frameworks.mkdir()
         dylib = frameworks / "YTKACE.dylib"
-        compiler = ["xcrun", "--sdk", "iphoneos", "clang", "-target", "arm64-apple-ios15.0"]
+        compiler = ["xcrun", "--sdk", "iphoneos", "clang", "-target", "arm64-apple-ios17.0"]
         subprocess.run([*compiler, "-dynamiclib", "-Wl,-install_name,@rpath/YTKACE.dylib",
                         str(source), "-o", str(dylib)], check=True)
         subprocess.run([*compiler, str(main), str(dylib), "-Wl,-rpath,@executable_path/Frameworks",
@@ -153,7 +181,7 @@ class BetaPackageTests(unittest.TestCase):
         subprocess.run(["codesign", "--force", "--sign", "-", "--entitlements", str(entitlements),
                         str(self.app)], check=True)
         with self.assertRaisesRegex(ValueError, "Provisioning profile"):
-            beta.inspect_app(self.app, dylib, self.bundle_id, "1.0", "1")
+            beta.inspect_app(self.app, dylib, self.bundle_id, self.fixture_host_build)
         # Exercise ZIP assembly in isolation. The CLI rejects this ad hoc fixture.
         output = self.root / "fixture.ipa"
         beta.write_ipa(self.app, output)
