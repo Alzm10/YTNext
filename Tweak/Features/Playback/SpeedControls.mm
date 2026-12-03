@@ -1,5 +1,6 @@
 #import "../../YTKACE.h"
 #import "../../Runtime/Hooking.h"
+#import "../../Runtime/ModuleRegistry.h"
 #import "../../Runtime/Preferences.h"
 #import "../../UI/Assets.h"
 #import "../../UI/OverlayButtonHost.h"
@@ -99,11 +100,25 @@ static BOOL YTKACERateCeilingRaised(void) {
     return YES;
 }
 
+static id YTKACESpeedObject(id target, NSString *name) {
+    if (target == nil ||
+        !YTNextMethodMatches(NSStringFromClass(object_getClass(target)), name, NO, "@@:")) return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(target, NSSelectorFromString(name));
+}
+
+static void YTKACESavePlayedRate(float rate) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if ([defaults floatForKey:YTKACELastRateKey] != rate) {
+        [defaults setFloat:rate forKey:YTKACELastRateKey];
+    }
+}
+
 static BOOL YTKACEDeliverRate(id target, NSString *name, double rate) {
     SEL selector = NSSelectorFromString(name);
     if (![target respondsToSelector:selector]) return NO;
     NSMethodSignature *signature = [target methodSignatureForSelector:selector];
-    if (signature == nil || signature.numberOfArguments != 3) return NO;
+    if (signature == nil || signature.numberOfArguments != 3 ||
+        strcmp(signature.methodReturnType, @encode(void)) != 0) return NO;
 
     NSInvocation *call = [NSInvocation invocationWithMethodSignature:signature];
     call.target = target;
@@ -205,6 +220,7 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
 @property(nonatomic, weak) UIView *overlay;
 @property(nonatomic, weak) UIButton *valueButton;
 @property(nonatomic, weak) id rateSource;
+- (BOOL)setRate:(double)rate;
 @property(nonatomic, copy) NSString *primedVideo;
 @property(nonatomic, assign) double observedRate;
 @property(nonatomic, readonly) double currentRate;
@@ -275,11 +291,7 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
     }
     for (NSString *name in @[@"eventsDelegate", @"playbackController",
                               @"playerController", @"player"]) {
-        SEL selector = NSSelectorFromString(name);
-        if (![object respondsToSelector:selector]) {
-            continue;
-        }
-        id child = ((id (*)(id, SEL))objc_msgSend)(object, selector);
+        id child = YTKACESpeedObject(object, name);
         if (child == object) {
             continue;
         }
@@ -294,9 +306,7 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
 - (NSString *)identifierForSource:(id)source {
     NSString *resolved = nil;
     for (NSString *probe in @[@"currentVideoID", @"videoID", @"videoId"]) {
-        SEL selector = NSSelectorFromString(probe);
-        if (![source respondsToSelector:selector]) continue;
-        id candidate = ((id (*)(id, SEL))objc_msgSend)(source, selector);
+        id candidate = YTKACESpeedObject(source, probe);
         if (![candidate isKindOfClass:NSString.class]) continue;
         if ([candidate length] == 0) continue;
         resolved = candidate;
@@ -317,8 +327,7 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
     const double playing = [self rateFromObject:source depth:0];
     if (fabs(playing - target) < 0.01) return NO;
 
-    [self setRate:target];
-    return YES;
+    return [self setRate:target];
 }
 
 - (void)preferencesChanged:(NSNotification *)notification {
@@ -353,18 +362,13 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
     }
     self.observedRate = rate;
     if (!YTKACESourceUsesShortsRate(notification.object)) {
-        [NSUserDefaults.standardUserDefaults setFloat:(float)rate
-                                               forKey:YTKACELastRateKey];
+        YTKACESavePlayedRate((float)rate);
     }
     YTKACESetSpeedTitle(self.valueButton, YTKACESpeedText(rate));
 }
 
 - (id)eventsDelegate {
-    SEL selector = NSSelectorFromString(@"eventsDelegate");
-    if ([self.overlay respondsToSelector:selector]) {
-        return ((id (*)(id, SEL))objc_msgSend)(self.overlay, selector);
-    }
-    return nil;
+    return YTKACESpeedObject(self.overlay, @"eventsDelegate");
 }
 
 - (double)currentRate {
@@ -412,11 +416,7 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
     }
     for (NSString *name in @[@"eventsDelegate", @"playbackController",
                               @"playerController"]) {
-        SEL selector = NSSelectorFromString(name);
-        if (![object respondsToSelector:selector]) {
-            continue;
-        }
-        id child = ((id (*)(id, SEL))objc_msgSend)(object, selector);
+        id child = YTKACESpeedObject(object, name);
         if (child == object) {
             continue;
         }
@@ -427,17 +427,19 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
     return NO;
 }
 
-- (void)setRate:(double)rate {
+- (BOOL)setRate:(double)rate {
+    if (!isfinite(rate)) return NO;
     rate = MIN(5.0, MAX(0.25, rate));
-    if (![self applyRate:rate toObject:self.eventsDelegate depth:0]) {
-        [self applyRate:rate toObject:self.rateSource depth:0];
-    }
+    id source = self.rateSource;
+    id delegate = self.eventsDelegate;
+    if (![self applyRate:rate toObject:delegate depth:0] &&
+        (source == delegate || ![self applyRate:rate toObject:source depth:0])) return NO;
     if (!YTKACESourceUsesShortsRate(self.rateSource)) {
-        [NSUserDefaults.standardUserDefaults setFloat:(float)rate
-                                               forKey:YTKACELastRateKey];
+        YTKACESavePlayedRate((float)rate);
     }
     self.observedRate = rate;
     YTKACESetSpeedTitle(self.valueButton, YTKACESpeedText(rate));
+    return YES;
 }
 
 - (void)decrease {

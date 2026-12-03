@@ -946,7 +946,7 @@ willDisplayHeaderView:(UIView *)view
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(stepper,
                                  YTKACEValueLabelAssociation,
-                                 cell,
+                                 cell.textLabel,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [stepper addTarget:self
                     action:@selector(stepperChanged:)
@@ -1177,9 +1177,9 @@ willDisplayHeaderView:(UIView *)view
 
 - (void)stepperChanged:(UIStepper *)sender {
     NSDictionary *item = objc_getAssociatedObject(sender, YTKACEItemAssociation);
-    UITableViewCell *cell = objc_getAssociatedObject(sender, YTKACEValueLabelAssociation);
+    UILabel *label = objc_getAssociatedObject(sender, YTKACEValueLabelAssociation);
     YTNextSetUserSetting(item[@"key"], @(sender.value));
-    cell.textLabel.text = YTKACEStepperText(item, sender.value);
+    label.text = YTKACEStepperText(item, sender.value);
 }
 
 - (void)sliderStepped:(UIButton *)sender {
