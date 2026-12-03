@@ -30,6 +30,16 @@ Sources: [FFmpeg security advisories](https://ffmpeg.org/security.html), [NVD CP
 
 The upstream 8.1.4 xz tarball was verified against its release signature using the published primary key fingerprint `FCF986EA15E6E293A5644F10B4322F04D67658D8`. The verified SHA-256 is `8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac`. The upstream tag peels to `b591b1fc0f69af869a2462963b96ef8aeeb456b6`. Release-branch history includes additional MOV and IAMF fixes. A branch comparison alone does not close individual advisory dispositions.
 
-Run `bash Scripts/qualify-ffmpeg.sh` on the pinned macOS toolchain. CI can also run it through Source validation's `qualify_ffmpeg` input when available, or by pushing a candidate commit containing `[ffmpeg-candidate]`. The job verifies the checksum, rebuilds the four iOS archives in a temporary tree, compares the configure scope to the checked-in libraries and compiles and links YTNext with the rebuilt archives. The checked-in dependency remains 8.1.2 during this experiment. Upgrade eligibility still requires exact security dispositions, owned media regressions and licensing materials.
+Run `bash Scripts/qualify-ffmpeg.sh` on the pinned macOS toolchain. CI can also run it through Source validation's `qualify_ffmpeg` input when available, or by pushing a candidate commit containing `[ffmpeg-candidate]`. The job verifies the checksum, rebuilds the four iOS archives in a temporary tree, compares the configure scope to the checked-in libraries and compiles and links YTNext with the rebuilt archives. The Intel macOS [qualification run](https://github.com/Alzm10/YTNext/actions/runs/46998413852/job/143884030771) passed. FFmpeg reported 8.1.4, the configure scope matched, and all 113 iOS translation units compiled and linked against the replacement archives. The checked-in dependency is still 8.1.2. Remaining upgrade gates include open advisory dispositions, owned media regressions and licensing materials.
 
 [Official release verification and downloads](https://ffmpeg.org/download.html#verify) · [Upstream release comparison](https://github.com/FFmpeg/FFmpeg/compare/n8.1.2...n8.1.4)
+
+### Advisory checks against the 8.1.4 tag
+
+| Advisory | 8.1.4 evidence |
+| --- | --- |
+| CVE-2026-52297 | The official fix `8439e0203744a30d280668fcd086f74ed5001da1` was cherry-picked as `7d612d27aea2ee7d7de291348bd7f02d64b1988b`. The release tag contains the backport. |
+| CVE-2026-107678 | The upstream advisory links [PR 24593](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/24593). That PR includes `969c7eb091989a664cb7bf66a1f02051cc46cb52`, cherry-picked into the release tag as `cf5842c882edf2f7444b537e56a5a95fe2175ebd`. This confirms the referenced stack-exhaustion fix is present. |
+| CVE-2026-96611 | The advisory references `059eb2e853c1f62b8df1b73be9318061a7a21b0b`. The 8.1.4 history has separate HEIF changes. Forward and reverse patch checks against the signed tarball were inconclusive. An equivalent fix for this advisory remains unverified. |
+
+The release-tag checks apply to the 8.1.4 candidate and leave the current 8.1.2 exposure dispositions in place. [Upstream release history](https://github.com/FFmpeg/FFmpeg/compare/n8.1.2...n8.1.4) · [NVD CVE-2026-52297](https://nvd.nist.gov/vuln/detail/CVE-2026-52297) · [NVD CVE-2026-107678](https://nvd.nist.gov/vuln/detail/CVE-2026-107678) · [NVD CVE-2026-96611](https://nvd.nist.gov/vuln/detail/CVE-2026-96611)
