@@ -4,6 +4,7 @@ Beta 2 changes local media’s Now Playing duration updates. It observes the cur
 
 | Item | Recorded value |
 | --- | --- |
+| Source-only milestone tag | `v1.0.0-beta.2` |
 | Enhancement revision | `a08019b1deeb248515d8c56ac1b957488dc360ba` |
 | Native CI | [Run 47032159020](https://github.com/Alzm10/YTNext/actions/runs/47032159020) passed Xcode 26.5 compilation and linking, the pinned Theos check, packaging fixtures, Foundation fixtures, the new duration observer fixture and static analysis |
 | Private cross-build | Debian Clang and LLD 19.1.7, arm64 iPhoneOS, deployment 15.0, Mach-O SDK version 16.4. All 114 source units compiled, and the dylib and Safari extension linked |
@@ -15,4 +16,25 @@ Beta 2 changes local media’s Now Playing duration updates. It observes the cur
 
 Both private IPA checksums passed. The staged Beta 2 app passed checks of its archive integrity, Mach-O load commands and executable contents, per-page signature hashes, and bundle resource seals. The verified Safari extension build is separate from the IPA, which retains Beta 1’s six extensions. SideStore supplies final Apple signing at installation.
 
-Repeat the nine Beta 1 checks after updating. For the changed behavior, import two owned tracks with distinct titles and artwork. Lock the screen, advance from A to B, and verify the title, artwork, elapsed time and scrubber. Switch tracks rapidly and stop while a duration is still loading. Keep the verified Beta 1 IPA and an external backup for [rollback](LOCAL_BETA.md#upgrade-and-rollback). Physical-device and performance results for Beta 2 are pending.
+## Owner-reported physical-device validation
+
+The owner reported 14 passes on iPhone 17 Pro Max with iOS 27.2.1 on December 3, 2026.
+
+| Check | Result |
+| --- | --- |
+| SideStore updated Beta 1 in place | Passed |
+| Initial launch without crashing | Passed |
+| Google account remained signed in | Passed |
+| Previous settings were retained | Passed |
+| YouTube home feed loaded | Passed |
+| Video playback worked | Passed |
+| YTNext settings opened | Passed |
+| System Health opened | Passed |
+| Local media playback worked | Passed |
+| Lock-screen title updated on track change | Passed |
+| Lock-screen artwork updated on track change | Passed |
+| Elapsed time and scrubber updated | Passed |
+| Application closed and relaunched | Passed |
+| Original YTKACE continued working | Passed |
+
+The private IPA and checksum remain available for [rollback](LOCAL_BETA.md#upgrade-and-rollback). The owner verified the local playback case from issue #216 on this build. Device timings, memory, battery and other iOS versions remain unmeasured.
