@@ -17,7 +17,7 @@
 #endif
 
 NSString * const YTKACEVersion = @YTKACE_VERSION_STRING;
-NSString * const YTNextDisplayVersion = @"1.0 development";
+NSString * const YTNextDisplayVersion = @"1.0 RC1";
 
 static NSString *const YTNextRecoveryModuleID = @"settings.recovery";
 static NSString *const YTNextOLEDModuleID = @"appearance.oled";
