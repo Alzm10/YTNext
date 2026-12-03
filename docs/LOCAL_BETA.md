@@ -5,8 +5,8 @@ Beta 1 targets the native **YouTube for iOS 21.47.6** app on arm64 iPhones. YTNe
 ## Authorized host requirements
 
 - Obtain documented Google or applicable rights-holder permission covering the exact 21.47.6 host build, the YTNext integration and the creation, development signing and installation of one private IPA on the test iPhone. Confirm which inherited host integrations, identity changes, assets and network functions are permitted. An installed copy of YouTube or YTKACE and control of an Apple signing account do not confer host modification rights. See [YouTube terms](https://www.youtube.com/t/terms) and the [release gates](../RELEASE_PROCESS.md).
-- Obtain the matching Xcode-buildable host project or an approved integration build from the rights holder. Record its provenance, original `CFBundleVersion` and exact 21.47.6 marketing version. The local packager requires an already integrated Apple development-signed `.app`. Its checks are metadata and signature checks. A matching version string cannot establish provenance or runtime compatibility. Keep the project, binary and authorization record private.
-- The 21.47.6 upstream baseline requires iOS 17 or later. Use a physical iPhone with iOS at least as new as the supplied build's deployment target. The packager expects arm64 iPhoneOS Mach-O files, an iPhone device family, an unencrypted main executable from the approved development build, and standard development provisioning. The initial packaging path excludes nested apps, extensions, symlinks and custom entitlements.
+- Obtain a compatible 21.47.6 development app bundle from an authorized source. Record its provenance, original build number and marketing version. A matching version string cannot establish provenance or runtime compatibility. Keep the app and authorization record private.
+- The 21.47.6 upstream baseline requires iOS 17 or later. Use a physical iPhone with iOS at least as new as the supplied build's deployment target. The binary integration path requires a clean, unencrypted arm64 iPhoneOS .app, sufficient unused Mach-O load-command space, and an existing @executable_path/Frameworks runpath. Nested code is limited to flat iOS frameworks and dylibs. The beta app uses ordinary Apple development provisioning and excludes nested apps, extensions, symlinks and custom entitlements.
 - Keep the MIT, FFmpeg LGPL and third-party notices with the candidate and review approvals for the host artwork and network features. Keep the exact corresponding FFmpeg source, build instructions and verified relink materials for the selected binary before any distribution that requires them. Use the matching dependency version for the IPA. The source kit for 8.1.4 qualifies that candidate and is separate from the checked-in 8.1.2 archives. See the [third-party notices](../THIRD_PARTY_NOTICES.md) and [FFmpeg review](FFMPEG_REVIEW.md).
 
 ## Comparison with YTKACE 1.2.0
@@ -16,17 +16,17 @@ The pinned [YTKACE baseline](https://github.com/Alzm10/YTNext/commit/2e97fd5ed77
 | Area | YTKACE baseline in Git history | Current local beta |
 | --- | --- | --- |
 | Build | Theos built rootless and roothide Debian packages. The IPA workflow reused the dylib from the rootless package. The executable integration used Objective-C runtime hooks. | Pinned Theos builds the same dylib interface directly. CI checks source and owned fixtures. |
-| Input and assembly | A separate GitHub workflow accepted an already decrypted host IPA URL. The legacy repacker changed the executable load commands, copied the library and bundle, changed selected app metadata and repackaged the result. | The rights holder or authorized integrator supplies an already linked, signed app. The packager verifies its existing runpath, dylib, resources, license notices, metadata and signature, then archives it locally. |
+| Input and assembly | A separate GitHub workflow accepted an already decrypted host IPA URL. The legacy repacker changed the executable load commands, copied the library and bundle, changed selected app metadata and repackaged the result. | A local tool integrates a compatible, rights-holder-authorized binary into a fresh app copy. An Apple development signature is applied in a separate step. The packager validates the integrated and signed app before archiving it locally. |
 | Version and identity | The workflow read the host version from its app metadata for the IPA name. The repacker preserved the host versions and bundle ID. | The preflight verifies the original 21.47.6 marketing version and the recorded host build number, with a separate development bundle ID. The YTNext beta label lives in the build record and filename. |
-| Signing | The historical workflow used an intermediate `ldid` signature before a compatible installer signed or launched the app. | Standard Xcode development signing is checked before packaging. SideStore signs again for the target device. |
-| Optional behavior | The repacker removed a migration extension, enabled file sharing and an audio background mode in the plist and could add the Open in YTKACE Safari extension. | Host capabilities come from the authorized build project and are tested individually. The initial app has no extensions. |
+| Signing | The historical workflow used an intermediate `ldid` signature before a compatible installer signed or launched the app. | Apple development signing uses the approved provisioning profile and the matching local Keychain identity. SideStore signs again for the target device. |
+| Optional behavior | The repacker removed a migration extension, enabled file sharing and an audio background mode in the plist and could add the Open in YTKACE Safari extension. | Host capabilities come from the approved build and provisioning and are tested individually. The initial app has no extensions. |
 | Output | The upstream workflow uploaded a bundled IPA as a GitHub Actions artifact. | The IPA and checksum stay local. No proprietary host or installable beta goes into GitHub Actions. |
 
-The remaining integration gap is the approved 21.47.6 build itself. The host's private interfaces and authorized runtime behavior still need device validation. A host requiring Google-owned app groups, keychain groups, extension entitlements or other signing identities falls outside the present beta profile. Sign-in, casting and any extension-dependent feature need separate validation under the approved authorization and signing scope. Some of these features may be unavailable with a distinct application ID. The inherited repack scripts are retained for source history and are outside the supported local beta path.
+The remaining integration gap is the approved 21.47.6 build itself. The host's private interfaces and authorized runtime behavior still need device validation. A host requiring Google-owned app groups, keychain groups, extension entitlements or other signing identities falls outside the present beta profile. Sign-in, casting and any extension-dependent feature need separate validation under the approved authorization and signing scope. Some of these features may be unavailable with a distinct application ID. The new local tool reuses the same load-command editor as the inherited repacker. It keeps the original app untouched and uses the separate Apple development-signing path.
 
-## Build on your Mac
+## 1. Compile the enhancement
 
-Use Xcode 26.5 build 17F42 with iPhoneOS SDK 23F73, Python 3.10 or newer and Git. Install Xcode from [Apple Developer Downloads](https://developer.apple.com/download/all/), open it once and finish first-launch setup. Keep the checkout separate from the private host project. Replace the first variable below with the approved Beta 1 commit once it is recorded.
+Use Xcode 26.5 build 17F42 with iPhoneOS SDK 23F73, Python 3.10 or newer and Git. Install Xcode from [Apple Developer Downloads](https://developer.apple.com/download/all/), open it once and finish first-launch setup. Keep the checkout separate from the private host files. Replace the commit placeholder below with the approved Beta 1 commit once it is recorded.
 
 ```bash
 git clone --branch develop https://github.com/Alzm10/YTNext.git
@@ -56,33 +56,49 @@ shasum -a 256 dist/YTKACE.dylib
 
 Use a fresh toolchain directory for the first build. For repeat builds, verify the pinned checkout and submodule revisions and run the checkout and submodule commands again.
 
-## Integrate and sign the authorized host
+## 2. Integrate the authorized binary
 
-Perform these steps in the private host project before building. Keep the host base and the device provisioning profile on your Mac.
+Use the authorized base as a local .app bundle. An existing app already integrated and development-signed by the authorized provider can go directly to step 4. For the binary path, substitute the exact app path and original build number from your provenance record. Choose a distinct beta identifier owned by your development team.
 
-1. Set the **Display Name** and **Bundle Name** to **YTNext** if covered by the permission. Keep **Version** at **21.47.6** and preserve the recorded **Build** from the authorized host. YTNext **1.0 Beta 1** identifies the enhancement candidate and the resulting IPA. Use a distinct bundle ID controlled by your development team, such as `com.example.ytnext.beta` with your own namespace. Use the same ID for subsequent updates. Add an owned **AppIcon** to the host target's asset catalog.
-2. Link `dist/YTKACE.dylib` in the host's build phases and embed it in **Frameworks** with **Code Sign On Copy**. Confirm the host runpath includes `@executable_path/Frameworks`. Add the entire `Resources/YTKACE.bundle` to **Copy Bundle Resources** as a bundle. Keep its name and contents unchanged.
-3. Create a folder reference named **Licenses** in the private host project, add it to **Copy Bundle Resources**, and put the notices in it using the names below. Keep the matching [FFmpeg source and relink materials](FFMPEG_REVIEW.md#corresponding-source-and-relinking) alongside the build record.
+```bash
+host_app="/absolute/private/path/to/AuthorizedYouTube.app"
+host_build="AUTHORIZED_HOST_BUILD"
+bundle_id="com.example.ytnext.beta"
+beta_app="$private_beta/YTNext.app"
 
-| Repository input | Filename inside `Licenses/` |
-| --- | --- |
-| `LICENSE` | `YTNext-MIT.txt` |
-| `THIRD_PARTY_NOTICES.md` | `Third-Party-Notices.md` |
-| `Vendor/FFmpeg/COPYING.LGPLv2.1` | `FFmpeg-LGPL-2.1.txt` |
-| `Vendor/FFmpeg/COPYING.LGPLv3` | `FFmpeg-LGPL-3.0.txt` |
+python3 Tools/integrate_local_beta.py integrate --authorized \
+  --app "$host_app" --dylib "$PWD/dist/YTKACE.dylib" \
+  --bundle-id "$bundle_id" --host-build "$host_build" --output "$beta_app"
+```
 
-4. In **Signing & Capabilities**, turn on **Automatically manage signing**, pick your Apple development team and select your connected iPhone as the run destination. Build **Product → Build** for arm64 iPhoneOS. Confirm the deployment target is at least iOS 17 and is supported by the test iPhone. Open the built `.app` location from the target’s product in Xcode. This initial packaging path supports a single app with the default development entitlements and default keychain group. Omit optional extensions in the authorized host target. If a capability is essential to the host, verify its provisioning and use the supported Xcode installation path for that host before testing SideStore.
-5. For the quickest Apple signing and launch check, enable Developer Mode on the iPhone if prompted, then choose **Product → Run** with your iPhone selected and an Xcode version that supports its installed iOS. The pinned source toolchain and device support are separate checks. Apple describes registration and automatic signing in [Distributing apps to your development devices](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices).
+The tool preserves the original binary and its version metadata. It adds the dylib, assets, and exact license notices to the new copy. It rejects encrypted Mach-O files, unexpected nested code, an existing tweak, and missing runpath or header space. If the approved binary fails preflight, ask its provider for a compatible build or an already integrated development build. Confirm permission for use of the base's app icon and any localized branding.
 
-## Create and install the private IPA
+## 3. Apply Apple development signing
 
-From the pinned YTNext checkout on your Mac, insert the exact authorized app path, the distinct bundle ID chosen above, and the host build number from its private provenance record.
+Create or obtain an iOS development provisioning profile for the beta app ID, chosen Apple development certificate and registered iPhone. Use the matching Apple Development identity already in your Mac Keychain. Keep provisioning and signing material outside the repository. For Apple setup, see [development provisioning](https://developer.apple.com/help/account/provisioning-profiles/create-a-development-provisioning-profile/) and [Inside Code Signing](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles).
+
+```bash
+security find-identity -v -p codesigning
+profile="/absolute/private/path/to/YTNext.mobileprovision"
+identity="APPLE_DEVELOPMENT_IDENTITY_HASH"
+
+python3 Tools/integrate_local_beta.py sign --authorized \
+  --app "$beta_app" --dylib "$PWD/dist/YTKACE.dylib" \
+  --bundle-id "$bundle_id" --host-build "$host_build" \
+  --profile "$profile" --identity "$identity"
+```
+
+The signing command checks the profile and identity first, then signs nested code and the app copy. It uses the beta app ID and ordinary development entitlements from the approved profile. Features tied to another team's entitlements require an approved compatible build and separate validation.
+
+## 4. Package locally and install through SideStore
+
+Use the signed beta app and the same values from steps 2 and 3.
 
 ```bash
 python3 Tools/package_local_beta.py --authorized \
-  --app "/absolute/path/to/Xcode/Build/Products/Debug-iphoneos/YTNext.app" \
+  --app "$beta_app" \
   --dylib "$PWD/dist/YTKACE.dylib" \
-  --bundle-id "com.example.ytnext.beta" --host-build "AUTHORIZED_HOST_BUILD" \
+  --bundle-id "$bundle_id" --host-build "$host_build" \
   --output "$HOME/YTNext-Private/YTNext-1.0-Beta-1-YouTube-21.47.6.ipa"
 shasum -a 256 "$HOME/YTNext-Private/YTNext-1.0-Beta-1-YouTube-21.47.6.ipa"
 ```
@@ -116,4 +132,4 @@ For rollback, first try reinstalling the prior approved IPA over the test instal
 
 1. Obtain the permission and approved 21.47.6 build input described above. Confirm the scope of the build and installed test. If permission or a usable authorized build is unavailable, the proprietary-host work remains blocked. Owned-fixture validation can continue independently.
 2. Supply the original build number and deployment target from the private build record. Confirm which host integrations the approval covers, including any essential capabilities. Keep the underlying material private.
-3. After the release gates clear, build and sign on the Mac with the authorized Apple team. Run the local packager command. Move the IPA privately to Files and install using the available SideStore slot. Keep the existing YTKACE install. Record successful separate launches and run the checklist.
+3. After the release gates clear, compile and integrate on your Mac, then sign with the authorized Apple team. Run the local packager command. Move the IPA privately to Files and install using the available SideStore slot. Keep the existing YTKACE install. Record successful separate launches and run the checklist.

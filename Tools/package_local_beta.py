@@ -53,11 +53,16 @@ def plist_dictionary(data, label):
     return value
 
 
-def inspect_metadata(app, bundle_id, host_build):
-    require(app.is_dir() and app.suffix == ".app", "Supply an Xcode-built .app directory.")
+def validate_bundle_id(bundle_id):
     require(re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", bundle_id), "Invalid bundle ID.")
     require(bundle_id.casefold() != STOCK_HOST_BUNDLE_ID,
             "Choose a separate beta bundle ID owned by your development team.")
+
+
+def inspect_metadata(app, bundle_id, host_build):
+    require(app.is_dir() and app.suffix == ".app", "Supply a compatible local .app directory.")
+    if bundle_id is not None:
+        validate_bundle_id(bundle_id)
     require(re.fullmatch(r"[1-9][0-9]*(?:\.[0-9]+){0,2}", host_build),
             "Pass the recorded CFBundleVersion of the authorized YouTube build.")
     files = []
@@ -69,12 +74,11 @@ def inspect_metadata(app, bundle_id, host_build):
             files.append(path)
 
     info = plist_dictionary((app / "Info.plist").read_bytes(), "The host Info.plist")
-    expected = {
-        "CFBundleIdentifier": bundle_id, "CFBundleDisplayName": "YTNext",
-        "CFBundlePackageType": "APPL", "CFBundleSupportedPlatforms": ["iPhoneOS"],
-    }
+    expected = {"CFBundlePackageType": "APPL", "CFBundleSupportedPlatforms": ["iPhoneOS"]}
+    if bundle_id is not None:
+        expected.update(CFBundleIdentifier=bundle_id, CFBundleDisplayName="YTNext")
     for key, value in expected.items():
-        require(info.get(key) == value, f"Set {key} in the host project and rebuild for iPhoneOS.")
+        require(info.get(key) == value, f"The supplied iPhoneOS app has unexpected {key} metadata.")
     require(info.get("CFBundleShortVersionString") == TARGET_HOST_VERSION,
             f"Supply the authorized YouTube {TARGET_HOST_VERSION} build with its original marketing version.")
     require(info.get("CFBundleVersion") == host_build,
@@ -127,25 +131,34 @@ def inspect_profile(entitlements, profile, bundle_id, now):
             "Export an Apple development-signed device build from Xcode.")
 
 
-def inspect_app(app, reference_dylib, bundle_id, host_build):
+def inspect_device_code(path):
+    architectures = run("Architecture inspection", "xcrun", "lipo", "-archs", str(path))
+    require(architectures.strip() == b"arm64", f"{path.name} must contain one arm64 device slice.")
+    platform = run("Platform inspection", "xcrun", "vtool", "-show-build", str(path))
+    require(re.search(rb"^\s*platform IOS\s*$", platform, re.M), f"{path.name} must target iPhoneOS.")
+    commands = run("Mach-O inspection", "xcrun", "otool", "-l", str(path))
+    require(not re.search(rb"^\s*cryptid\s+[1-9][0-9]*\s*$", commands, re.M),
+            f"{path.name} is encrypted. Supply a rights-holder-approved development binary.")
+    return commands
+
+
+def inspect_runpath(commands):
+    require(re.search(rb"^\s*path @executable_path/Frameworks \(offset \d+\)", commands, re.M),
+            "The authorized app must already have an @executable_path/Frameworks runpath.")
+
+
+def inspect_integration(app, reference_dylib, bundle_id, host_build):
     executable, files = inspect_metadata(app, bundle_id, host_build)
     dylib = app / "Frameworks" / "YTKACE.dylib"
     code = [path for path in files if is_macho(path)]
-    require(executable in code and dylib in code, "Build and embed the YTNext library in Xcode.")
+    require(executable in code and dylib in code, "Integrate the YTNext library before packaging.")
+    inspect_runpath(inspect_device_code(executable))
     for path in code:
-        architectures = run("Architecture inspection", "xcrun", "lipo", "-archs", str(path))
-        require(architectures.strip() == b"arm64", f"{path.name} must contain one arm64 device slice.")
-        platform = run("Platform inspection", "xcrun", "vtool", "-show-build", str(path))
-        require(re.search(rb"^\s*platform IOS\s*$", platform, re.M),
-                f"{path.name} must target iPhoneOS.")
+        if path != executable:
+            inspect_device_code(path)
     loads = run("Host link inspection", "xcrun", "otool", "-L", str(executable))
     require(any(line.strip().startswith(LOAD_NAME.encode() + b" (") for line in loads.splitlines()),
-            "Link the library in the authorized host project.")
-    commands = run("Host load command inspection", "xcrun", "otool", "-l", str(executable))
-    require(not re.search(rb"^\s*cryptid [1-9]\d*\s*$", commands, re.M),
-            "Build a device app from authorized source in Xcode.")
-    require(re.search(rb"^\s*path @executable_path/Frameworks \(offset \d+\)", commands, re.M),
-            "Set the host runpath to @executable_path/Frameworks.")
+            "Integrate the library into the authorized host app.")
 
     def uuid(path):
         info = run("Library UUID inspection", "xcrun", "dwarfdump", "--uuid", str(path))
@@ -169,13 +182,21 @@ def inspect_app(app, reference_dylib, bundle_id, host_build):
         require(notice.is_file() and notice.read_bytes() == (ROOT / source).read_bytes(),
                 f"Include the exact release notice at Licenses/{filename}.")
 
+    return executable, code
+
+
+def read_profile(path):
+    return plist_dictionary(run("Provisioning profile inspection", "security", "cms", "-D", "-i",
+                                str(path)), "Provisioning profile")
+
+
+def inspect_app(app, reference_dylib, bundle_id, host_build):
+    inspect_integration(app, reference_dylib, bundle_id, host_build)
     run("Bundle signature verification", "codesign", "--verify", "--deep", "--strict", str(app))
     signed_entitlements = run(
         "Signed entitlement inspection", "codesign", "-d", "--entitlements", "-", "--xml", str(app))
     entitlements = plist_dictionary(signed_entitlements, "Signed entitlements")
-    profile = plist_dictionary(run(
-        "Provisioning profile inspection", "security", "cms", "-D", "-i",
-        str(app / "embedded.mobileprovision")), "Provisioning profile")
+    profile = read_profile(app / "embedded.mobileprovision")
     now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     inspect_profile(entitlements, profile, bundle_id, now)
     with tempfile.TemporaryDirectory(prefix="ytnext-cert-") as directory:
@@ -227,6 +248,7 @@ def main():
         parser.error("Use an authorized Mac build and confirm authorization with --authorized.")
     try:
         app = args.app.resolve()
+        require(not app.is_relative_to(ROOT), "Keep the signed host app outside the repository.")
         output = args.output.parent.resolve() / args.output.name
         require(output.parent.is_dir(), "Create a private local output directory first.")
         require(not output.is_relative_to(ROOT), "Save the IPA outside the repository.")

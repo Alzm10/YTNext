@@ -1,8 +1,8 @@
 """Owned fixtures for the local beta packager."""
 import datetime
+import hashlib
 from pathlib import Path
 import plistlib
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,6 +11,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
 import package_local_beta as beta
+import integrate_local_beta as local
 
 
 class BetaPackageTests(unittest.TestCase):
@@ -52,6 +53,7 @@ class BetaPackageTests(unittest.TestCase):
             "ProvisionedDevices": ["owned-fixture-placeholder"],
             "Entitlements": {
                 "application-identifier": "MOCKTEAM.*",
+                "com.apple.developer.team-identifier": "MOCKTEAM",
                 "keychain-access-groups": ["MOCKTEAM.*"],
                 "get-task-allow": True,
             },
@@ -102,6 +104,7 @@ class BetaPackageTests(unittest.TestCase):
         self.write_info()
         with self.assertRaisesRegex(ValueError, "CFBundleSupportedPlatforms"):
             self.metadata()
+        self.info["CFBundleSupportedPlatforms"] = ["iPhoneOS"]
         self.info["CFBundleIdentifier"] = "org.example.other"
         self.write_info()
         with self.assertRaisesRegex(ValueError, "CFBundleIdentifier"):
@@ -156,39 +159,69 @@ class BetaPackageTests(unittest.TestCase):
             beta.write_ipa(self.app, output)
         self.assertEqual(output.read_bytes(), b"existing")
 
+    def test_signing_requires_certificate_and_uses_only_the_beta_app_id(self):
+        certificate = b"owned fixture certificate bytes"
+        identity = hashlib.sha1(certificate).hexdigest()
+        self.profile["DeveloperCertificates"] = [certificate]
+        entitlements = local.signing_entitlements(self.profile, self.bundle_id, identity, self.now)
+        self.assertEqual(entitlements, {
+            "application-identifier": f"MOCKTEAM.{self.bundle_id}",
+            "com.apple.developer.team-identifier": "MOCKTEAM",
+            "get-task-allow": True,
+        })
+        with self.assertRaisesRegex(ValueError, "Apple Development identity"):
+            local.signing_entitlements(self.profile, self.bundle_id, "-", self.now)
+        with self.assertRaisesRegex(ValueError, "does not authorize"):
+            local.signing_entitlements(self.profile, self.bundle_id, "f" * 40, self.now)
+        self.profile["Entitlements"]["application-identifier"] = "MOCKTEAM.org.example.other"
+        with self.assertRaisesRegex(ValueError, "cover the app identifier"):
+            local.signing_entitlements(self.profile, self.bundle_id, identity, self.now)
+
     @unittest.skipUnless(sys.platform == "darwin", "requires Apple signing and packaging tools")
-    def test_native_owned_bundle_archive_and_provisioning_rejection(self):
+    def test_native_owned_binary_integration_signing_and_archive(self):
         source = self.root / "fixture.c"
         source.write_text("int fixture(void) { return 0; }\n")
         main = self.root / "main.c"
-        main.write_text("int fixture(void);\nint main(void) { return fixture(); }\n")
-        frameworks = self.app / "Frameworks"
-        frameworks.mkdir()
-        dylib = frameworks / "YTKACE.dylib"
+        main.write_text("int main(void) { return 0; }\n")
+        dylib = self.root / "YTKACE.dylib"
         compiler = ["xcrun", "--sdk", "iphoneos", "clang", "-target", "arm64-apple-ios17.0"]
         subprocess.run([*compiler, "-dynamiclib", "-Wl,-install_name,@rpath/YTKACE.dylib",
                         str(source), "-o", str(dylib)], check=True)
-        subprocess.run([*compiler, str(main), str(dylib), "-Wl,-rpath,@executable_path/Frameworks",
-                        "-o", str(self.app / "Fixture")], check=True)
-        shutil.copytree(beta.ROOT / "Resources/YTKACE.bundle", self.app / "YTKACE.bundle")
-        licenses = self.app / "Licenses"
-        licenses.mkdir()
-        for name, path in beta.NOTICE_FILES.items():
-            shutil.copyfile(beta.ROOT / path, licenses / name)
-        entitlements = self.root / "fixture-entitlements.plist"
-        entitlements.write_bytes(plistlib.dumps(self.entitlements))
-        subprocess.run(["codesign", "--force", "--sign", "-", str(dylib)], check=True)
-        subprocess.run(["codesign", "--force", "--sign", "-", "--entitlements", str(entitlements),
-                        str(self.app)], check=True)
+        executable = self.app / "Fixture"
+        subprocess.run([*compiler, str(main), "-Wl,-rpath,@executable_path/Frameworks",
+                        "-Wl,-headerpad,0x100", "-o", str(executable)], check=True)
+
+        self.info.update(CFBundleIdentifier="org.example.fixture.base", CFBundleDisplayName="Fixture")
+        self.write_info()
+        original_info = (self.app / "Info.plist").read_bytes()
+        original_executable = executable.read_bytes()
+        self.assertNotIn(beta.LOAD_NAME, local.macho_inject.list_dylibs(original_executable)[0])
+        output_app = self.root / "YTNext.app"
+
+        local.integrate(self.app, dylib, self.bundle_id, self.fixture_host_build, output_app)
+
+        self.assertEqual((self.app / "Info.plist").read_bytes(), original_info)
+        self.assertEqual(executable.read_bytes(), original_executable)
+        integrated_info = (output_app / "Info.plist").read_bytes()
+        integrated_main, code = beta.inspect_integration(
+            output_app, dylib, self.bundle_id, self.fixture_host_build)
+        self.assertEqual(plistlib.loads(integrated_info)["CFBundleVersion"], self.fixture_host_build)
+        self.assertEqual(plistlib.loads(integrated_info)["CFBundleShortVersionString"], "21.47.6")
+        with self.assertRaises(FileExistsError):
+            local.integrate(self.app, dylib, self.bundle_id, self.fixture_host_build, output_app)
+        self.assertEqual((output_app / "Info.plist").read_bytes(), integrated_info)
+        # Use an ad hoc signature only inside this fixture to test codesign and ZIP assembly.
+        components = local.signable_components(output_app, integrated_main, code)
+        local.sign_code(output_app, components, "-", self.entitlements)
         with self.assertRaisesRegex(ValueError, "Provisioning profile"):
-            beta.inspect_app(self.app, dylib, self.bundle_id, self.fixture_host_build)
-        # Exercise ZIP assembly in isolation. The CLI rejects this ad hoc fixture.
+            beta.inspect_app(output_app, dylib, self.bundle_id, self.fixture_host_build)
         output = self.root / "fixture.ipa"
-        beta.write_ipa(self.app, output)
+        beta.write_ipa(output_app, output)
         with zipfile.ZipFile(output) as ipa:
-            self.assertIn("Payload/Fixture.app/Frameworks/YTKACE.dylib", ipa.namelist())
-            self.assertEqual(ipa.read("Payload/Fixture.app/Info.plist"),
-                             (self.app / "Info.plist").read_bytes())
+            self.assertIn("Payload/YTNext.app/Frameworks/YTKACE.dylib", ipa.namelist())
+            self.assertEqual(ipa.read("Payload/YTNext.app/Info.plist"), integrated_info)
+            names = local.macho_inject.list_dylibs(ipa.read("Payload/YTNext.app/Fixture"))
+            self.assertIn(beta.LOAD_NAME, names[0])
 
 
 if __name__ == "__main__":
