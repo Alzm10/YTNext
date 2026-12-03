@@ -41,8 +41,13 @@ def run(label, *command, cwd=None):
     return result.stdout
 
 
-def read_plist(path):
-    return plistlib.loads(path.read_bytes())
+def plist_dictionary(data, label):
+    try:
+        value = plistlib.loads(data)
+    except plistlib.InvalidFileException as error:
+        raise ValueError(f"{label} is unreadable.") from error
+    require(isinstance(value, dict), f"{label} must contain a property-list dictionary.")
+    return value
 
 
 def inspect_metadata(app, bundle_id, version, build):
@@ -58,8 +63,7 @@ def inspect_metadata(app, bundle_id, version, build):
         if path.is_file():
             files.append(path)
 
-    info = read_plist(app / "Info.plist")
-    require(isinstance(info, dict), "The host Info.plist must contain a dictionary.")
+    info = plist_dictionary((app / "Info.plist").read_bytes(), "The host Info.plist")
     expected = {
         "CFBundleIdentifier": bundle_id, "CFBundleDisplayName": "YTNext",
         "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version,
@@ -154,11 +158,12 @@ def inspect_app(app, reference_dylib, bundle_id, version, build):
                 f"Include the exact release notice at Licenses/{filename}.")
 
     run("Bundle signature verification", "codesign", "--verify", "--deep", "--strict", str(app))
-    entitlements = plistlib.loads(run(
-        "Signed entitlement inspection", "codesign", "-d", "--entitlements", "-", str(app)))
-    profile = plistlib.loads(run(
+    signed_entitlements = run(
+        "Signed entitlement inspection", "codesign", "-d", "--entitlements", "-", "--xml", str(app))
+    entitlements = plist_dictionary(signed_entitlements, "Signed entitlements")
+    profile = plist_dictionary(run(
         "Provisioning profile inspection", "security", "cms", "-D", "-i",
-        str(app / "embedded.mobileprovision")))
+        str(app / "embedded.mobileprovision")), "Provisioning profile")
     now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     inspect_profile(entitlements, profile, bundle_id, now)
     with tempfile.TemporaryDirectory(prefix="ytnext-cert-") as directory:
