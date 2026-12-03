@@ -557,6 +557,8 @@ static void YTKACEStoreMode(NSString *field, NSInteger segment, NSInteger mode) 
     self.view.accessibilityIdentifier = @"YTKACEDownloadsRoot";
     self.title = YTKACELocalized(@"Downloads");
     self.metadataCache = [NSCache new];
+    self.metadataCache.countLimit = 128;
+    self.metadataCache.totalCostLimit = 32 * 1024 * 1024;
     self.metadataQueue = [NSOperationQueue new];
     self.metadataQueue.maxConcurrentOperationCount = 3;
     self.metadataQueue.qualityOfService = NSQualityOfServiceUserInitiated;
@@ -741,6 +743,7 @@ referenceSizeForHeaderInSection:(NSInteger)section {
 }
 
 - (void)dealloc {
+    [_metadataQueue cancelAllOperations];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
@@ -1206,12 +1209,10 @@ minimumInteritemSpacingForSectionAtIndex:(NSInteger)section {
     cell.nameLabel.text = url.lastPathComponent.stringByDeletingPathExtension;
     cell.metadataLabel.text = [NSByteCountFormatter stringFromByteCount:size.longLongValue
                                                               countStyle:NSByteCountFormatterCountStyleFile];
-    if (![cell.representedPath isEqualToString:url.path] || [self.metadataCache objectForKey:url.path] == nil) {
-        cell.thumbnailView.image = nil;
-        cell.placeholderView.hidden = NO;
-        cell.resolutionLabel.text = YTKACELocalized(@"Video");
-        cell.durationLabel.text = YTKACELocalized(@"--:--");
-    }
+    cell.thumbnailView.image = nil;
+    cell.placeholderView.hidden = NO;
+    cell.resolutionLabel.text = YTKACELocalized(@"Video");
+    cell.durationLabel.text = YTKACELocalized(@"--:--");
     [cell applyTheme];
     BOOL hasLongPress = NO;
     for (UIGestureRecognizer *recognizer in cell.gestureRecognizers) {
@@ -1302,6 +1303,8 @@ static UIImage *YTKACEDecodedThumbnail(CGImageSourceRef source) {
             @"artwork": @(artwork.length != 0),
             @"size": @(size)
         };
+        CGImageRef pixels = thumbnail.CGImage;
+        NSUInteger cost = pixels == NULL ? 0 : CGImageGetBytesPerRow(pixels) * CGImageGetHeight(pixels);
         dispatch_async(dispatch_get_main_queue(), ^{
             YTKACEDownloadsController *strongSelf = weakSelf;
             if (strongSelf == nil) return;
@@ -1309,7 +1312,8 @@ static UIImage *YTKACEDecodedThumbnail(CGImageSourceRef source) {
             NSNumber *current = nil;
             NSURL *fresh = [NSURL fileURLWithPath:path];
             [fresh getResourceValue:&current forKey:NSURLFileSizeKey error:nil];
-            if (current != nil && current.longLongValue != size) {
+            if (current == nil) return;
+            if (current.longLongValue != size) {
                 for (YTKACEDownloadCell *visible in strongSelf.collectionView.visibleCells) {
                     if ([visible isKindOfClass:YTKACEDownloadCell.class] &&
                         [visible.representedPath isEqualToString:path]) {
@@ -1319,7 +1323,7 @@ static UIImage *YTKACEDecodedThumbnail(CGImageSourceRef source) {
                 }
                 return;
             }
-            [strongSelf.metadataCache setObject:metadata forKey:path];
+            [strongSelf.metadataCache setObject:metadata forKey:path cost:cost];
             for (YTKACEDownloadCell *visible in strongSelf.collectionView.visibleCells) {
                 if ([visible isKindOfClass:YTKACEDownloadCell.class] &&
                     [visible.representedPath isEqualToString:path]) {
