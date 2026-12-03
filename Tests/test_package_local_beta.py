@@ -186,6 +186,28 @@ class BetaPackageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "encrypted"):
                 beta.inspect_device_code(self.app / "Fixture")
 
+    def test_validates_each_universal_device_slice(self):
+        with patch.object(beta, "run", side_effect=[b"arm64 arm64e", b"platform IOS\n", b"cryptid 0\n",
+                                                     b"platform IOS\n", b"cryptid 0\n"]) as call:
+            result = beta.inspect_device_code(self.app / "Fixture")
+            self.assertEqual(set(result), {"arm64", "arm64e"})
+            self.assertEqual([invocation.args[-3] for invocation in call.call_args_list[1:]],
+                             ["arm64", "arm64", "arm64e", "arm64e"])
+
+    def test_rejects_mixed_or_invalid_universal_images(self):
+        checks = [
+            ([b"arm64 x86_64"], "must contain arm64"),
+            ([b"arm64e"], "must contain arm64"),
+            ([b"arm64 arm64e", b"platform IOS\n", b"cryptid 0\n", b"platform IOSSIMULATOR\n"],
+             "arm64e.*iPhoneOS"),
+            ([b"arm64 arm64e", b"platform IOS\n", b"cryptid 0\n", b"platform IOS\n", b"cryptid 1\n"],
+             "arm64e.*encrypted"),
+        ]
+        for outputs, message in checks:
+            with self.subTest(outputs=outputs), patch.object(beta, "run", side_effect=outputs):
+                with self.assertRaisesRegex(ValueError, message):
+                    beta.inspect_device_code(self.app / "Fixture")
+
     def test_metadata_preflight_rejects_extension_bundles(self):
         extensions = self.app / "PlugIns"
         extensions.mkdir()
@@ -246,6 +268,15 @@ class BetaPackageTests(unittest.TestCase):
             source.write_text(f"int fixture(void) {{ return {value}; }}\n")
             subprocess.run([*compiler, "-dynamiclib", f"-Wl,-install_name,{beta.LOAD_NAME}",
                             str(source), "-o", str(target)], check=True)
+        universal = frameworks / "OwnedSupport.dylib"
+        slices = []
+        for arch in ("arm64", "arm64e"):
+            slice_path = self.root / f"OwnedSupport-{arch}.dylib"
+            subprocess.run(["xcrun", "--sdk", "iphoneos", "clang", "-target", f"{arch}-apple-ios17.0",
+                            "-dynamiclib", "-Wl,-install_name,@rpath/OwnedSupport.dylib",
+                            str(source), "-o", str(slice_path)], check=True)
+            slices.append(str(slice_path))
+        subprocess.run(["xcrun", "lipo", "-create", *slices, "-output", str(universal)], check=True)
         main = self.root / "main.c"
         main.write_text("int fixture(void); int main(void) { return fixture(); }\n")
         host = self.app / "Fixture"
@@ -286,6 +317,9 @@ class BetaPackageTests(unittest.TestCase):
         self.assertEqual(checksum, [hashlib.sha256(output.read_bytes()).hexdigest(), output.name])
         with zipfile.ZipFile(output) as ipa:
             prefix = "Payload/YTNext.app/"
+            exported_universal = self.root / "exported-support.dylib"
+            exported_universal.write_bytes(ipa.read(prefix + "Frameworks/OwnedSupport.dylib"))
+            self.assertEqual(set(beta.inspect_device_code(exported_universal)), {"arm64", "arm64e"})
             self.assertFalse(any(name.endswith(".mobileprovision") for name in ipa.namelist()))
             self.assertEqual(local.macho_inject.list_dylibs(ipa.read(prefix + "Fixture")), original_loads)
             info = plistlib.loads(ipa.read(prefix + "Info.plist"))

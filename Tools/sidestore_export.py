@@ -90,10 +90,11 @@ def prepare(app, reference_dylib, target_id, host_build):
     inspect_entitlements(executable, original_id)
     for path, binary, _, identifier, _ in extensions:
         inspect_entitlements(binary, identifier)
-    beta.inspect_device_code(reference_dylib)
-    names = beta.run("YTNext install name inspection", "xcrun", "otool", "-D", str(reference_dylib))
-    beta.require(beta.LOAD_NAME.encode() in names.splitlines(),
-                 f"The compiled enhancement must have install name {beta.LOAD_NAME}.")
+    for arch in beta.inspect_device_code(reference_dylib):
+        names = beta.run("YTNext install name inspection", "xcrun", "otool", "-arch", arch, "-D",
+                         str(reference_dylib))
+        beta.require(beta.LOAD_NAME.encode() in names.splitlines(),
+                     f"The {arch} enhancement must have install name {beta.LOAD_NAME}.")
 
     bundles = [app, *(item[0] for item in extensions)]
     allowed_profiles = {bundle / "embedded.mobileprovision" for bundle in bundles}

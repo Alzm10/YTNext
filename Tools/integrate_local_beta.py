@@ -36,11 +36,11 @@ def integrate(app, reference_dylib, bundle_id, host_build, output):
                          for names in macho_inject.list_dylibs(image) for name in names),
                  "The base already loads a YTKACE library. Supply a clean authorized base.")
     rewritten = macho_inject.rewrite(image, add_load=beta.LOAD_NAME)
-    item, = macho_inject.slices(image)
-    _, old_size = macho_inject.header(image, item)
-    _, new_size = macho_inject.header(rewritten, item)
-    beta.require(not any(image[item.offset + 32 + old_size : item.offset + 32 + new_size]),
-                 "The load-command padding contains data. The base needs authorized relinking.")
+    for item in macho_inject.slices(image):
+        _, old_size = macho_inject.header(image, item)
+        _, new_size = macho_inject.header(rewritten, item)
+        beta.require(not any(image[item.offset + 32 + old_size : item.offset + 32 + new_size]),
+                     "The load-command padding contains data. The base needs authorized relinking.")
 
     beta.require(output.suffix == ".app" and not output.is_relative_to(app),
                  "Choose a new .app path outside the input bundle.")

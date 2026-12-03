@@ -144,19 +144,27 @@ def inspect_profile(entitlements, profile, bundle_id, now):
 
 
 def inspect_device_code(path):
-    architectures = run("Architecture inspection", "xcrun", "lipo", "-archs", str(path))
-    require(architectures.strip() == b"arm64", f"{path.name} must contain one arm64 device slice.")
-    platform = run("Platform inspection", "xcrun", "vtool", "-show-build", str(path))
-    require(re.search(rb"^\s*platform IOS\s*$", platform, re.M), f"{path.name} must target iPhoneOS.")
-    commands = run("Mach-O inspection", "xcrun", "otool", "-l", str(path))
-    require(not re.search(rb"^\s*cryptid\s+[1-9][0-9]*\s*$", commands, re.M),
-            f"{path.name} is encrypted. Supply a rights-holder-approved development binary.")
+    listed = run("Architecture inspection", "xcrun", "lipo", "-archs", str(path))
+    architectures = listed.decode("ascii", errors="replace").split()
+    require("arm64" in architectures and set(architectures) <= {"arm64", "arm64e"}
+            and len(architectures) == len(set(architectures)),
+            f"{path.name} must contain arm64 and may also contain arm64e.")
+    commands = {}
+    for arch in architectures:
+        platform = run("Platform inspection", "xcrun", "vtool", "-arch", arch, "-show-build", str(path))
+        require(re.search(rb"^\s*platform IOS\s*$", platform, re.M),
+                f"{path.name} ({arch}) must target iPhoneOS.")
+        slice_commands = run("Mach-O inspection", "xcrun", "otool", "-arch", arch, "-l", str(path))
+        require(not re.search(rb"^\s*cryptid\s+[1-9][0-9]*\s*$", slice_commands, re.M),
+                f"{path.name} ({arch}) is encrypted. Supply a rights-holder-approved development binary.")
+        commands[arch] = slice_commands
     return commands
 
 
 def inspect_runpath(commands):
-    require(re.search(rb"^\s*path @executable_path/Frameworks \(offset \d+\)", commands, re.M),
-            "The authorized app must already have an @executable_path/Frameworks runpath.")
+    for arch, slice_commands in commands.items():
+        require(re.search(rb"^\s*path @executable_path/Frameworks \(offset \d+\)", slice_commands, re.M),
+                f"The authorized app must already have an @executable_path/Frameworks runpath on {arch}.")
 
 
 def signable_components(app, executable, code):
@@ -184,13 +192,15 @@ def inspect_linked_host(app, executable, files):
     dylib = app / "Frameworks" / "YTKACE.dylib"
     code = [path for path in files if is_macho(path)]
     require(executable in code and dylib in code, "Integrate the YTNext library before packaging.")
-    inspect_runpath(inspect_device_code(executable))
+    main_commands = inspect_device_code(executable)
+    inspect_runpath(main_commands)
     for path in code:
         if path != executable:
             inspect_device_code(path)
-    loads = run("Host link inspection", "xcrun", "otool", "-L", str(executable))
-    require(any(line.strip().startswith(LOAD_NAME.encode() + b" (") for line in loads.splitlines()),
-            "Integrate the library into the authorized host app.")
+    for arch in main_commands:
+        loads = run("Host link inspection", "xcrun", "otool", "-arch", arch, "-L", str(executable))
+        require(any(line.strip().startswith(LOAD_NAME.encode() + b" (") for line in loads.splitlines()),
+                f"Integrate the library into the {arch} slice of the authorized host app.")
 
     return code
 
