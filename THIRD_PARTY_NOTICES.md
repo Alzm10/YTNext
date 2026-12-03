@@ -4,11 +4,11 @@ YTNext is based on YTKACE v1.2.0 by itzzace and contributors. The original MIT c
 
 ## FFmpeg
 
-The checked-in YTNext build statically links FFmpeg 8.1.2 for local media processing. It is built from the official release tarball by `Scripts/build-ffmpeg.sh`, without `--enable-gpl` and without `--enable-nonfree`, so the result is LGPL only. Licence texts ship in the repository at `Vendor/FFmpeg/COPYING.LGPLv2.1` and `COPYING.LGPLv3`. See https://ffmpeg.org/legal.html.
+The checked-in YTNext build statically links FFmpeg 8.1.2 for local media processing. It is built from the official release tarball by `Scripts/build-ffmpeg.sh`, without `--enable-gpl` and without `--enable-nonfree`, so the result is LGPL only. Licence texts ship in the repository at `Vendor/FFmpeg/COPYING.LGPLv2.1` and `COPYING.LGPLv3`. See https://ffmpeg.org/legal.html. For the 8.1.4 candidate, the [relink source packager](docs/FFMPEG_REVIEW.md#corresponding-source-and-relinking) prepares the verified upstream archive and matching YTNext build inputs.
 
 ## SponsorBlock and DeArrow
 
-SponsorBlock and DeArrow community data is provided by the SponsorBlock service under CC BY-NC-SA 4.0. See [SponsorBlock's database and API license](https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License) and the [DeArrow project](https://dearrow.ajay.app/). Verify terms and attribution for any use or redistribution of DeArrow thumbnails and derived data separately. YTNext uses an SF Symbol in settings for SponsorBlock and no longer bundles the inherited shield image. See [asset provenance](docs/ASSET_PROVENANCE.md).
+SponsorBlock and DeArrow community data is provided by Ajay Ramachandran and contributors through the SponsorBlock service under CC BY-NC-SA 4.0. See [SponsorBlock's database and API license](https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License) and the [DeArrow project](https://dearrow.ajay.app/). Verify terms and attribution for any use or redistribution of DeArrow thumbnails and derived data separately. YTNext uses an SF Symbol in settings for SponsorBlock and no longer bundles the inherited shield image. See [asset provenance](docs/ASSET_PROVENANCE.md).
 
 ## AiSList
 

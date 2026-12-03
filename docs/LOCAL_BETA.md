@@ -40,7 +40,7 @@ Perform these steps in the private host project before building. Keep the host b
 
 1. Set the **Display Name** and **Bundle Name** to **YTNext**, **Version** to **1.0** and **Build** to **1**. Use a distinct bundle ID controlled by your development team, such as `com.example.ytnext.beta` with your own namespace. Use the same ID for subsequent updates. Add an owned **AppIcon** to the host target's asset catalog.
 2. Link `dist/YTKACE.dylib` in the host's build phases and embed it in **Frameworks** with **Code Sign On Copy**. Confirm the host runpath includes `@executable_path/Frameworks`. Add the entire `Resources/YTKACE.bundle` to **Copy Bundle Resources** as a bundle. Keep its name and contents unchanged.
-3. Create a folder reference named **Licenses** in the private host project, add it to **Copy Bundle Resources**, and put the notices in it using the names below. Keep the matching [FFmpeg source and relink materials](../THIRD_PARTY_NOTICES.md#ytnext-distribution-review) alongside the build record.
+3. Create a folder reference named **Licenses** in the private host project, add it to **Copy Bundle Resources**, and put the notices in it using the names below. Keep the matching [FFmpeg source and relink materials](FFMPEG_REVIEW.md#corresponding-source-and-relinking) alongside the build record.
 
 | Repository input | Filename inside `Licenses/` |
 | --- | --- |

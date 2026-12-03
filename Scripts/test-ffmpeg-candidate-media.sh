@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/Scripts/ffmpeg-common-options.sh"
-version=8.1.4
-pin=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+source "$ROOT/Scripts/ffmpeg-release.sh"
+version="$ffmpeg_candidate_version"
 workspace="$(mktemp -d)"
 trap 'rm -rf "$workspace"' EXIT
 archive="$workspace/ffmpeg.tar.xz"
@@ -14,10 +14,7 @@ else
     curl --fail --silent --show-error --location --proto '=https' --retry 2 --max-time 180 \
         "https://ffmpeg.org/releases/ffmpeg-$version.tar.xz" -o "$archive"
 fi
-[[ "$(shasum -a 256 "$archive" | cut -d' ' -f1)" == "$pin" ]] || {
-    echo "FFmpeg candidate source digest mismatch." >&2
-    exit 1
-}
+ffmpeg_check_archive "$archive" "$ffmpeg_candidate_sha256"
 tar -xf "$archive" -C "$workspace"
 cd "$workspace/ffmpeg-$version"
 ./configure "${ffmpeg_common_options[@]}" --disable-x86asm --disable-videotoolbox \

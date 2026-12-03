@@ -2,8 +2,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION=8.1.4
-SHA256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+source "$ROOT/Scripts/ffmpeg-release.sh"
+VERSION="$ffmpeg_candidate_version"
+SHA256="$ffmpeg_candidate_sha256"
 : "${DEVELOPER_DIR:=/Applications/Xcode_26.5.app/Contents/Developer}"
 export DEVELOPER_DIR
 
@@ -22,8 +23,7 @@ trap 'rm -rf "$workspace"' EXIT
 source="$workspace/source"
 mkdir -p "$source"
 git -C "$ROOT" archive HEAD | tar -xf - -C "$source"
-path="$source/.build/ffmpeg/ffmpeg-$VERSION.tar.xz"
-mkdir -p "$(dirname "$path")"
+path="$workspace/ffmpeg-$VERSION.tar.xz"
 if [[ -n "${FFMPEG_SOURCE_ARCHIVE:-}" ]]; then
     cp "$FFMPEG_SOURCE_ARCHIVE" "$path"
 else
@@ -31,12 +31,18 @@ else
         "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz" -o "$path"
 fi
 
+bash "$ROOT/Scripts/prepare-ffmpeg-relink-sources.sh" "$path" "$workspace/relink.tar.gz"
+tar -xzf "$workspace/relink.tar.gz" -C "$workspace"
+relink_source="$workspace/relink/yt-next-source"
+mkdir -p "$relink_source/.build/ffmpeg"
+cp "$workspace/relink/ffmpeg-$VERSION.tar.xz" "$relink_source/.build/ffmpeg/"
+
 python3 "$source/Tools/ffmpeg_build_scope.py" > "$workspace/current.json"
 THEOS="$workspace/empty-toolchain" SDK="$(xcrun --sdk iphoneos --show-sdk-path)" JOBS=4 \
     FFMPEG_VERSION="$VERSION" FFMPEG_SHA256="$SHA256" FFMPEG_MIN_IOS=15.0 \
-    bash "$source/Scripts/build-ffmpeg.sh"
-python3 "$source/Tools/ffmpeg_build_scope.py" > "$workspace/candidate.json"
-python3 - "$source" "$VERSION" "$workspace/current.json" "$workspace/candidate.json" <<'PY'
+    bash "$relink_source/Scripts/build-ffmpeg.sh"
+python3 "$relink_source/Tools/ffmpeg_build_scope.py" > "$workspace/candidate.json"
+python3 - "$relink_source" "$VERSION" "$workspace/current.json" "$workspace/candidate.json" <<'PY'
 import json
 from pathlib import Path
 import re
@@ -60,6 +66,8 @@ for name, members in candidate_scope["archive_members"].items():
     print(f"{name}: {len(new - old)} members added, {len(old - new)} removed")
 PY
 
-python3 "$source/Tools/compile_ios_sources.py"
+python3 "$relink_source/Tools/compile_ios_sources.py"
+rm -rf "$source/Vendor/FFmpeg"
+cp -R "$relink_source/Vendor/FFmpeg" "$source/Vendor/"
 bash "$source/Scripts/verify-theos-build.sh" "$source"
 echo "FFmpeg $VERSION built and linked against the YTNext iOS sources in a temporary checkout."

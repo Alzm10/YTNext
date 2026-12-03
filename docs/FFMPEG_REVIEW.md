@@ -59,3 +59,15 @@ These three dispositions are based on upstream release ancestry and source. The 
 ### Owned media regression
 
 Run `bash Scripts/test-ffmpeg-candidate-media.sh` with a C compiler, Make, and an FFmpeg CLI with H.264 and AV1 encoding via libx264 and libaom. The CLI generates temporary test patterns, a tone and caption text. The test binary links the checksum-verified 8.1.4 libraries and checks MP4 import and software H.264 decoding, H.264/AAC remux with timestamp and packet preservation, JPEG decode and RGB artwork scaling, Matroska subtitle text and timing, and AVIF dimensions and packet access. All four groups passed on Linux. The test uses shared iOS component options with Apple hardware options disabled. VideoToolbox encode/decode, UIKit media import and on-device playback still require an authorized device.
+
+### Corresponding source and relinking
+
+Use a clean checkout at the revision being reviewed. Supply the verified, unmodified 8.1.4 release tarball.
+
+```bash
+bash Scripts/prepare-ffmpeg-relink-sources.sh \
+  /absolute/path/to/ffmpeg-8.1.4.tar.xz \
+  /absolute/private/path/YTNext-FFmpeg-8.1.4-relink.tar.gz
+```
+
+The archive retains the FFmpeg source tarball, pinned build instructions, exact YTNext module sources and license notices. The qualification job builds all four libraries and performs strict iOS linking from the unpacked source materials. It contains no proprietary host, signing material or prebuilt archives. Pair it with the exact released build and any additional authorized source or linkable objects needed for that combination. Verify a recipient can actually relink and sign the result before distributing a binary. See [FFmpeg legal guidance](https://ffmpeg.org/legal.html) and [LGPL 2.1 section 6](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html).

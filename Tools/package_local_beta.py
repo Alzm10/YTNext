@@ -35,8 +35,8 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def run(label, *command):
-    result = subprocess.run(command, capture_output=True, check=False)
+def run(label, *command, cwd=None):
+    result = subprocess.run(command, cwd=cwd, capture_output=True, check=False)
     require(result.returncode == 0, f"{label} failed. Check the authorized Xcode build locally.")
     return result.stdout
 
@@ -161,6 +161,12 @@ def inspect_app(app, reference_dylib, bundle_id, version, build):
         str(app / "embedded.mobileprovision")))
     now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     inspect_profile(entitlements, profile, bundle_id, now)
+    with tempfile.TemporaryDirectory(prefix="ytnext-cert-") as directory:
+        run("Signing certificate inspection", "codesign", "-d", "--extract-certificates",
+            str(app), cwd=directory)
+        leaf = Path(directory) / "codesign0"
+        require(leaf.is_file() and leaf.read_bytes() in profile.get("DeveloperCertificates", []),
+                "The signing certificate is absent from the development provisioning profile.")
 
 
 def write_ipa(app, output):
