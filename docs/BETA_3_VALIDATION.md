@@ -4,6 +4,7 @@ Beta 3 shares active artwork across local player views, reduces mini-player UI w
 
 | Item | Recorded value |
 | --- | --- |
+| Source-only milestone tag | `v1.0.0-beta.3` |
 | Enhancement revision | `75aae9a59dbefc530a9a12681da899b484807b08` |
 | Source-only CI | [Run 47091747307](https://github.com/Alzm10/YTNext/actions/runs/47091747307) passed portable, supply-chain, baseline and candidate Xcode compile and link, Theos, owned packaging and Foundation fixtures, and static analysis |
 | Private cross-build | Debian Clang and LLD 19.1.7, arm64 iPhoneOS, deployment target 15.0, Mach-O SDK version 16.4. All 115 iPhoneOS source units compiled and both targets linked |
@@ -27,4 +28,30 @@ The owned macOS fixture recorded one background artwork read across 100 requests
 4. During local playback, minimize, rotate, lock, and background the app. Confirm playback and lock-screen controls continue where supported, and that the mini-player resumes position and progress updates when you return. Check PiP if available.
 5. If a check regresses, preserve the external backup and use the [verified Beta 2 rollback IPA](BETA_2_VALIDATION.md). Follow the [rollback procedure](LOCAL_BETA.md#upgrade-and-rollback).
 
-The Beta 3 device pass is pending. Compare startup time, main-thread time, memory and power against Beta 2 on the same device and media before reporting any device performance improvement.
+## Owner-reported physical-device validation
+
+The owner reported 19 passes on iPhone 17 Pro Max with iOS 27.2.1 on December 3, 2026.
+
+| Check | Result |
+| --- | --- |
+| SideStore updated Beta 2 in place | Passed |
+| YTNext launched without crashing | Passed |
+| Google account stayed signed in | Passed |
+| Previous settings were retained | Passed |
+| YouTube home feed loaded | Passed |
+| YouTube video playback worked | Passed |
+| YTNext settings opened | Passed |
+| System Health opened | Passed |
+| Local media playback worked | Passed |
+| Rapid track switching worked | Passed |
+| Artwork matched the current track | Passed |
+| Lock-screen metadata updated | Passed |
+| Local seeks worked | Passed |
+| Seeking then stopping did not restart playback | Passed |
+| Mini-player worked | Passed |
+| Locking and unlocking during playback worked | Passed |
+| Returning from background worked | Passed |
+| Closing and relaunching worked | Passed |
+| Original YTKACE continued working | Passed |
+
+The verified private Beta 3 IPA and checksum remain available for [rollback](LOCAL_BETA.md#upgrade-and-rollback). Device timing, memory, power and additional device configurations remain unmeasured.
