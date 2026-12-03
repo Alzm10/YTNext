@@ -163,7 +163,7 @@ static NSString *YTKACESpeedText(double rate) {
     return [NSString stringWithFormat:@"%.2fx", rate];
 }
 
-UIImage *YTKACESpeedButtonImage(BOOL plus) {
+static UIImage *YTKACERenderSpeedButtonImage(BOOL plus) {
     CGSize size = CGSizeMake(22.0, 22.0);
     UIGraphicsBeginImageContextWithOptions(size, NO, 0.0);
     CGContextRef context = UIGraphicsGetCurrentContext();
@@ -180,6 +180,14 @@ UIImage *YTKACESpeedButtonImage(BOOL plus) {
     UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     return [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+}
+
+UIImage *YTKACESpeedButtonImage(BOOL plus) {
+    static UIImage *images[2];
+    static dispatch_once_t tokens[2];
+    NSUInteger index = plus ? 1 : 0;
+    dispatch_once(&tokens[index], ^{ images[index] = YTKACERenderSpeedButtonImage(plus); });
+    return images[index];
 }
 
 // System buttons crossfade title changes, which made fast +/- taps feel laggy.

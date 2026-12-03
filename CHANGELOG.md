@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add opt-in timestamp bookmarks with notes, per-video browsing, deletion, and checked seeking.
+- Build the settings search index lazily and reuse ranked results across the custom settings display.
+- Validate host seek signatures for tap and chapter controls. Reuse speed button images and queue startup log cleanup.
+
 - Share one background artwork load across Now Playing and both active local player views.
 - Suspend the mini-player refresh timer in the background and skip layout writes when its frame is unchanged.
 - Detach local playback time observers on stop and discard seek and repeat callbacks for replaced items.

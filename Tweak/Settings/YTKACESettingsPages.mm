@@ -1,3 +1,4 @@
+#import "../Features/Playback/VideoBookmarks.h"
 #import "YTKACESettingsPages.h"
 #import "YTNextRecoveryController.h"
 #import "YTKACEDownloadsController.h"
@@ -1846,6 +1847,8 @@ static NSDictionary *YTKACEPlayerDefinition(void) {
             YTKACEPicker(@"Quality Button Style", @"YTKACE.Preference.Player.QualityButtonStyle",
                          @[@"Standard", @"Compact"], @[@0, @1], 0, @"", @""),
             YTKACEToggle(@"Sleep Timer Button", YTKACESleepTimerKey, @"", @""),
+            YTKACEToggleDetail(@"Timestamp Bookmarks", @"Add a button to save positions in the current video.",
+                               YTNextVideoBookmarksKey),
             YTKACEToggle(@"Speed Button", YTKACESpeedKey, @"", @""),
             YTKACEPickerDetail(@"Speed Button Style",
                 @"Speed Menu shows the current speed and opens YouTube's speed menu with speeds up to 5x.",

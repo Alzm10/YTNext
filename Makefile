@@ -8,6 +8,7 @@ LIBRARY_NAME = YTKACE
 
 YTKACE_FILES = \
 	Tweak/Entry.mm \
+	Tweak/Product/YTNextBookmarkStore.m \
 	Tweak/Runtime/Hooking.mm \
 	Tweak/Runtime/ModuleRegistry.m \
 	Tweak/Runtime/Availability.mm \
@@ -65,6 +66,8 @@ YTKACE_FILES = \
 	Tweak/Features/Playback/TranscriptExport.mm \
 	Tweak/Features/Playback/SleepTimerControls.mm \
 	Tweak/Features/Playback/EndTime.mm \
+	Tweak/Features/Playback/VideoBookmarks.mm \
+	Tweak/Features/Playback/PlayerTimeline.m \
 	Tweak/Features/Playback/DoubleTapHooks.mm \
 	Tweak/Features/Playback/VideoZoom.mm \
 	Tweak/Features/Playback/ProgressBarStyle.mm \
@@ -116,6 +119,7 @@ YTKACE_FILES = \
 	Tweak/Settings/NativeSettingsEntry.mm \
 	Tweak/Settings/YTKACERootOptionsController.mm \
 	Tweak/Settings/YTKACESettingsPages.mm \
+	Tweak/Settings/SettingsSearchSession.m \
 	Tweak/Settings/YTKACESettingsSearch.mm \
 	Tweak/Settings/YTKACETabEditorController.mm \
 	Tweak/Settings/YTKACEActionBarLayoutView.mm \

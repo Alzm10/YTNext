@@ -1,3 +1,4 @@
+#import "../Features/Playback/VideoBookmarks.h"
 #import "OverlayButtonLayout.h"
 #import "../Runtime/Preferences.h"
 
@@ -21,6 +22,8 @@ NSArray<NSDictionary *> *YTKACEOverlayButtonCatalog(void) {
           @"key": @"YTKACE.Preference.SponsorBlock.OverlayButton"},
         @{@"id": @"sleeptimer", @"title": @"Sleep Timer", @"symbol": @"moon.zzz", @"key": YTKACESleepTimerKey},
         @{@"id": @"pip", @"title": @"Picture in Picture", @"symbol": @"pip", @"key": YTKACEPiPKey},
+        @{@"id": @"bookmarks", @"title": @"Timestamp Bookmarks", @"symbol": @"bookmark",
+          @"key": YTNextVideoBookmarksKey},
         @{@"id": @"transcript", @"title": @"Transcript", @"symbol": @"doc.plaintext",
           @"key": @"YTKACE.Preference.Playback.Transcript"},
         @{@"id": @"downloads", @"title": @"Download", @"symbol": @"arrow.down.circle"}

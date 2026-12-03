@@ -162,6 +162,15 @@ jobs:
             -framework Foundation Tests/test_playback_artwork.m \
             Tweak/Features/Downloads/PlaybackArtworkLoader.m -o "$fixture_dir/test-playback-artwork"
           "$fixture_dir/test-playback-artwork"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation Tests/test_player_timeline.m \
+            Tweak/Features/Playback/PlayerTimeline.m Tweak/Runtime/ModuleRegistry.m \
+            -o "$fixture_dir/test-player-timeline"
+          "$fixture_dir/test-player-timeline"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation Tests/test_settings_search_session.m \
+            Tweak/Settings/SettingsSearchSession.m -o "$fixture_dir/test-settings-search-session"
+          "$fixture_dir/test-settings-search-session"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:

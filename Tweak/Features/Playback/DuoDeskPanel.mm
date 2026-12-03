@@ -1,3 +1,4 @@
+#import "PlayerTimeline.h"
 // Laptop posture on the iPhone Duo: below the crease, a grid of glass tiles
 // replaces YouTube's controls, the way Netflix's Duo app does. The panel stays
 // up while the posture lasts; YouTube's own controls overlay, progress bar and
@@ -723,11 +724,7 @@ static UIVisualEffectView *YTKACEPanelGlass(void) {
 
 // Seeks YouTube's player to `time` seconds. NO where it can't.
 - (BOOL)seekTo:(double)time {
-    id controller = [self controller];
-    SEL seek = NSSelectorFromString(@"seekToTime:");
-    if (![controller respondsToSelector:seek]) return NO;
-    ((void (*)(id, SEL, double))objc_msgSend)(controller, seek, time);
-    return YES;
+    return YTNextSeekPlayer([self controller], time, NO);
 }
 
 - (void)seekToChapter:(NSUInteger)index {

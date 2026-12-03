@@ -1,3 +1,4 @@
+#import "Features/Playback/VideoBookmarks.h"
 #import "YTKACE.h"
 #import "Features/Downloads/SABRDownloader.h"
 #import "Features/Downloads/BackupRestoreTransaction.h"
@@ -72,6 +73,7 @@ static void YTKACEInstallModules(YTNextModuleRegistry *registry) {
     YTKACEInstallCaptionHooks();
     YTKACEInstallAirPlayCaptionHooks();
     YTKACEInstallTranscriptHooks();
+    YTNextInstallVideoBookmarks();
     YTKACEInstallSleepTimerHooks();
     YTKACEInstallPiPHooks();
     YTKACEInstallPlaybackFixHooks();
@@ -122,7 +124,7 @@ static void YTNextCompleteStartup(void) {
         [registry initializeModule:YTNextOLEDModuleID];
         return;
     }
-    YTKACEClearDownloadLog();
+    YTKACEQueueStartupDownloadLogReset();
     YTKACEPerformStartupMaintenance();
     YTKACEScheduleFirstLaunch();
     YTKACEInstallModules(registry);

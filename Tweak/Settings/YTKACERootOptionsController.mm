@@ -232,6 +232,7 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
 @property(nonatomic, strong) UITextField *searchField;
 @property(nonatomic, strong) UIView *searchPill;
 @property(nonatomic, strong) NSArray<NSDictionary *> *searchResults;
+@property(nonatomic, strong) YTNextSettingsSearchSession *searchSession;
 @property(nonatomic, strong) UIViewController *searchChild;
 @end
 
@@ -243,6 +244,9 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.searchSession = YTKACEMakeSettingsSearchSession();
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(searchPreferencesChanged:)
+        name:YTKACEPreferencesDidChangeNotification object:nil];
     self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds
                                                   style:UITableViewStyleGrouped];
     self.tableView.dataSource = self;
@@ -298,6 +302,7 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
     YTKACEApplyAppearance(self);
     self.tableView.backgroundColor = YTKACERootBackground();
     self.settingsHeader.backgroundColor = YTKACERootBackground();
+    if (self.searchResults != nil) [self searchTextChanged:self.searchField];
     [self.tableView reloadData];
     [self.view setNeedsLayout];
     [self.view layoutIfNeeded];
@@ -477,10 +482,16 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
     return ![touch.view isDescendantOfView:self.searchPill];
 }
 
+- (void)searchPreferencesChanged:(NSNotification *)notification {
+    (void)notification;
+    [self.searchSession invalidate];
+}
+
 - (void)searchTextChanged:(UITextField *)field {
     NSString *query = [field.text stringByTrimmingCharactersInSet:
-        NSCharacterSet.whitespaceCharacterSet];
+        NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (query.length == 0) {
+        [self.searchSession invalidate];
         self.searchResults = nil;
         [self.searchChild willMoveToParentViewController:nil];
         [self.searchChild.view removeFromSuperview];
@@ -490,9 +501,9 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
         [self.tableView reloadData];
         return;
     }
-    self.searchResults = YTKACEFilterSettings(query);
+    self.searchResults = [self.searchSession matchesForQuery:query];
     NSArray<NSString *> *titles = @[];
-    NSArray *sections = YTKACESearchResultSections(query, &titles);
+    NSArray *sections = YTKACESearchResultSections(self.searchResults, &titles);
     if (self.searchChild == nil) {
         UIViewController *child =
             YTKACEMakeSettingsResultsController(sections, titles);

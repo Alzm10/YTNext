@@ -1,6 +1,7 @@
 #import "YTKACESettingsSearch.h"
 #import "YTKACESettingsPages.h"
 #import "../Runtime/Localization.h"
+#import "../Runtime/Preferences.h"
 #import "../UI/Assets.h"
 
 #import <objc/message.h>
@@ -57,54 +58,8 @@ static NSArray<NSDictionary *> *YTKACESearchIndex(void) {
     return records;
 }
 
-static NSInteger YTKACEMatchScore(NSDictionary *record, NSString *query) {
-    NSStringCompareOptions options = NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch;
-    NSRange inTitle = [record[@"title"] rangeOfString:query options:options];
-    if (inTitle.location == 0) return 0;
-    if (inTitle.location != NSNotFound) return 1;
-    NSRange inEnglish = [record[@"en"] rangeOfString:query options:options];
-    if (inEnglish.location == 0) return 1;
-    if (inEnglish.location != NSNotFound) return 2;
-    if ([record[@"subtitle"] rangeOfString:query options:options].location != NSNotFound) return 2;
-    if ([record[@"header"] rangeOfString:query options:options].location != NSNotFound ||
-        [record[@"pageTitle"] rangeOfString:query options:options].location != NSNotFound) return 3;
-    return NSNotFound;
-}
-
-NSArray<NSDictionary *> *YTKACEFilterSettings(NSString *query) {
-    NSString *trimmed = [query stringByTrimmingCharactersInSet:
-        NSCharacterSet.whitespaceCharacterSet];
-    if (trimmed.length == 0) return @[];
-    NSMutableArray<NSString *> *tokens = [NSMutableArray array];
-    for (NSString *token in [trimmed componentsSeparatedByCharactersInSet:
-        NSCharacterSet.whitespaceAndNewlineCharacterSet]) {
-        if (token.length != 0) [tokens addObject:token];
-    }
-    if (tokens.count > 8 || trimmed.length > 128) return @[];
-    NSMutableArray<NSDictionary *> *scored = [NSMutableArray array];
-    for (NSDictionary *record in YTKACESearchIndex()) {
-        NSInteger score = YTKACEMatchScore(record, trimmed);
-        if (score == NSNotFound && tokens.count > 1) {
-            score = 4;
-            for (NSString *token in tokens) {
-                NSInteger match = YTKACEMatchScore(record, token);
-                if (match == NSNotFound) {
-                    score = NSNotFound;
-                    break;
-                }
-                score += match;
-            }
-        }
-        if (score == NSNotFound) continue;
-        NSMutableDictionary *entry = [record mutableCopy];
-        entry[@"score"] = @(score);
-        [scored addObject:entry];
-    }
-    [scored sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
-        NSComparisonResult order = [a[@"score"] compare:b[@"score"]];
-        return order != NSOrderedSame ? order : [a[@"title"] compare:b[@"title"]];
-    }];
-    return scored;
+YTNextSettingsSearchSession *YTKACEMakeSettingsSearchSession(void) {
+    return [[YTNextSettingsSearchSession alloc] initWithRecords:^{ return YTKACESearchIndex(); }];
 }
 
 void YTKACEOpenSettingsRecord(NSDictionary *record, UIViewController *presenter) {
@@ -151,6 +106,7 @@ void YTKACEOpenSettingsRecord(NSDictionary *record, UIViewController *presenter)
 @property(nonatomic, strong) UISearchBar *searchBar;
 @property(nonatomic, strong) UIViewController *results;
 @property(nonatomic, strong) UILabel *emptyLabel;
+@property(nonatomic, strong) YTNextSettingsSearchSession *searchSession;
 @end
 
 @implementation YTKACESearchOverlayController
@@ -158,6 +114,9 @@ void YTKACEOpenSettingsRecord(NSDictionary *record, UIViewController *presenter)
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemBackgroundColor;
+    self.searchSession = YTKACEMakeSettingsSearchSession();
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(searchPreferencesChanged:)
+        name:YTKACEPreferencesDidChangeNotification object:nil];
 
     self.searchBar = [UISearchBar new];
     self.searchBar.delegate = self;
@@ -220,11 +179,17 @@ void YTKACEOpenSettingsRecord(NSDictionary *record, UIViewController *presenter)
     [searchBar setShowsCancelButton:YES animated:YES];
 }
 
+- (void)searchPreferencesChanged:(NSNotification *)notification {
+    (void)notification;
+    [self.searchSession invalidate];
+}
+
 - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)text {
     (void)searchBar;
-    NSString *query = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    NSString *query = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (query.length == 0) [self.searchSession invalidate];
     NSArray<NSString *> *titles = @[];
-    NSArray *sections = query.length != 0 ? YTKACESearchResultSections(query, &titles) : @[];
+    NSArray *sections = YTKACESearchResultSections([self.searchSession matchesForQuery:query], &titles);
     YTKACEUpdateSettingsResultsController(self.results, sections, titles);
     self.emptyLabel.hidden = query.length == 0 || sections.count != 0;
 }
@@ -256,11 +221,11 @@ void YTKACEPresentSettingsSearchOverlay(UIViewController *host) {
 }
 
 NSArray<NSArray<NSDictionary *> *> *YTKACESearchResultSections(
-        NSString *query, NSArray<NSString *> **sectionTitles) {
-    NSArray<NSDictionary *> *matches = YTKACEFilterSettings(query);
+        NSArray<NSDictionary *> *matches, NSArray<NSString *> **sectionTitles) {
     NSMutableArray<NSString *> *titles = [NSMutableArray array];
     NSMutableArray<NSMutableArray<NSDictionary *> *> *sections =
         [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSNumber *> *groupIndexes = [NSMutableDictionary dictionary];
     for (NSDictionary *record in matches) {
         NSDictionary *item = record[@"item"];
         if (![item isKindOfClass:NSDictionary.class]) continue;
@@ -268,13 +233,14 @@ NSArray<NSArray<NSDictionary *> *> *YTKACESearchResultSections(
         NSString *area = record[@"header"] ?: @"";
         NSString *group = area.length != 0
             ? [NSString stringWithFormat:@"%@ › %@", page, area] : page;
-        NSUInteger index = [titles indexOfObject:group];
-        if (index == NSNotFound) {
+        NSNumber *index = groupIndexes[group];
+        if (index == nil) {
+            index = @(titles.count);
+            groupIndexes[group] = index;
             [titles addObject:group];
             [sections addObject:[NSMutableArray array]];
-            index = titles.count - 1;
         }
-        [sections[index] addObject:item];
+        [sections[index.unsignedIntegerValue] addObject:item];
     }
     if (sectionTitles != NULL) *sectionTitles = [titles copy];
     return [sections copy];

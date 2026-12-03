@@ -1,4 +1,5 @@
 #import "../../YTKACE.h"
+#import "PlayerTimeline.h"
 #import "../../Runtime/Hooking.h"
 #import "../../Runtime/Preferences.h"
 
@@ -12,26 +13,10 @@ static NSMutableDictionary<NSString *, NSValue *> *YTKACEDoubleTapOriginals;
 static const void *YTKACETapSeekHelperKey = &YTKACETapSeekHelperKey;
 
 static BOOL YTKACECommitTapSeek(UIResponder *first, double time) {
-    for (UIResponder *responder = first; responder != nil;
-         responder = responder.nextResponder) {
-        SEL detailed = NSSelectorFromString(@"seekToTime:seekSource:");
-        SEL simple = NSSelectorFromString(@"seekToTime:");
-        SEL legacy = NSSelectorFromString(
-            @"didSeekToTime:toleranceBefore:toleranceAfter:");
-        if ([responder respondsToSelector:detailed]) {
-            ((void (*)(id, SEL, double, NSInteger))objc_msgSend)(
-                responder, detailed, time, 0);
-            return YES;
-        }
-        if ([responder respondsToSelector:simple]) {
-            ((void (*)(id, SEL, double))objc_msgSend)(responder, simple, time);
-            return YES;
-        }
-        if ([responder respondsToSelector:legacy]) {
-            ((void (*)(id, SEL, double, double, double))objc_msgSend)(
-                responder, legacy, time, 0.0, 0.0);
-            return YES;
-        }
+    UIResponder *responder = first;
+    for (NSUInteger depth = 0; responder != nil && depth < 20; depth++) {
+        if (YTNextSeekPlayer(responder, time, YES)) return YES;
+        responder = responder.nextResponder;
     }
     return NO;
 }

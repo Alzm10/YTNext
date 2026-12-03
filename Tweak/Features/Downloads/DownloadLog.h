@@ -12,6 +12,7 @@ FOUNDATION_EXPORT void YTKACEDebugLogWrite(NSString *identifier,
     NS_FORMAT_FUNCTION(2, 3);
 FOUNDATION_EXPORT NSString *YTKACEDownloadLogContents(void);
 FOUNDATION_EXPORT void YTKACEClearDownloadLog(void);
+FOUNDATION_EXPORT void YTKACEQueueStartupDownloadLogReset(void);
 
 NS_ASSUME_NONNULL_END
 

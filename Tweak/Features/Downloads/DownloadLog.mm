@@ -189,11 +189,18 @@ NSString *YTKACEDownloadLogContents(void) {
     return contents;
 }
 
+static void YTKACEClearDownloadLogOnQueue(void) {
+    YTKACELogBuffer = nil;
+    YTKACELogRepeats = 0;
+    YTKACELastLogLine = nil;
+    [NSFileManager.defaultManager removeItemAtURL:YTKACEDownloadLogURL() error:nil];
+}
+
 void YTKACEClearDownloadLog(void) {
-    dispatch_sync(YTKACEDownloadLogQueue(), ^{
-        YTKACELogBuffer = nil;
-        YTKACELogRepeats = 0;
-        YTKACELastLogLine = nil;
-        [NSFileManager.defaultManager removeItemAtURL:YTKACEDownloadLogURL() error:nil];
-    });
+    dispatch_sync(YTKACEDownloadLogQueue(), ^{ YTKACEClearDownloadLogOnQueue(); });
+}
+
+void YTKACEQueueStartupDownloadLogReset(void) {
+    // Startup writes use the same serial queue, so they follow this reset.
+    dispatch_async(YTKACEDownloadLogQueue(), ^{ YTKACEClearDownloadLogOnQueue(); });
 }
