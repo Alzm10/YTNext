@@ -8,7 +8,11 @@ LIBRARY_NAME = YTKACE
 
 YTKACE_FILES = \
 	Tweak/Entry.mm \
+	Tweak/Product/YTNextViewingProfile.mm \
+	Tweak/Product/YTNextHomeFilters.m \
 	Tweak/Product/YTNextBookmarkStore.m \
+	Tweak/Settings/YTNextHomeFilterController.m \
+	Tweak/Settings/YTNextBookmarkManager.m \
 	Tweak/Runtime/Hooking.mm \
 	Tweak/Runtime/ModuleRegistry.m \
 	Tweak/Runtime/Availability.mm \

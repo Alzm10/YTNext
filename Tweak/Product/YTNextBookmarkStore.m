@@ -2,6 +2,8 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <TargetConditionals.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <math.h>
 #include <sys/stat.h>
 
@@ -92,23 +94,36 @@ static BOOL BookmarkInteger(id number, uint64_t maximum) {
     return self;
 }
 
-- (NSMutableDictionary<NSString *, YTNextBookmark *> *)readBookmarks:(NSError **)error {
-    struct stat info;
-    if (!_fileURL.isFileURL) {
+static NSData *ReadBookmarkFile(NSURL *url, BOOL allowMissing, NSError **error) {
+    if (!url.isFileURL || url.fileSystemRepresentation == NULL) {
         BookmarkError(error, @"Bookmarks require local storage.");
         return nil;
     }
-    if (lstat(_fileURL.fileSystemRepresentation, &info) != 0) {
-        if (errno == ENOENT) return [NSMutableDictionary dictionary];
-        BookmarkError(error, @"The bookmark store could not be opened.");
+    int descriptor = open(url.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (descriptor == -1) {
+        if (allowMissing && errno == ENOENT) return [NSData data];
+        BookmarkError(error, @"The bookmark file could not be opened.");
         return nil;
     }
-    if (!S_ISREG(info.st_mode) || info.st_size <= 0 || (uint64_t)info.st_size > MaximumStoreBytes) {
-        BookmarkError(error, @"The bookmark store has an invalid type or size.");
+    struct stat info;
+    if (fstat(descriptor, &info) != 0 || !S_ISREG(info.st_mode) ||
+        info.st_size <= 0 || (uint64_t)info.st_size > MaximumStoreBytes) {
+        close(descriptor);
+        BookmarkError(error, @"The bookmark file has an invalid type or size.");
         return nil;
     }
-    NSData *data = [NSData dataWithContentsOfURL:_fileURL options:0 error:error];
+    NSFileHandle *handle = [[NSFileHandle alloc] initWithFileDescriptor:descriptor closeOnDealloc:YES];
+    NSData *data = [handle readDataUpToLength:MaximumStoreBytes + 1 error:error];
     if (data == nil) return nil;
+    if (data.length != (NSUInteger)info.st_size) {
+        BookmarkError(error, @"The bookmark file changed while it was read.");
+        return nil;
+    }
+    if (![handle closeAndReturnError:error]) return nil;
+    return data;
+}
+
+static NSMutableDictionary<NSString *, YTNextBookmark *> *DecodeBookmarks(NSData *data, NSError **error) {
     id raw = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
     if (raw == nil) return nil;
     if (![raw isKindOfClass:NSDictionary.class] || [raw count] != 2 ||
@@ -130,10 +145,10 @@ static BOOL BookmarkInteger(id number, uint64_t maximum) {
     return bookmarks;
 }
 
-- (BOOL)writeBookmarks:(NSDictionary<NSString *, YTNextBookmark *> *)bookmarks error:(NSError **)error {
+static NSData *EncodeBookmarks(NSDictionary<NSString *, YTNextBookmark *> *bookmarks, NSError **error) {
     if (bookmarks.count > MaximumBookmarks) {
         BookmarkError(error, @"The bookmark limit has been reached.");
-        return NO;
+        return nil;
     }
     NSMutableArray *entries = [NSMutableArray arrayWithCapacity:bookmarks.count];
     for (NSString *identifier in [bookmarks.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
@@ -141,11 +156,27 @@ static BOOL BookmarkInteger(id number, uint64_t maximum) {
     }
     NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"schema": @1, @"bookmarks": entries}
         options:NSJSONWritingSortedKeys error:error];
-    if (data == nil) return NO;
+    if (data == nil) return nil;
     if (data.length > MaximumStoreBytes) {
         BookmarkError(error, @"The bookmark store exceeds its size limit.");
-        return NO;
+        return nil;
     }
+    return data;
+}
+
+static NSArray *BookmarkPositionKey(YTNextBookmark *bookmark) {
+    return @[bookmark.mediaKey, @(bookmark.milliseconds)];
+}
+
+- (NSMutableDictionary<NSString *, YTNextBookmark *> *)readBookmarks:(NSError **)error {
+    NSData *data = ReadBookmarkFile(_fileURL, YES, error);
+    if (data == nil) return nil;
+    return data.length == 0 ? [NSMutableDictionary dictionary] : DecodeBookmarks(data, error);
+}
+
+- (BOOL)writeBookmarks:(NSDictionary<NSString *, YTNextBookmark *> *)bookmarks error:(NSError **)error {
+    NSData *data = EncodeBookmarks(bookmarks, error);
+    if (data == nil) return NO;
     if (![NSFileManager.defaultManager createDirectoryAtURL:_fileURL.URLByDeletingLastPathComponent
         withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions: @0700} error:error]) return NO;
     NSDataWritingOptions options = NSDataWritingAtomic;
@@ -155,12 +186,79 @@ static BOOL BookmarkInteger(id number, uint64_t maximum) {
     return [data writeToURL:_fileURL options:options error:error];
 }
 
-- (BOOL)saveBookmark:(YTNextBookmark *)bookmark error:(NSError **)error {
+- (BOOL)storeBookmark:(YTNextBookmark *)bookmark mustExist:(BOOL)mustExist error:(NSError **)error {
     @synchronized (YTNextBookmarkStore.class) {
         NSMutableDictionary *bookmarks = [self readBookmarks:error];
         if (bookmarks == nil) return NO;
-        bookmarks[bookmark.identifier.UUIDString] = bookmark;
+        NSString *key = bookmark.identifier.UUIDString;
+        YTNextBookmark *existing = bookmarks[key];
+        NSArray *position = BookmarkPositionKey(bookmark);
+        if (existing != nil && ![BookmarkPositionKey(existing) isEqual:position]) {
+            BookmarkError(error, @"This bookmark already belongs to a different position.");
+            return NO;
+        }
+        if (existing == nil) {
+            if (mustExist) {
+                BookmarkError(error, @"This bookmark no longer exists.");
+                return NO;
+            }
+            for (YTNextBookmark *item in bookmarks.objectEnumerator) {
+                if ([item.mediaKey isEqual:bookmark.mediaKey] && item.milliseconds == bookmark.milliseconds) {
+                    BookmarkError(error, @"A bookmark already exists at this timestamp.");
+                    return NO;
+                }
+            }
+        }
+        bookmarks[key] = bookmark;
         return [self writeBookmarks:bookmarks error:error];
+    }
+}
+
+- (BOOL)saveBookmark:(YTNextBookmark *)bookmark error:(NSError **)error {
+    return [self storeBookmark:bookmark mustExist:NO error:error];
+}
+
+- (BOOL)updateBookmark:(YTNextBookmark *)bookmark error:(NSError **)error {
+    return [self storeBookmark:bookmark mustExist:YES error:error];
+}
+
+- (NSData *)backupDataWithError:(NSError **)error {
+    @synchronized (YTNextBookmarkStore.class) {
+        NSDictionary *bookmarks = [self readBookmarks:error];
+        return bookmarks == nil ? nil : EncodeBookmarks(bookmarks, error);
+    }
+}
+
+- (NSDictionary<NSString *, NSNumber *> *)mergeBackupFromURL:(NSURL *)fileURL error:(NSError **)error {
+    NSData *data = ReadBookmarkFile(fileURL, NO, error);
+    NSDictionary *incoming = data == nil ? nil : DecodeBookmarks(data, error);
+    if (incoming == nil) return nil;
+    @synchronized (YTNextBookmarkStore.class) {
+        NSMutableDictionary *bookmarks = [self readBookmarks:error];
+        if (bookmarks == nil) return nil;
+        NSMutableSet *positions = [NSMutableSet setWithCapacity:bookmarks.count];
+        for (YTNextBookmark *bookmark in bookmarks.objectEnumerator) {
+            [positions addObject:BookmarkPositionKey(bookmark)];
+        }
+        NSUInteger imported = 0;
+        for (NSString *key in [incoming.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+            YTNextBookmark *bookmark = incoming[key];
+            NSArray *position = BookmarkPositionKey(bookmark);
+            YTNextBookmark *existing = bookmarks[key];
+            if (existing != nil) {
+                if (![BookmarkPositionKey(existing) isEqual:position]) {
+                    BookmarkError(error, @"The backup reuses a bookmark ID for another position.");
+                    return nil;
+                }
+                continue;
+            }
+            if ([positions containsObject:position]) continue;
+            bookmarks[key] = bookmark;
+            [positions addObject:position];
+            imported++;
+        }
+        if (imported != 0 && ![self writeBookmarks:bookmarks error:error]) return nil;
+        return @{@"imported": @(imported), @"skipped": @(incoming.count - imported)};
     }
 }
 
@@ -204,3 +302,13 @@ static BOOL BookmarkInteger(id number, uint64_t maximum) {
 }
 
 @end
+
+
+YTNextBookmarkStore *YTNextLocalBookmarkStore(void) {
+    NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
+                                                        inDomains:NSUserDomainMask].firstObject;
+    if (support == nil) return nil;
+    NSURL *file = [[support URLByAppendingPathComponent:@"YTNext" isDirectory:YES]
+        URLByAppendingPathComponent:@"Bookmarks.json"];
+    return [[YTNextBookmarkStore alloc] initWithFileURL:file];
+}

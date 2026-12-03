@@ -1,0 +1,107 @@
+#import "../Tweak/Product/YTNextHomeFilters.h"
+#include <assert.h>
+#include <stdio.h>
+
+@interface FilterNode : NSObject
+@property(nonatomic, strong) id videoRenderer;
+@property(nonatomic, strong) id lockupViewModel;
+@property(nonatomic, strong) id content;
+@property(nonatomic, strong) id contentsArray;
+@property(nonatomic, strong) id channelId;
+@property(nonatomic, strong) id title;
+@property(nonatomic, strong) id videoId;
+@property(nonatomic, strong) id contentId;
+@property(nonatomic, strong) id rendererContext;
+@property(nonatomic, strong) id commandContext;
+@property(nonatomic, strong) id onTap;
+@property(nonatomic, strong) id innertubeCommand;
+@property(nonatomic, strong) id watchEndpoint;
+@property(nonatomic, strong) id metadata;
+@property(nonatomic, strong) id lockupMetadataViewModel;
+@end
+@implementation FilterNode
+@end
+
+@interface YTIVideoRenderer : FilterNode @end
+@implementation YTIVideoRenderer @end
+@interface YTIItemSectionRenderer : FilterNode @end
+@implementation YTIItemSectionRenderer @end
+@interface YTILockupViewModel : FilterNode @end
+@implementation YTILockupViewModel @end
+
+@interface YTICompactVideoRenderer : NSObject
+- (NSInteger)videoId;
+@end
+@implementation YTICompactVideoRenderer
+- (NSInteger)videoId { assert(NO); return 0; }
+@end
+
+static YTIVideoRenderer *Video(NSString *title, NSString *channel) {
+    YTIVideoRenderer *card = [YTIVideoRenderer new];
+    card.title = title;
+    card.channelId = channel;
+    card.videoId = @"AbcD_123-xy";
+    return card;
+}
+
+int main(void) {
+    @autoreleasepool {
+        NSString *blocked = @"UCabcdefghijklmnopqrstuv";
+        assert([YTNextChannelIdentifier(@"https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv?x=1") isEqual:blocked]);
+        assert(YTNextChannelIdentifier(@"https://www.youtube.com.evil.example/channel/UCabcdefghijklmnopqrstuv") == nil);
+        assert(YTNextChannelIdentifier(@"@displayname") == nil);
+
+        NSDictionary *rules = @{@"channels": @[blocked], @"phrases": @[@"cat", @"CAFÉ"], @"wholeWords": @YES};
+        assert(YTNextValidateHomeFilters(rules, nil));
+        assert(!YTNextValidateHomeFilters(@{@"phrases": @[@"CAFÉ", @"café"]}, nil));
+        assert(!YTNextValidateHomeFilters(@{@"channels": @[@"A display name"]}, nil));
+        assert(!YTNextValidateHomeFilters(@{@"wholeWords": @1}, nil));
+        YTNextHomeFilterPolicy *policy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:rules error:nil];
+        YTIVideoRenderer *phrase = Video(@"A CAT video", nil);
+        YTIVideoRenderer *accent = Video(@"The café", nil);
+        YTIVideoRenderer *wordPart = Video(@"A catalog", nil);
+        YTIVideoRenderer *otherChannel = Video(@"Different title", @"UCABCDEFGHIJKLMNOPQRSTUV");
+        YTIVideoRenderer *channel = Video(@"Different title", blocked);
+        YTIItemSectionRenderer *mixed = [YTIItemSectionRenderer new];
+        mixed.contentsArray = @[phrase, [NSObject new]];
+        YTIItemSectionRenderer *single = [YTIItemSectionRenderer new];
+        single.contentsArray = @[channel];
+        FilterNode *unsupported = [FilterNode new];
+        unsupported.title = @"CAT";
+        YTICompactVideoRenderer *wrongABI = [YTICompactVideoRenderer new];
+
+        YTILockupViewModel *lockup = [YTILockupViewModel new];
+        lockup.contentId = @"AbcD_123-xy";
+        FilterNode *video = [FilterNode new];
+        video.videoId = lockup.contentId;
+        FilterNode *command = [FilterNode new];
+        command.watchEndpoint = video;
+        FilterNode *onTap = [FilterNode new];
+        onTap.innertubeCommand = command;
+        FilterNode *context = [FilterNode new];
+        context.onTap = onTap;
+        FilterNode *rendererContext = [FilterNode new];
+        rendererContext.commandContext = context;
+        lockup.rendererContext = rendererContext;
+        FilterNode *metadata = [FilterNode new];
+        metadata.title = @"Lockup cat";
+        FilterNode *metadataContainer = [FilterNode new];
+        metadataContainer.lockupMetadataViewModel = metadata;
+        lockup.metadata = metadataContainer;
+
+        NSArray *source = @[phrase, accent, wordPart, otherChannel, mixed, single, unsupported, wrongABI, lockup];
+        NSUInteger removed = 99;
+        assert([policy filterSections:source browseID:@"FEsubscriptions" removed:&removed] == source && removed == 0);
+        assert([policy filterSections:source browseID:nil removed:&removed] == source && removed == 0);
+        NSArray *filtered = [policy filterSections:source browseID:@"FEwhat_to_watch" removed:&removed];
+        assert(([filtered isEqualToArray:@[wordPart, otherChannel, mixed, unsupported, wrongABI]] && removed == 4));
+        assert(source.count == 9 && [mixed.contentsArray count] == 2);
+        video.videoId = @"WrongId-000";
+        assert([policy filterSections:@[lockup] browseID:@"FEwhat_to_watch" removed:&removed].count == 1 && removed == 0);
+
+        YTNextHomeFilterPolicy *substring = [[YTNextHomeFilterPolicy alloc]
+            initWithConfiguration:@{@"phrases": @[@"cat"]} error:nil];
+        assert([substring filterSections:@[wordPart] browseID:@"FEwhat_to_watch" removed:&removed].count == 0 && removed == 1);
+        puts("Home filter fixture: four verified cards removed, five unchanged, no input mutation");
+    }
+}

@@ -215,14 +215,11 @@ static UIViewController *BookmarkPresenter(UIWindow *window) {
         return;
     }
     UIViewController *presenter = BookmarkPresenter(window);
-    NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
-                                                        inDomains:NSUserDomainMask].firstObject;
-    if (presenter == nil || support == nil) return;
-    NSURL *file = [[support URLByAppendingPathComponent:@"YTNext" isDirectory:YES]
-        URLByAppendingPathComponent:@"Bookmarks.json"];
+    YTNextBookmarkStore *store = YTNextLocalBookmarkStore();
+    if (presenter == nil || store == nil) return;
     YTNextVideoBookmarksController *controller =
         [[YTNextVideoBookmarksController alloc] initWithStyle:UITableViewStyleInsetGrouped];
-    controller.store = [[YTNextBookmarkStore alloc] initWithFileURL:file];
+    controller.store = store;
     controller.player = player;
     controller.videoID = videoID;
     controller.videoTitle = YTNextPlayerBookmarkTitle(player) ?: @"";

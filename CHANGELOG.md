@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add opt-in Home filters with channel IDs, title phrases, whole-word matching, a pause switch, and a last-update count.
+- Add a bookmark manager with search, video grouping, note editing, and atomic JSON backup import and export.
+- Mark duplicate bookmark positions, preserve current entries during import, and add Saved and Home and Content settings categories.
+
 - Add opt-in timestamp bookmarks with notes, per-video browsing, deletion, and checked seeking.
 - Build the settings search index lazily and reuse ranked results across the custom settings display.
 - Validate host seek signatures for tap and chapter controls. Reuse speed button images and queue startup log cleanup.

@@ -1,3 +1,5 @@
+#import "YTNextHomeFilterController.h"
+#import "YTNextBookmarkManager.h"
 #import "../Features/Playback/VideoBookmarks.h"
 #import "YTKACESettingsPages.h"
 #import "YTNextRecoveryController.h"
@@ -1849,6 +1851,10 @@ static NSDictionary *YTKACEPlayerDefinition(void) {
             YTKACEToggle(@"Sleep Timer Button", YTKACESleepTimerKey, @"", @""),
             YTKACEToggleDetail(@"Timestamp Bookmarks", @"Add a button to save positions in the current video.",
                                YTNextVideoBookmarksKey),
+            YTKACEActionDetail(@"Bookmark Manager", @"Search saved notes across videos.",
+                ^(UIViewController *controller) {
+                    [controller.navigationController pushViewController:YTNextMakeBookmarkManager() animated:YES];
+                }),
             YTKACEToggle(@"Speed Button", YTKACESpeedKey, @"", @""),
             YTKACEPickerDetail(@"Speed Button Style",
                 @"Speed Menu shows the current speed and opens YouTube's speed menu with speeds up to 5x.",
@@ -2421,7 +2427,11 @@ static NSDictionary *YTKACEBackupDefinition(void) {
     return YTKACEPageDefinition(@"backup", @"Backup and Restore", @[
         @[
             YTKACEActionDetail(@"Back Up", @"Save settings and media to a ZIP file.", backup),
-            YTKACEActionDetail(@"Restore", @"Open a YTKACE backup from Files.", restore)
+            YTKACEActionDetail(@"Restore", @"Open a YTKACE backup from Files.", restore),
+            YTKACEActionDetail(@"Bookmark Backups", @"Export or merge a bookmarks file from Files.",
+                ^(UIViewController *controller) {
+                    [controller.navigationController pushViewController:YTNextMakeBookmarkManager() animated:YES];
+                })
         ],
         @[
             YTKACEInfo(@"Last Backup", last),
@@ -2594,7 +2604,6 @@ static NSDictionary *YTNextAboutDefinition(void) {
 NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
     NSMutableArray *look = [NSMutableArray arrayWithArray:@[
         @{@"id": @"watch", @"title": @"Watch Page", @"detail": @"Comments, suggestions, and the button row", @"symbol": @"rectangle.on.rectangle"},
-        @{@"id": @"feed", @"title": @"Home & Feed", @"detail": @"Home redesign, shelves, mixes, and posts", @"symbol": @"house"},
         @{@"id": @"shorts", @"title": @"Shorts", @"detail": @"Playback, limit, and buttons", @"symbol": @"shorts"},
         @{@"id": @"appearance", @"title": @"Appearance", @"detail": @"OLED, dimming and layout", @"symbol": @"circle.lefthalf.filled"}
     ]];
@@ -2603,10 +2612,17 @@ NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
     }
     return @[
         @{@"header": @"YTNext", @"rows": @[
-            @{@"id": @"organized-settings", @"title": @"Favorites and Recent Changes", @"detail": @"Shortcuts to pinned and recently edited settings", @"symbol": @"star"},
             @{@"id": @"system-health", @"title": @"System Health", @"detail": @"Compatibility, launch recovery, and diagnostics", @"symbol": @"heart.text.square"},
-            @{@"id": @"media-library", @"title": @"Media Library", @"detail": @"Find and play saved video and audio", @"symbol": @"books.vertical"},
             @{@"id": @"about", @"title": @"About and Updates", @"detail": @"Release history, source and attribution", @"symbol": @"info.circle"}
+        ]},
+        @{@"header": @"SAVED", @"rows": @[
+            @{@"id": @"bookmarks-manager", @"title": @"Bookmarks", @"detail": @"Find, edit and back up timestamp notes", @"symbol": @"bookmark"},
+            @{@"id": @"organized-settings", @"title": @"Favorites and Recent Changes", @"detail": @"Shortcuts to pinned and recently edited settings", @"symbol": @"star"},
+            @{@"id": @"media-library", @"title": @"Media Library", @"detail": @"Find and play saved video and audio", @"symbol": @"books.vertical"}
+        ]},
+        @{@"header": @"HOME AND CONTENT", @"rows": @[
+            @{@"id": @"home-filters", @"title": @"Home Filters", @"detail": @"Block channels and title phrases on Home", @"symbol": @"line.3.horizontal.decrease.circle"},
+            @{@"id": @"feed", @"title": @"Home & Feed", @"detail": @"Home redesign, shelves, mixes, and posts", @"symbol": @"house"}
         ]},
         @{@"header": @"PLAYBACK", @"rows": @[
             @{@"id": @"player", @"title": @"Player Studio", @"detail": @"Buttons, speed, background audio, and controls", @"symbol": @"play.rectangle"},
@@ -2700,6 +2716,8 @@ UIViewController *YTKACEMakeSettingsPage(NSString *pageID) {
         page.showsOrganizedSettings = YES;
         return page;
     }
+    if ([pageID isEqualToString:@"home-filters"]) return YTNextMakeHomeFilterController();
+    if ([pageID isEqualToString:@"bookmarks-manager"]) return YTNextMakeBookmarkManager();
     if ([pageID isEqualToString:@"system-health"]) return YTNextMakeRecoveryController(NO);
     if ([pageID isEqualToString:@"media-library"]) {
         YTKACEDownloadsController *controller = [YTKACEDownloadsController new];

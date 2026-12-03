@@ -37,6 +37,12 @@ YTNEXT_KEYS = {
     "Share Launch Report",
     "Could Not Save Launch Setting",
     "The backup has invalid or non-YTNext settings",
+    "Home Filters",
+    "Title Phrases",
+    "Match Whole Words",
+    "Bookmark Backups",
+    "Import Bookmarks",
+    "Export Bookmarks",
 }
 
 

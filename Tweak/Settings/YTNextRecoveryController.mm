@@ -1,3 +1,4 @@
+#import "../Product/YTNextHomeFilters.h"
 #import "YTNextRecoveryController.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/ModuleRegistry.h"
@@ -122,7 +123,9 @@ static NSString *YTNextHealthReport(void) {
         @[
             @[@"Available Local Storage", space],
             @[@"Clean Shared Links", YTNextPrivacyFlag(@"YTKACE.Preference.Sharing.CleanLinks")],
-            @[@"Search History Suppression", YTNextPrivacyFlag(@"YTKACE.Preference.Privacy.SearchHistoryDisabled")]
+            @[@"Search History Suppression", YTNextPrivacyFlag(@"YTKACE.Preference.Privacy.SearchHistoryDisabled")],
+            @[@"Home Filters", [YTNextHomeFilterConfiguration()[@"enabled"] isEqual:@YES]
+                ? YTKACELocalized(@"Enabled") : YTKACELocalized(@"Paused")]
         ],
         @[
             @[@"Verification Limits", @"Development build. Physical-device checks are pending. Module status covers managed modules."],

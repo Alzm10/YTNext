@@ -43,6 +43,44 @@ int main(void) {
         NSDictionary *summary = [store redactedSummaryWithError:&error];
         assert(([summary isEqual:@{@"schema": @1, @"count": @12}]));
 
+        YTNextBookmark *duplicate = [YTNextBookmark bookmarkForMediaKey:@"concurrent-fixture"
+            title:@"Duplicate" note:@"Do not replace" milliseconds:1];
+        assert(![store saveBookmark:duplicate error:&error]);
+        assert(![store updateBookmark:mark error:&error]);
+
+        NSURL *backup = [root URLByAppendingPathComponent:@"backup.json"];
+        NSData *exported = [store backupDataWithError:nil];
+        assert([exported writeToURL:backup options:NSDataWritingAtomic error:nil]);
+        NSURL *destination = [root URLByAppendingPathComponent:@"restored.json"];
+        YTNextBookmarkStore *restore = [[YTNextBookmarkStore alloc] initWithFileURL:destination];
+        assert([restore saveBookmark:duplicate error:nil]);
+        NSDictionary *receipt = [restore mergeBackupFromURL:backup error:nil];
+        assert(([receipt isEqual:@{@"imported": @11, @"skipped": @1}]));
+        assert([restore search:@"Do not replace" mediaKey:nil error:nil].count == 1);
+        assert(([[restore mergeBackupFromURL:backup error:nil] isEqual:@{@"imported": @0, @"skipped": @12}]));
+
+        NSData *before = [NSData dataWithContentsOfURL:destination];
+        NSMutableDictionary *archive = [NSJSONSerialization JSONObjectWithData:exported
+            options:NSJSONReadingMutableContainers error:nil];
+        NSMutableArray *rows = archive[@"bookmarks"];
+        [rows addObject:rows.firstObject];
+        NSData *invalid = [NSJSONSerialization dataWithJSONObject:archive options:0 error:nil];
+        assert([invalid writeToURL:backup options:NSDataWritingAtomic error:nil]);
+        assert([restore mergeBackupFromURL:backup error:nil] == nil);
+        assert([[NSData dataWithContentsOfURL:destination] isEqual:before]);
+        archive = [NSJSONSerialization JSONObjectWithData:before options:NSJSONReadingMutableContainers error:nil];
+        rows = archive[@"bookmarks"];
+        rows.firstObject[@"milliseconds"] = @999999;
+        NSData *conflict = [NSJSONSerialization dataWithJSONObject:archive options:0 error:nil];
+        assert([conflict writeToURL:backup options:NSDataWritingAtomic error:nil]);
+        assert([restore mergeBackupFromURL:backup error:nil] == nil);
+        assert([[NSData dataWithContentsOfURL:destination] isEqual:before]);
+        NSURL *alias = [root URLByAppendingPathComponent:@"alias.json"];
+        assert([NSFileManager.defaultManager createSymbolicLinkAtURL:alias withDestinationURL:backup error:nil]);
+        assert([restore mergeBackupFromURL:alias error:nil] == nil);
+        assert([[NSData dataWithContentsOfURL:destination] isEqual:before]);
+        puts("Bookmark backup fixture: merge, duplicates and invalid import rollback passed");
+
         NSData *corrupt = [@"fixture corrupt JSON" dataUsingEncoding:NSUTF8StringEncoding];
         assert([corrupt writeToURL:file options:NSDataWritingAtomic error:nil]);
         assert(![second saveBookmark:mark error:&error] && error != nil);

@@ -1,3 +1,4 @@
+#import "../../Product/YTNextHomeFilters.h"
 #import "../../YTKACE.h"
 #import "../../Runtime/Hooking.h"
 #import "../../Runtime/Preferences.h"
@@ -2676,6 +2677,7 @@ static id YTKACESectionControllers(id receiver, SEL selector,
     if (OriginalSectionControllers == NULL) return nil;
     YTKACEEnsureStructuralActionHook();
     NSArray *filtered = YTKACEFilteredFeedSections(receiver, sections);
+    filtered = YTNextApplyHomeFilters(receiver, filtered);
     return ((id (*)(id, SEL, id, id))OriginalSectionControllers)(
         receiver, selector, filtered, reloadMap);
 }

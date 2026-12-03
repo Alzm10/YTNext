@@ -1,0 +1,169 @@
+#import "YTNextHomeFilterController.h"
+#import "../Product/YTNextHomeFilters.h"
+#import "../Runtime/Localization.h"
+#import "../Runtime/Preferences.h"
+
+@interface YTNextHomeFilterController : UITableViewController
+@property(nonatomic, copy) NSDictionary *configuration;
+@end
+
+@implementation YTNextHomeFilterController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = YTKACELocalized(@"Home Filters");
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 50;
+    self.configuration = YTNextHomeFilterConfiguration();
+    if (!YTNextValidateHomeFilters(self.configuration, nil)) self.configuration = @{};
+}
+
+- (NSArray *)rulesForSection:(NSInteger)section {
+    return self.configuration[section == 1 ? @"channels" : @"phrases"] ?: @[];
+}
+
+- (BOOL)save:(NSDictionary *)configuration {
+    NSError *error = nil;
+    if (!YTNextValidateHomeFilters(configuration, &error)) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:self.title
+            message:error.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"OK") style:UIAlertActionStyleDefault handler:nil]];
+        UIViewController *presenter = self;
+        if (presenter.presentedViewController != nil && !presenter.presentedViewController.isBeingDismissed) {
+            presenter = presenter.presentedViewController;
+        }
+        [presenter presentViewController:alert animated:YES completion:nil];
+        return NO;
+    }
+    self.configuration = configuration;
+    YTNextResetHomeFilterCount();
+    YTKACESetPreferenceObject(YTNextHomeFiltersKey, configuration);
+    [self.tableView reloadData];
+    return YES;
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    (void)tableView;
+    return 3;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    (void)tableView;
+    return section == 0 ? 2 : (NSInteger)[self rulesForSection:section].count + 1;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    (void)tableView;
+    if (section == 1) return YTKACELocalized(@"Blocked Channels");
+    if (section == 2) return YTKACELocalized(@"Title Phrases");
+    return nil;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    (void)tableView;
+    if (section == 1) return YTKACELocalized(@"Use a channel ID or a YouTube /channel/ link.");
+    if (section == 2) return YTKACELocalized(@"Rules match video titles without regard to capitalization.");
+    if (![self.configuration[@"enabled"] boolValue]) {
+        return YTKACELocalized(@"Filters are paused. Refresh Home after changing rules.");
+    }
+    return [NSString stringWithFormat:YTKACELocalized(@"Last Home update hid %lu cards. Refresh Home after changing rules."),
+            (unsigned long)YTNextLastHomeFilterCount()];
+}
+
+- (void)toggleChanged:(UISwitch *)sender {
+    NSMutableDictionary *updated = [self.configuration mutableCopy];
+    updated[sender.tag == 0 ? @"enabled" : @"wholeWords"] = @(sender.isOn);
+    if (![self save:updated]) sender.on = !sender.on;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"home-filter"];
+    if (cell == nil) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"home-filter"];
+    UIListContentConfiguration *content = [cell defaultContentConfiguration];
+    content.textProperties.numberOfLines = 0;
+    cell.accessoryView = nil;
+    cell.accessoryType = UITableViewCellAccessoryNone;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    if (path.section == 0) {
+        BOOL enabled = path.row == 0;
+        content.text = YTKACELocalized(enabled ? @"Enable Home Filters" : @"Match Whole Words");
+        UISwitch *toggle = [UISwitch new];
+        toggle.tag = path.row;
+        toggle.on = [self.configuration[enabled ? @"enabled" : @"wholeWords"] boolValue];
+        toggle.accessibilityLabel = content.text;
+        [toggle addTarget:self action:@selector(toggleChanged:) forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    } else {
+        NSArray *rules = [self rulesForSection:path.section];
+        if ((NSUInteger)path.row == rules.count) {
+            content.text = YTKACELocalized(path.section == 1 ? @"Block a Channel" : @"Add a Title Phrase");
+            content.image = [UIImage systemImageNamed:@"plus.circle"];
+            content.imageProperties.tintColor = UIColor.systemBlueColor;
+        } else {
+            content.text = rules[(NSUInteger)path.row];
+            cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        }
+    }
+    cell.contentConfiguration = content;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
+    [tableView deselectRowAtIndexPath:path animated:YES];
+    if (path.section == 0) return;
+    BOOL channel = path.section == 1;
+    NSArray *rules = [self rulesForSection:path.section];
+    BOOL editing = (NSUInteger)path.row < rules.count;
+    NSString *key = channel ? @"channels" : @"phrases";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:
+        YTKACELocalized(channel ? @"Block a Channel" : @"Add a Title Phrase")
+        message:channel ? YTKACELocalized(@"Use a channel ID or a YouTube /channel/ link.") : nil
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = editing ? rules[(NSUInteger)path.row] : nil;
+        field.placeholder = YTKACELocalized(channel ? @"Channel ID or link" : @"Keyword or phrase");
+        field.accessibilityLabel = field.placeholder;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    __weak UIAlertController *weakAlert = alert;
+    __weak YTNextHomeFilterController *weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            YTNextHomeFilterController *controller = weakSelf;
+            if (controller == nil) return;
+            NSString *entered = weakAlert.textFields.firstObject.text ?: @"";
+            NSString *value = channel ? YTNextChannelIdentifier(entered) :
+                [entered stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            NSMutableArray *next = [rules mutableCopy];
+            if (editing) next[(NSUInteger)path.row] = value ?: @"";
+            else [next addObject:value ?: @""];
+            NSMutableDictionary *updated = [controller.configuration mutableCopy];
+            updated[key] = next;
+            [controller save:updated];
+        }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)path {
+    (void)tableView;
+    return path.section != 0 && (NSUInteger)path.row < [self rulesForSection:path.section].count;
+}
+
+- (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)style
+ forRowAtIndexPath:(NSIndexPath *)path {
+    if (style != UITableViewCellEditingStyleDelete || ![self tableView:tableView canEditRowAtIndexPath:path]) return;
+    NSMutableArray *next = [[self rulesForSection:path.section] mutableCopy];
+    [next removeObjectAtIndex:(NSUInteger)path.row];
+    NSMutableDictionary *updated = [self.configuration mutableCopy];
+    updated[path.section == 1 ? @"channels" : @"phrases"] = next;
+    [self save:updated];
+}
+
+@end
+
+UIViewController *YTNextMakeHomeFilterController(void) {
+    return [[YTNextHomeFilterController alloc] initWithStyle:UITableViewStyleInsetGrouped];
+}

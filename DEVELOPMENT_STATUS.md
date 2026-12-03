@@ -64,3 +64,5 @@ Beta 3 targets local playback work and resource lifetime. The [performance audit
 Beta 4 focuses on the [everyday viewing experience](docs/BETA_4_PRODUCT.md). It connects the existing local bookmark store to the video player, checks seek signatures, reduces work in settings search and speed overlays, and moves startup log reset onto its existing serial queue.
 
 The [Beta 4 build record](docs/BETA_4_VALIDATION.md) identifies the private IPA, passing Xcode and Theos verification, owned seek and search fixtures, and the device checklist. The search fixture recorded one index build per 100 queries. The owner subsequently reported 24/24 passes on iOS 27.2.1, including an in-place update, settings search, and bookmark, chapter, speed and local playback regressions.
+
+Beta 5 adds [Home Filters and the bookmark manager](docs/BETA_5_PRODUCT.md). The Home adapter processes verified standalone video cards on a current Home surface. Bookmark Backups is available through the existing settings dashboard and uses its own versioned JSON.

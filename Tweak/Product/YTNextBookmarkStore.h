@@ -19,11 +19,16 @@ NS_ASSUME_NONNULL_BEGIN
 @interface YTNextBookmarkStore : NSObject
 - (instancetype)initWithFileURL:(NSURL *)fileURL NS_DESIGNATED_INITIALIZER;
 - (BOOL)saveBookmark:(YTNextBookmark *)bookmark error:(NSError **)error;
+- (BOOL)updateBookmark:(YTNextBookmark *)bookmark error:(NSError **)error;
+- (nullable NSData *)backupDataWithError:(NSError **)error;
+- (nullable NSDictionary<NSString *, NSNumber *> *)mergeBackupFromURL:(NSURL *)fileURL error:(NSError **)error;
 - (BOOL)removeBookmark:(NSUUID *)identifier error:(NSError **)error;
 - (nullable NSArray<YTNextBookmark *> *)search:(NSString *)query
                                       mediaKey:(nullable NSString *)mediaKey error:(NSError **)error;
 - (nullable NSDictionary<NSString *, NSNumber *> *)redactedSummaryWithError:(NSError **)error;
 - (instancetype)init NS_UNAVAILABLE;
 @end
+
+FOUNDATION_EXPORT YTNextBookmarkStore *_Nullable YTNextLocalBookmarkStore(void);
 
 NS_ASSUME_NONNULL_END
