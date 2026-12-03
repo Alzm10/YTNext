@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/Scripts/ffmpeg-common-options.sh"
 THEOS="${THEOS:-$HOME/theos}"
 SDK="${SDK:-$THEOS/sdks/iPhoneOS16.5.sdk}"
 if [[ ! -d "$SDK" ]]; then
@@ -68,40 +69,12 @@ build_arch() {
         --extra-cflags="-target $target -miphoneos-version-min=$MINOS -fPIC -fvisibility=hidden" \
         --extra-cxxflags="-target $target -miphoneos-version-min=$MINOS -fPIC -fvisibility=hidden" \
         --extra-ldflags="-target $target -miphoneos-version-min=$MINOS" \
-        --enable-static \
-        --disable-shared \
-        --enable-pic \
-        --enable-small \
-        --disable-asm \
-        --disable-programs \
-        --disable-doc \
-        --disable-debug \
-        --disable-autodetect \
-        --disable-network \
-        --disable-everything \
-        --enable-avutil \
-        --enable-avcodec \
-        --enable-avformat \
-        --disable-avdevice \
-        --disable-avfilter \
-        --enable-swscale \
-        --disable-swresample \
-        --enable-protocol=file \
-        --enable-demuxer=mov,matroska,image2 \
-        --enable-muxer=mp4 \
-        --enable-bsf=aac_adtstoasc \
-        --enable-parser=h264,hevc,vp9,av1,aac,mjpeg,png \
-        --enable-decoder=h264,hevc,vp9,av1,aac,mjpeg,png \
+        "${ffmpeg_common_options[@]}" \
         --enable-encoder=h264_videotoolbox,hevc_videotoolbox \
         --enable-hwaccel=h264_videotoolbox,hevc_videotoolbox,vp9_videotoolbox,av1_videotoolbox \
-        --disable-iconv \
-        --disable-zlib \
-        --disable-bzlib \
-        --disable-lzma \
         --disable-securetransport \
         --enable-videotoolbox \
-        --disable-audiotoolbox \
-        --disable-avfoundation
+        --disable-audiotoolbox
     make -j"$JOBS"
     make install
 }

@@ -61,4 +61,5 @@ for name, members in candidate_scope["archive_members"].items():
 PY
 
 python3 "$source/Tools/compile_ios_sources.py"
+bash "$source/Scripts/verify-theos-build.sh" "$source"
 echo "FFmpeg $VERSION built and linked against the YTNext iOS sources in a temporary checkout."

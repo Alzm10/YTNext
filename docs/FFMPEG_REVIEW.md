@@ -30,7 +30,7 @@ Sources: [FFmpeg security advisories](https://ffmpeg.org/security.html), [NVD CP
 
 The upstream 8.1.4 xz tarball was verified against its release signature using the published primary key fingerprint `FCF986EA15E6E293A5644F10B4322F04D67658D8`. The verified SHA-256 is `8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac`. The upstream tag peels to `b591b1fc0f69af869a2462963b96ef8aeeb456b6`. Release-branch history includes additional MOV and IAMF fixes. A branch comparison alone does not close individual advisory dispositions.
 
-Run `bash Scripts/qualify-ffmpeg.sh` on the pinned macOS toolchain. CI can also run it through Source validation's `qualify_ffmpeg` input when available, or by pushing a candidate commit containing `[ffmpeg-candidate]`. The job verifies the checksum, rebuilds the four iOS archives in a temporary tree, compares the configure scope to the checked-in libraries and compiles and links YTNext with the rebuilt archives. The Intel macOS [qualification run](https://github.com/Alzm10/YTNext/actions/runs/46998413852/job/143884030771) passed. FFmpeg reported 8.1.4, the configure scope matched, and all 113 iOS translation units compiled and linked against the replacement archives. The checked-in dependency is still 8.1.2. Remaining upgrade gates include open advisory dispositions, owned media regressions and licensing materials.
+Run `bash Scripts/qualify-ffmpeg.sh` on the pinned macOS toolchain. CI can also run it through Source validation's `qualify_ffmpeg` input when available, or by pushing a candidate commit containing `[ffmpeg-candidate]`. The job verifies the checksum, rebuilds the four iOS archives in a temporary tree, compares the configure scope to the checked-in libraries, and tests direct Xcode and pinned Theos compilation and linking with the rebuilt archives. The Intel macOS [qualification run](https://github.com/Alzm10/YTNext/actions/runs/46998413852/job/143884030771) passed. FFmpeg reported 8.1.4, the configure scope matched, and all 113 iOS translation units compiled and linked against the replacement archives. The checked-in dependency is still 8.1.2. Remaining upgrade gates include open advisory dispositions, owned media regressions and licensing materials.
 
 [Official release verification and downloads](https://ffmpeg.org/download.html#verify) · [Upstream release comparison](https://github.com/FFmpeg/FFmpeg/compare/n8.1.2...n8.1.4)
 
@@ -38,8 +38,24 @@ Run `bash Scripts/qualify-ffmpeg.sh` on the pinned macOS toolchain. CI can also 
 
 | Advisory | 8.1.4 evidence |
 | --- | --- |
-| CVE-2026-52297 | The official fix `8439e0203744a30d280668fcd086f74ed5001da1` was cherry-picked as `7d612d27aea2ee7d7de291348bd7f02d64b1988b`. The release tag contains the backport. |
+| CVE-2026-52297 and CVE-2026-52295 | Both refer to `8439e0203744a30d280668fcd086f74ed5001da1`, cherry-picked as `7d612d27aea2ee7d7de291348bd7f02d64b1988b`. Both upstream tags contain the backport. |
 | CVE-2026-107678 | The upstream advisory links [PR 24593](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/24593). That PR includes `969c7eb091989a664cb7bf66a1f02051cc46cb52`, cherry-picked into the release tag as `cf5842c882edf2f7444b537e56a5a95fe2175ebd`. This confirms the referenced stack-exhaustion fix is present. |
-| CVE-2026-96611 | The advisory references `059eb2e853c1f62b8df1b73be9318061a7a21b0b`. The 8.1.4 history has separate HEIF changes. Forward and reverse patch checks against the signed tarball were inconclusive. An equivalent fix for this advisory remains unverified. |
+| CVE-2026-96611 | The `release/8.1` backport `31a192f5dd75be9f7520db29ce44fa8f36ae8ba3` precedes both release tags. The signed 8.1.4 tarball contains the dimension validation, 64-bit grid accumulation and offsets, and upper-bound checks before narrowing. The checked-in 8.1.2 archive includes the diagnostic from the dimension check. |
 
-The release-tag checks apply to the 8.1.4 candidate and leave the current 8.1.2 exposure dispositions in place. [Upstream release history](https://github.com/FFmpeg/FFmpeg/compare/n8.1.2...n8.1.4) · [NVD CVE-2026-52297](https://nvd.nist.gov/vuln/detail/CVE-2026-52297) · [NVD CVE-2026-107678](https://nvd.nist.gov/vuln/detail/CVE-2026-107678) · [NVD CVE-2026-96611](https://nvd.nist.gov/vuln/detail/CVE-2026-96611)
+These three dispositions are based on upstream release ancestry and source. The 8.1.2 binary provenance has not been rebuilt and independently compared. [Upstream release history](https://github.com/FFmpeg/FFmpeg/compare/n8.1.2...n8.1.4) · [NVD CVE-2026-52297](https://nvd.nist.gov/vuln/detail/CVE-2026-52297) · [NVD CVE-2026-107678](https://nvd.nist.gov/vuln/detail/CVE-2026-107678) · [NVD CVE-2026-96611](https://nvd.nist.gov/vuln/detail/CVE-2026-96611)
+
+### Additional candidate dispositions
+
+| Advisory | 8.1.4 source evidence |
+| --- | --- |
+| CVE-2026-125180 | Exact EXIF backport `a46202e` is in the tag. |
+| CVE-2026-125183, CVE-2026-125185 | Exact HEVC and film-grain backports `696b9f9` and `d42dd1b` are in the tag. |
+| CVE-2026-125223, CVE-2026-125225 | Exact VP9 and AAC filter backports `5f31ea7` and `df085df` are in the tag. |
+| CVE-2026-125245, CVE-2026-125255 | Exact MJPEG backports `e47b960` and `c12ed23` are in the tag. |
+| CVE-2026-107676, CVE-2026-125212, CVE-2026-135724 | Exact HDR, encoder frame size and stream group backports `a5b6b9d`, `d95f15e` and `8b80aed` are in the tag. |
+| CVE-2026-66037 | The bundled IAMF backport `1005b29` and the 8.1.4 parser reject an out-of-range label count against remaining metadata before allocating. |
+| CVE-2025-25469 | The upstream advisory describes a leak. Its linked fix is in `libavformat/iamf_parse.c` and frees temporary codec data on failure. Its equivalent in 8.1.4 requires separate verification. |
+
+### Owned media regression
+
+Run `bash Scripts/test-ffmpeg-candidate-media.sh` with a C compiler, Make, and an FFmpeg CLI with H.264 and AV1 encoding via libx264 and libaom. The CLI generates temporary test patterns, a tone and caption text. The test binary links the checksum-verified 8.1.4 libraries and checks MP4 import and software H.264 decoding, H.264/AAC remux with timestamp and packet preservation, JPEG decode and RGB artwork scaling, Matroska subtitle text and timing, and AVIF dimensions and packet access. All four groups passed on Linux. The test uses shared iOS component options with Apple hardware options disabled. VideoToolbox encode/decode, UIKit media import and on-device playback still require an authorized device.

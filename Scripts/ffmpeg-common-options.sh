@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Shared library configuration for iPhoneOS and the owned desktop media fixture.
+ffmpeg_common_options=(
+    --enable-static
+    --disable-shared
+    --enable-pic
+    --enable-small
+    --disable-asm
+    --disable-programs
+    --disable-doc
+    --disable-debug
+    --disable-autodetect
+    --disable-network
+    --disable-everything
+    --enable-avutil
+    --enable-avcodec
+    --enable-avformat
+    --disable-avdevice
+    --disable-avfilter
+    --enable-swscale
+    --disable-swresample
+    --enable-protocol=file
+    --enable-demuxer=mov,matroska,image2
+    --enable-muxer=mp4
+    --enable-bsf=aac_adtstoasc
+    --enable-parser=h264,hevc,vp9,av1,aac,mjpeg,png
+    --enable-decoder=h264,hevc,vp9,av1,aac,mjpeg,png
+    --disable-iconv
+    --disable-zlib
+    --disable-bzlib
+    --disable-lzma
+    --disable-avfoundation
+)

@@ -35,9 +35,17 @@ git -C "$toolchain" submodule update --init --recursive --checkout --depth 1
 git -C "$toolchain" rev-parse HEAD
 git -C "$toolchain" submodule status --recursive
 
-source="$workspace/source"
-mkdir "$source"
-git -C "$ROOT" archive HEAD | tar -xf - -C "$source"
+if [[ $# -gt 1 ]]; then
+    echo "usage: verify-theos-build.sh [isolated-source-directory]" >&2
+    exit 2
+fi
+if [[ $# -eq 1 ]]; then
+    source="$(cd "$1" && pwd)"
+else
+    source="$workspace/source"
+    mkdir "$source"
+    git -C "$ROOT" archive HEAD | tar -xf - -C "$source"
+fi
 if ! make -C "$source" -j4 all THEOS="$toolchain" TARGET=iphone:clang:26.5:15.0 \
     THEOS_PLATFORM_SDK_ROOT="$DEVELOPER_DIR" SYSROOT="$sdk" ISYSROOT="$sdk" \
     TARGET_CODESIGN= messages=yes; then
