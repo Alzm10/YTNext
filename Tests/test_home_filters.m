@@ -102,6 +102,19 @@ int main(void) {
         YTNextHomeFilterPolicy *substring = [[YTNextHomeFilterPolicy alloc]
             initWithConfiguration:@{@"phrases": @[@"cat"]} error:nil];
         assert([substring filterSections:@[wordPart] browseID:@"FEwhat_to_watch" removed:&removed].count == 0 && removed == 1);
+        NSString *allowed = @"UCABCDEFGHIJKLMNOPQRSTUV";
+        assert(!YTNextValidateHomeFilters(@{@"channels": @[blocked], @"allowedChannels": @[blocked]}, nil));
+        assert(!YTNextValidateHomeFilters(@{@"allowedChannels": @[@"@displayname"]}, nil));
+        assert(!YTNextValidateHomeFilters(@{@"allowedChannels": @[allowed, allowed]}, nil));
+        YTIVideoRenderer *exception = Video(@"CAT video", allowed);
+        for (NSNumber *whole in @[@NO, @YES]) {
+            YTNextHomeFilterPolicy *withExceptions = [[YTNextHomeFilterPolicy alloc]
+                initWithConfiguration:@{@"allowedChannels": @[allowed], @"channels": @[blocked],
+                    @"phrases": @[@"cat"], @"wholeWords": whole} error:nil];
+            NSArray *result = [withExceptions filterSections:@[exception, phrase, channel]
+                browseID:@"FEwhat_to_watch" removed:&removed];
+            assert(([result isEqualToArray:@[exception]] && removed == 2));
+        }
         puts("Home filter fixture: four verified cards removed, five unchanged, no input mutation");
     }
 }

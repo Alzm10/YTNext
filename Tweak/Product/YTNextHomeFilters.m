@@ -147,13 +147,15 @@ static void InvalidRules(NSError **error) {
         return nil;
     }
     NSArray *channels = configuration[@"channels"] ?: @[];
+    NSArray *exceptions = configuration[@"allowedChannels"] ?: @[];
     NSArray *phrases = configuration[@"phrases"] ?: @[];
     if (![channels isKindOfClass:NSArray.class] || channels.count > 100 ||
+        ![exceptions isKindOfClass:NSArray.class] || exceptions.count > 100 ||
         ![phrases isKindOfClass:NSArray.class] || phrases.count > 100) {
         InvalidRules(error);
         return nil;
     }
-    for (id item in channels) {
+    for (id item in [channels arrayByAddingObjectsFromArray:exceptions]) {
         if (![YTNextChannelIdentifier(item) isEqual:item]) {
             InvalidRules(error);
             return nil;
@@ -167,7 +169,7 @@ static void InvalidRules(NSError **error) {
         return nil;
     }
     NSDictionary *record = @{@"schema": @1, @"id": @"93959f3d-20ec-4e82-9777-e87ee428260a",
-        @"name": @"Home", @"rules": @{@"allowlistOnly": @NO, @"allowedChannels": @[],
+        @"name": @"Home", @"rules": @{@"allowlistOnly": @NO, @"allowedChannels": exceptions,
             @"blockedChannels": channels, @"blockedTitles": @[], @"keywords": phrases}};
     if (![NSJSONSerialization isValidJSONObject:record]) {
         InvalidRules(error);
@@ -205,6 +207,7 @@ static void InvalidRules(NSError **error) {
         if (!ReadCard(section, &title, &channel)) return;
         YTNextContentDecision decision = [self->_profile decisionForChannel:channel
             title:self->_wholeWordMatcher != nil ? nil : title];
+        if (decision == YTNextContentAllowlistedChannel) return;
         BOOL matched = decision == YTNextContentBlockedChannel || decision == YTNextContentBlockedKeyword;
         if (!matched && self->_wholeWordMatcher != nil && title.length != 0) {
             NSString *normalized = title.precomposedStringWithCanonicalMapping;
@@ -279,7 +282,7 @@ NSArray *YTNextApplyHomeFilters(id receiver, NSArray *sections) {
     if (policy == nil) return sections;
     NSUInteger removed = 0;
     NSArray *results = [policy filterSections:sections browseID:browse removed:&removed];
-    if (removed != 0 && ![configuration isEqual:YTNextHomeFilterConfiguration()]) return sections;
+    if (![configuration isEqual:YTNextHomeFilterConfiguration()]) return sections;
     @synchronized (YTNextHomeFilterPolicy.class) { lastCount = removed; }
     return results;
 }

@@ -1380,3 +1380,8 @@ Licensed under CC BY-NC-SA 4.0.";
 "Bookmark Manager" = "Bookmark Manager";
 "Search saved notes across videos." = "Search saved notes across videos.";
 "Paused" = "Paused";
+"Channel Exceptions" = "Channel Exceptions";
+"Add a Channel Exception" = "Add a Channel Exception";
+"Home keeps videos from these channels even when their titles match a phrase. Remove a channel from Blocked Channels before adding it here." = "Home keeps videos from these channels even when their titles match a phrase. Remove a channel from Blocked Channels before adding it here.";
+"Sort Videos by Title" = "Sort Videos by Title";
+"Bookmark Options" = "Bookmark Options";

@@ -37,6 +37,7 @@ static NSArray<NSArray<YTNextBookmark *> *> *GroupsForQuery(NSArray<YTNextBookma
 @property(nonatomic, copy) dispatch_block_t pendingSearch;
 @property(nonatomic) NSUInteger searchRevision;
 @property(nonatomic) BOOL busy;
+@property(nonatomic) BOOL sortByTitle;
 @end
 
 @implementation YTNextBookmarkManager
@@ -62,10 +63,22 @@ static NSArray<NSArray<YTNextBookmark *> *> *GroupsForQuery(NSArray<YTNextBookma
     UIAction *restore = [UIAction actionWithTitle:YTKACELocalized(@"Import Bookmarks")
         image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil
         handler:^(__unused UIAction *action) { [weakSelf importBookmarks]; }];
-    UIMenu *menu = [UIMenu menuWithTitle:YTKACELocalized(@"Bookmark Backups") children:@[backUp, restore]];
+    UIDeferredMenuElement *sort = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^finish)(NSArray<UIMenuElement *> *)) {
+        YTNextBookmarkManager *controller = weakSelf;
+        UIAction *byTitle = [UIAction actionWithTitle:YTKACELocalized(@"Sort Videos by Title")
+            image:[UIImage systemImageNamed:@"textformat.abc"] identifier:nil
+            handler:^(__unused UIAction *action) {
+                YTNextBookmarkManager *current = weakSelf;
+                current.sortByTitle = !current.sortByTitle;
+                [current updateSearchResultsForSearchController:current.search];
+            }];
+        byTitle.state = controller.sortByTitle ? UIMenuElementStateOn : UIMenuElementStateOff;
+        finish(@[byTitle]);
+    }];
+    UIMenu *menu = [UIMenu menuWithTitle:YTKACELocalized(@"Bookmarks") children:@[sort, backUp, restore]];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:
         [UIImage systemImageNamed:@"ellipsis.circle"] menu:menu];
-    self.navigationItem.rightBarButtonItem.accessibilityLabel = YTKACELocalized(@"Bookmark Backups");
+    self.navigationItem.rightBarButtonItem.accessibilityLabel = YTKACELocalized(@"Bookmark Options");
     [self updateStore:nil];
 }
 
@@ -136,16 +149,28 @@ static NSArray<NSArray<YTNextBookmark *> *> *GroupsForQuery(NSArray<YTNextBookma
     if (self.pendingSearch != nil) dispatch_block_cancel(self.pendingSearch);
     NSUInteger revision = ++self.searchRevision;
     NSArray *bookmarks = self.bookmarks;
+    BOOL sortByTitle = self.sortByTitle;
     __weak YTNextBookmarkManager *weakSelf = self;
     dispatch_block_t search = dispatch_block_create(0, ^{
         NSArray *groups = GroupsForQuery(bookmarks, query);
+        if (sortByTitle) {
+            groups = [groups sortedArrayUsingComparator:^NSComparisonResult(NSArray *left, NSArray *right) {
+                YTNextBookmark *a = left.firstObject;
+                YTNextBookmark *b = right.firstObject;
+                NSString *titleA = a.title.length != 0 ? a.title : a.mediaKey;
+                NSString *titleB = b.title.length != 0 ? b.title : b.mediaKey;
+                NSComparisonResult order = [titleA localizedStandardCompare:titleB];
+                return order == NSOrderedSame ? [a.mediaKey compare:b.mediaKey] : order;
+            }];
+        }
+        NSArray *results = groups;
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextBookmarkManager *controller = weakSelf;
             if (controller == nil || revision != controller.searchRevision) return;
-            controller.groups = groups;
+            controller.groups = results;
             controller.pendingSearch = nil;
             [controller.tableView reloadData];
-            if (groups.count != 0) {
+            if (results.count != 0) {
                 controller.tableView.backgroundView = nil;
             } else {
                 UILabel *empty = [UILabel new];
@@ -188,6 +213,7 @@ static NSArray<NSArray<YTNextBookmark *> *> *GroupsForQuery(NSArray<YTNextBookma
     content.secondaryText = bookmark.note;
     content.secondaryTextProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     cell.accessibilityHint = YTKACELocalized(@"Edit bookmark note");
     return cell;
 }

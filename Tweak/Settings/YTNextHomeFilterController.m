@@ -18,8 +18,16 @@
     if (!YTNextValidateHomeFilters(self.configuration, nil)) self.configuration = @{};
 }
 
+- (NSString *)ruleKeyForSection:(NSInteger)section {
+    return @[@"channels", @"phrases", @"allowedChannels"][(NSUInteger)section - 1];
+}
+
 - (NSArray *)rulesForSection:(NSInteger)section {
-    return self.configuration[section == 1 ? @"channels" : @"phrases"] ?: @[];
+    return self.configuration[[self ruleKeyForSection:section]] ?: @[];
+}
+
+- (NSString *)addTitleForSection:(NSInteger)section {
+    return YTKACELocalized(@[@"Block a Channel", @"Add a Title Phrase", @"Add a Channel Exception"][(NSUInteger)section - 1]);
 }
 
 - (BOOL)save:(NSDictionary *)configuration {
@@ -44,7 +52,7 @@
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     (void)tableView;
-    return 3;
+    return 4;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -56,6 +64,7 @@
     (void)tableView;
     if (section == 1) return YTKACELocalized(@"Blocked Channels");
     if (section == 2) return YTKACELocalized(@"Title Phrases");
+    if (section == 3) return YTKACELocalized(@"Channel Exceptions");
     return nil;
 }
 
@@ -63,6 +72,7 @@
     (void)tableView;
     if (section == 1) return YTKACELocalized(@"Use a channel ID or a YouTube /channel/ link.");
     if (section == 2) return YTKACELocalized(@"Rules match video titles without regard to capitalization.");
+    if (section == 3) return YTKACELocalized(@"Home keeps videos from these channels even when their titles match a phrase. Remove a channel from Blocked Channels before adding it here.");
     if (![self.configuration[@"enabled"] boolValue]) {
         return YTKACELocalized(@"Filters are paused. Refresh Home after changing rules.");
     }
@@ -97,7 +107,7 @@
     } else {
         NSArray *rules = [self rulesForSection:path.section];
         if ((NSUInteger)path.row == rules.count) {
-            content.text = YTKACELocalized(path.section == 1 ? @"Block a Channel" : @"Add a Title Phrase");
+            content.text = [self addTitleForSection:path.section];
             content.image = [UIImage systemImageNamed:@"plus.circle"];
             content.imageProperties.tintColor = UIColor.systemBlueColor;
         } else {
@@ -112,12 +122,12 @@
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
     [tableView deselectRowAtIndexPath:path animated:YES];
     if (path.section == 0) return;
-    BOOL channel = path.section == 1;
+    BOOL channel = path.section != 2;
     NSArray *rules = [self rulesForSection:path.section];
     BOOL editing = (NSUInteger)path.row < rules.count;
-    NSString *key = channel ? @"channels" : @"phrases";
+    NSString *key = [self ruleKeyForSection:path.section];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:
-        YTKACELocalized(channel ? @"Block a Channel" : @"Add a Title Phrase")
+        [self addTitleForSection:path.section]
         message:channel ? YTKACELocalized(@"Use a channel ID or a YouTube /channel/ link.") : nil
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
@@ -158,7 +168,7 @@
     NSMutableArray *next = [[self rulesForSection:path.section] mutableCopy];
     [next removeObjectAtIndex:(NSUInteger)path.row];
     NSMutableDictionary *updated = [self.configuration mutableCopy];
-    updated[path.section == 1 ? @"channels" : @"phrases"] = next;
+    updated[[self ruleKeyForSection:path.section]] = next;
     [self save:updated];
 }
 
