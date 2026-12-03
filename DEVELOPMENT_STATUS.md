@@ -62,3 +62,5 @@ Beta 2 local playback now observes the current player item’s duration in place
 Beta 3 targets local playback work and resource lifetime. The [performance audit](docs/BETA_3_PERFORMANCE.md) records the selected fixes, the remaining investigation areas and the scope of the owned workload measurement. The [Beta 3 record](docs/BETA_3_VALIDATION.md) identifies the private IPA and passing native verification. The fixture measured one artwork read across 100 same-track refreshes. The owner subsequently reported 19/19 passes on iOS 27.2.1, including an in-place update and local playback regressions.
 
 Beta 4 focuses on the [everyday viewing experience](docs/BETA_4_PRODUCT.md). It connects the existing local bookmark store to the video player, checks seek signatures, reduces work in settings search and speed overlays, and moves startup log reset onto its existing serial queue.
+
+The [Beta 4 build record](docs/BETA_4_VALIDATION.md) identifies the private IPA, passing Xcode and Theos verification, owned seek and search fixtures, and the device checklist. The search fixture recorded one index build per 100 queries. Beta 4’s physical-device acceptance is pending.
