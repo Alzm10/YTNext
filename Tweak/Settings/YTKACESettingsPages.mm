@@ -781,16 +781,13 @@ static NSArray<NSString *> *YTNextOrganizedSettingsTitles(void);
     if ([type isEqualToString:@"actionlayout"]) {
         return [[self actionLayoutView] heightForWidth:CGRectGetWidth(tableView.bounds)];
     }
-    if ([type isEqualToString:@"text"]) {
-        return 92.0;
-    }
     if ([type isEqualToString:@"slider"]) {
         return [item[@"stacked"] boolValue] ? 78.0 : 58.0;
     }
-    if ([type isEqualToString:@"segmented"] && [item[@"stacked"] boolValue]) {
-        return 74.0;
+    if ([type isEqualToString:@"segmented"]) {
+        return [item[@"stacked"] boolValue] ? 74.0 : 50.0;
     }
-    return [item[@"subtitle"] length] == 0 ? 40.0 : 56.0;
+    return UITableViewAutomaticDimension;
 }
 
 - (void)tableView:(UITableView *)tableView
@@ -857,10 +854,12 @@ willDisplayHeaderView:(UIView *)view
 
     cell.textLabel.text = item[@"title"];
     cell.detailTextLabel.text = item[@"subtitle"];
-    cell.textLabel.font = [UIFont systemFontOfSize:17.0];
-    cell.detailTextLabel.font = [UIFont systemFontOfSize:12.0];
-    cell.textLabel.numberOfLines = 1;
-    cell.detailTextLabel.numberOfLines = 2;
+    cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    cell.detailTextLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    cell.textLabel.adjustsFontForContentSizeCategory = YES;
+    cell.detailTextLabel.adjustsFontForContentSizeCategory = YES;
+    cell.textLabel.numberOfLines = 0;
+    cell.detailTextLabel.numberOfLines = 0;
     cell.textLabel.textColor = UIColor.labelColor;
     cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     cell.backgroundColor = YTKACESettingsCellBackground();
@@ -873,6 +872,8 @@ willDisplayHeaderView:(UIView *)view
         UISwitch *toggle = [UISwitch new];
         toggle.transform = CGAffineTransformMakeScale(0.95, 0.95);
         toggle.onTintColor = YTKACEAccentColor();
+        toggle.accessibilityLabel = item[@"title"];
+        toggle.accessibilityHint = item[@"subtitle"];
         id stored = YTKACEPreferenceObject(item[@"key"]);
         toggle.on = [stored respondsToSelector:@selector(boolValue)] && [stored boolValue];
         objc_setAssociatedObject(toggle,
@@ -1083,7 +1084,7 @@ willDisplayHeaderView:(UIView *)view
         cell.detailTextLabel.text = provider != nil ? provider() : @"";
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if ([type isEqualToString:@"text"]) {
-        cell.textLabel.font = [UIFont systemFontOfSize:10.0];
+        cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
         cell.textLabel.textColor = UIColor.secondaryLabelColor;
         cell.textLabel.numberOfLines = 0;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;

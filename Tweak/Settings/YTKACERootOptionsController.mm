@@ -572,11 +572,8 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
     (void)tableView;
-    if (self.searchResults != nil) return 62.0;
-    if (indexPath.section == (NSInteger)YTKACESettingsMenu().count && indexPath.row == 1) {
-        return 92.0;
-    }
-    return 62.0;
+    (void)indexPath;
+    return UITableViewAutomaticDimension;
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section {
@@ -603,8 +600,12 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
     cell.insetsLayoutMarginsFromSafeArea = !self.listUsesBarColumn;
     cell.textLabel.text = nil;
     cell.detailTextLabel.text = nil;
-    cell.textLabel.font = [UIFont systemFontOfSize:17.0];
-    cell.detailTextLabel.font = [UIFont systemFontOfSize:12.0];
+    cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    cell.detailTextLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    cell.textLabel.adjustsFontForContentSizeCategory = YES;
+    cell.detailTextLabel.adjustsFontForContentSizeCategory = YES;
+    cell.textLabel.numberOfLines = 0;
+    cell.detailTextLabel.numberOfLines = 0;
     cell.textLabel.textColor = UIColor.labelColor;
     cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     cell.imageView.tintColor = UIColor.labelColor;
@@ -628,7 +629,6 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
                                                      style:UITableViewCellStyleSubtitle];
         if (self.searchResults.count == 0) {
             cell.textLabel.text = YTKACELocalized(@"No matching settings");
-            cell.textLabel.font = [UIFont systemFontOfSize:16.0];
             cell.textLabel.textColor = UIColor.secondaryLabelColor;
             cell.detailTextLabel.text = nil;
             cell.imageView.image = nil;
@@ -668,8 +668,7 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
         UITableViewCell *cell = [self baseCellForTableView:tableView style:UITableViewCellStyleDefault];
         cell.textLabel.text = [self deviceInformationText];
         cell.textLabel.textColor = UIColor.secondaryLabelColor;
-        cell.textLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightRegular];
-        cell.textLabel.numberOfLines = 3;
+        cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         return cell;
     }
