@@ -24,6 +24,12 @@ The pinned [YTKACE baseline](https://github.com/Alzm10/YTNext/commit/2e97fd5ed77
 
 The remaining integration gap is the approved 21.47.6 build itself. The host's private interfaces and authorized runtime behavior still need device validation. A host requiring Google-owned app groups, keychain groups, extension entitlements or other signing identities falls outside the present beta profile. Sign-in, casting and any extension-dependent feature need separate validation under the approved authorization and signing scope. Some of these features may be unavailable with a distinct application ID. The new local tool reuses the same load-command editor as the inherited repacker. It keeps the original app untouched and uses the separate Apple development-signing path.
 
+## Local signing and SideStore signing
+
+The current beta packager verifies an Apple development signature and an embedded provisioning profile before creating the IPA. This is a validation rule of this packager. SideStore provisions and signs at installation with the Apple account configured on the iPhone. A separate Mac identity and profile are required for the documented local pre-signing route. A SideStore-first handoff would still require a valid final device signature and provisioned app ID. See the [SideStore FAQ](https://docs.sidestore.io/docs/faq.html).
+
+An already linked app can go straight to validation if it carries the current YTNext library and resource bundle, matching notices, a distinct beta ID, and the expected signature and profile. The clean-host integration command rejects an existing YTKACE library. The preserved library path and install name allow an authorized integrator to retain an already compatible load command. The current validator rejects app extensions. SideStore supports extension signing options, and extension behavior depends on the profile, entitlements, version and available App IDs. Retain or omit extensions only within the approved host integration scope. See [SideStore release notes](https://docs.sidestore.io/docs/release-notes).
+
 ## 1. Compile the enhancement
 
 Use Xcode 26.5 build 17F42 with iPhoneOS SDK 23F73, Python 3.10 or newer and Git. Install Xcode from [Apple Developer Downloads](https://developer.apple.com/download/all/), open it once and finish first-launch setup. Keep the checkout separate from the private host files. Replace the commit placeholder below with the approved Beta 1 commit once it is recorded.

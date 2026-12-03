@@ -3,6 +3,7 @@ import datetime
 import hashlib
 from pathlib import Path
 import plistlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -183,6 +184,55 @@ class BetaPackageTests(unittest.TestCase):
                                                      b"    cmd LC_ENCRYPTION_INFO_64\n  cryptid 1\n"]):
             with self.assertRaisesRegex(ValueError, "encrypted"):
                 beta.inspect_device_code(self.app / "Fixture")
+
+    def test_metadata_preflight_rejects_extension_bundles(self):
+        extensions = self.app / "PlugIns"
+        extensions.mkdir()
+        for index in range(6):
+            (extensions / f"Fixture{index}.appex").mkdir()
+        with self.assertRaisesRegex(ValueError, "extensions"):
+            self.metadata()
+
+    @unittest.skipUnless(sys.platform == "darwin", "requires Apple signing and packaging tools")
+    def test_native_prelinked_host_and_profile_free_archive(self):
+        frameworks = self.app / "Frameworks"
+        frameworks.mkdir()
+        embedded = frameworks / "YTKACE.dylib"
+        reference = self.root / "YTKACE.dylib"
+        compiler = ["xcrun", "--sdk", "iphoneos", "clang", "-target", "arm64-apple-ios17.0"]
+        source = self.root / "fixture.c"
+        for value, target in [(1, embedded), (2, reference)]:
+            source.write_text(f"int fixture(void) {{ return {value}; }}\n")
+            subprocess.run([*compiler, "-dynamiclib", f"-Wl,-install_name,{beta.LOAD_NAME}",
+                            str(source), "-o", str(target)], check=True)
+        main = self.root / "main.c"
+        main.write_text("int fixture(void); int main(void) { return fixture(); }\n")
+        host = self.app / "Fixture"
+        subprocess.run([*compiler, str(main), str(embedded), "-Wl,-rpath,@executable_path/Frameworks",
+                        "-o", str(host)], check=True)
+        original_loads = local.macho_inject.list_dylibs(host.read_bytes())
+        self.assertIn(beta.LOAD_NAME, original_loads[0])
+        shutil.copytree(beta.ROOT / "Resources/YTKACE.bundle", self.app / "YTKACE.bundle")
+        notices = self.app / "Licenses"
+        notices.mkdir()
+        for name, source_path in beta.NOTICE_FILES.items():
+            shutil.copyfile(beta.ROOT / source_path, notices / name)
+        with self.assertRaisesRegex(ValueError, "embedded library differs"):
+            beta.inspect_integration(self.app, reference, self.bundle_id, self.fixture_host_build)
+
+        # Update the library in this owned fixture. The already-linked executable is unchanged.
+        shutil.copyfile(reference, embedded)
+        beta.inspect_integration(self.app, reference, self.bundle_id, self.fixture_host_build)
+        local.sign_code(self.app, [embedded], "-", self.entitlements)
+        with self.assertRaisesRegex(ValueError, "Provisioning profile"):
+            beta.inspect_app(self.app, reference, self.bundle_id, self.fixture_host_build)
+        # Test archive assembly separately. The production CLI still enforces provisioning.
+        output = self.root / "prelinked-fixture.ipa"
+        beta.write_ipa(self.app, output)
+        with zipfile.ZipFile(output) as ipa:
+            self.assertNotIn("Payload/Fixture.app/embedded.mobileprovision", ipa.namelist())
+            self.assertEqual(local.macho_inject.list_dylibs(ipa.read("Payload/Fixture.app/Fixture")),
+                             original_loads)
 
     @unittest.skipUnless(sys.platform == "darwin", "requires Apple signing and packaging tools")
     def test_native_owned_binary_integration_signing_and_archive(self):
