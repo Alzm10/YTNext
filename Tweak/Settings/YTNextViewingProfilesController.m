@@ -65,7 +65,14 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
 }
 
 - (void)refresh {
-    self.profiles = self.store.profiles;
+    NSMutableArray *favorites = [NSMutableArray array];
+    NSMutableArray *others = [NSMutableArray array];
+    NSSet *selected = self.store.favoriteIdentifiers;
+    for (YTNextViewingProfile *profile in self.store.profiles) {
+        NSMutableArray *group = [selected containsObject:profile.identifier] ? favorites : others;
+        [group addObject:profile];
+    }
+    self.profiles = [favorites arrayByAddingObjectsFromArray:others];
     [self.tableView reloadData];
 }
 
@@ -90,6 +97,10 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     content.text = ProfileName(profile, self.store);
     content.secondaryText = ProfileDetail(profile);
+    BOOL favorite = [self.store.favoriteIdentifiers containsObject:profile.identifier];
+    content.image = favorite ? [UIImage systemImageNamed:@"star.fill"] : nil;
+    content.imageProperties.tintColor = UIColor.systemOrangeColor;
+    cell.accessibilityValue = favorite ? YTKACELocalized(@"Favorite Profile") : nil;
     content.textProperties.numberOfLines = 0;
     content.secondaryTextProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
@@ -125,7 +136,16 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
             style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
                 [weakSelf editProfile:profile duplicate:builtin];
             }]];
+        BOOL favorite = [self.store.favoriteIdentifiers containsObject:profile.identifier];
+        [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(favorite ? @"Remove Favorite Profile" : @"Favorite Profile")
+            style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+                if ([weakSelf.store setFavorite:!favorite forProfile:profile.identifier]) [weakSelf refresh];
+            }]];
         if (!builtin) {
+            [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Duplicate Profile")
+                style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+                    [weakSelf editProfile:profile duplicate:YES];
+                }]];
             [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Edit Home Rules")
                 style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
                     [weakSelf editContentRules:profile];

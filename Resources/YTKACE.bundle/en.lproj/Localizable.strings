@@ -1573,3 +1573,6 @@ Licensed under CC BY-NC-SA 4.0.";
 "Adjust swipe movement when player gestures are on." = "Adjust swipe movement when player gestures are on.";
 "Assign video taps, touch and hold, and swipe sensitivity." = "Assign video taps, touch and hold, and swipe sensitivity.";
 "Triple tap takes priority over double tap, which can slightly delay the double-tap action." = "Triple tap takes priority over double tap, which can slightly delay the double-tap action.";
+
+"Favorite Profile" = "Favorite Profile";
+"Remove Favorite Profile" = "Remove Favorite Profile";

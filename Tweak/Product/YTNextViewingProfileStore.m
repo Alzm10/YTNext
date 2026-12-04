@@ -39,6 +39,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
 @implementation YTNextViewingProfileStore {
     NSUserDefaults *_defaults;
     NSArray<YTNextViewingProfile *> *_customProfiles;
+    NSSet<NSUUID *> *_favoriteIdentifiers;
     YTNextViewingProfile *_activeProfile;
     YTNextViewingProfile *_temporaryProfile;
     NSTimeInterval _temporaryDeadline;
@@ -59,6 +60,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
     if (self) {
         _defaults = defaults;
         _customProfiles = @[];
+        _favoriteIdentifiers = [NSSet set];
         _activeProfile = BuiltInProfiles().firstObject;
         id record = [defaults objectForKey:YTNextViewingProfileStateKey];
         _canModify = record == nil || [self loadRecord:record];
@@ -81,10 +83,20 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         [identifiers addObject:profile.identifier];
         [profiles addObject:profile];
     }
-    for (YTNextViewingProfile *profile in [BuiltInProfiles() arrayByAddingObjectsFromArray:profiles]) {
+    NSArray<YTNextViewingProfile *> *all = [BuiltInProfiles() arrayByAddingObjectsFromArray:profiles];
+    id rawFavorites = record[@"favorites"];
+    NSArray *favorites = [rawFavorites isKindOfClass:NSArray.class] && [rawFavorites count] <= all.count
+        ? rawFavorites : @[];
+    NSSet *savedFavorites = [NSSet setWithArray:favorites];
+    NSMutableSet<NSUUID *> *eligibleFavorites = [NSMutableSet set];
+    for (YTNextViewingProfile *profile in all) {
+        if ([savedFavorites containsObject:profile.identifier.UUIDString]) [eligibleFavorites addObject:profile.identifier];
+    }
+    for (YTNextViewingProfile *profile in all) {
         if ([profile.identifier.UUIDString isEqual:record[@"active"]]) {
             _activeProfile = profile;
             _customProfiles = [profiles copy];
+            _favoriteIdentifiers = [eligibleFavorites copy];
             return YES;
         }
     }
@@ -100,6 +112,10 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         [self expireTemporaryProfile];
         return _temporaryProfile ?: _activeProfile;
     }
+}
+
+- (NSSet<NSUUID *> *)favoriteIdentifiers {
+    @synchronized (self) { return _favoriteIdentifiers; }
 }
 
 - (BOOL)canModify { return _canModify; }
@@ -124,8 +140,9 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
     return NO;
 }
 
-// The caller holds the store lock. One defaults record commits the profile list and its selection together.
-- (BOOL)commitProfiles:(NSArray<YTNextViewingProfile *> *)profiles active:(YTNextViewingProfile *)active {
+// The caller holds the store lock. One defaults record commits the list, selection and favorites together.
+- (BOOL)commitProfiles:(NSArray<YTNextViewingProfile *> *)profiles active:(YTNextViewingProfile *)active
+    favorites:(NSSet<NSUUID *> *)favorites {
     if (!_canModify || profiles.count > MaximumCustomProfiles) return NO;
     NSMutableArray *records = [NSMutableArray arrayWithCapacity:profiles.count];
     for (YTNextViewingProfile *profile in profiles) {
@@ -133,10 +150,16 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         if (data == nil || data.length > MaximumSavedProfileBytes) return NO;
         [records addObject:data];
     }
-    [_defaults setObject:@{@"schema": @1, @"profiles": records, @"active": active.identifier.UUIDString}
+    NSMutableArray *favoriteIDs = [NSMutableArray arrayWithCapacity:favorites.count];
+    for (YTNextViewingProfile *profile in [BuiltInProfiles() arrayByAddingObjectsFromArray:profiles]) {
+        if ([favorites containsObject:profile.identifier]) [favoriteIDs addObject:profile.identifier.UUIDString];
+    }
+    [_defaults setObject:@{@"schema": @1, @"profiles": records, @"active": active.identifier.UUIDString,
+        @"favorites": favoriteIDs}
                  forKey:YTNextViewingProfileStateKey];
     _customProfiles = [profiles copy];
     _activeProfile = active;
+    _favoriteIdentifiers = [favorites copy];
     return YES;
 }
 
@@ -145,7 +168,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         for (YTNextViewingProfile *profile in self.profiles) {
             if ([profile.identifier isEqual:identifier]) {
                 BOOL applied = _canModify && (profile == _activeProfile ||
-                    [self commitProfiles:_customProfiles active:profile]);
+                    [self commitProfiles:_customProfiles active:profile favorites:_favoriteIdentifiers]);
                 if (applied) _temporaryProfile = nil;
                 return applied;
             }
@@ -182,9 +205,24 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         if (existing == NSNotFound) [profiles addObject:profile];
         else profiles[existing] = profile;
         BOOL saved = [self commitProfiles:profiles active:[_activeProfile.identifier isEqual:profile.identifier]
-            ? profile : _activeProfile];
+            ? profile : _activeProfile favorites:_favoriteIdentifiers];
         if (saved && [_temporaryProfile.identifier isEqual:profile.identifier]) _temporaryProfile = profile;
         return saved;
+    }
+}
+
+- (BOOL)setFavorite:(BOOL)favorite forProfile:(NSUUID *)identifier {
+    @synchronized (self) {
+        if (!_canModify) return NO;
+        for (YTNextViewingProfile *profile in self.profiles) {
+            if (![profile.identifier isEqual:identifier]) continue;
+            if ([_favoriteIdentifiers containsObject:identifier] == favorite) return YES;
+            NSMutableSet *updated = [_favoriteIdentifiers mutableCopy];
+            if (favorite) [updated addObject:identifier];
+            else [updated removeObject:identifier];
+            return [self commitProfiles:_customProfiles active:_activeProfile favorites:updated];
+        }
+        return NO;
     }
 }
 
@@ -194,8 +232,10 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         for (YTNextViewingProfile *profile in _customProfiles) {
             if (![profile.identifier isEqual:identifier]) continue;
             [profiles removeObject:profile];
+            NSMutableSet *favorites = [_favoriteIdentifiers mutableCopy];
+            [favorites removeObject:identifier];
             BOOL removed = [self commitProfiles:profiles active:[_activeProfile.identifier isEqual:identifier]
-                ? BuiltInProfiles().firstObject : _activeProfile];
+                ? BuiltInProfiles().firstObject : _activeProfile favorites:favorites];
             if (removed && [_temporaryProfile.identifier isEqual:identifier]) _temporaryProfile = nil;
             return removed;
         }

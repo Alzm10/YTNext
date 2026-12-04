@@ -9,6 +9,7 @@ FOUNDATION_EXPORT NSString *const YTNextViewingProfileStateKey;
 @property (nonatomic, readonly) YTNextViewingProfile *activeProfile;
 @property (nonatomic, readonly) BOOL canModify;
 @property (nonatomic, readonly) BOOL hasTemporaryProfile;
+@property (nonatomic, readonly, copy) NSSet<NSUUID *> *favoriteIdentifiers;
 
 + (instancetype)sharedStore;
 - (instancetype)initWithDefaults:(NSUserDefaults *)defaults NS_DESIGNATED_INITIALIZER;
@@ -18,6 +19,7 @@ FOUNDATION_EXPORT NSString *const YTNextViewingProfileStateKey;
 - (void)endTemporaryProfile;
 - (BOOL)saveProfile:(YTNextViewingProfile *)profile;
 - (BOOL)removeProfile:(NSUUID *)identifier;
+- (BOOL)setFavorite:(BOOL)favorite forProfile:(NSUUID *)identifier;
 - (BOOL)isBuiltIn:(NSUUID *)identifier;
 @end
 

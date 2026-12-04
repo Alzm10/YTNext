@@ -27,12 +27,15 @@ static void testPlaybackStore(YTNextViewingProfile *legacy) {
     assert(store.activeProfile.playback.count == 0 && [store.activeProfile.name isEqual:@"Everyday"]);
     YTNextViewingProfile *learning = store.profiles[1];
     assert([store activateProfile:learning.identifier]);
+    assert([store setFavorite:YES forProfile:learning.identifier]);
+    assert(![store setFavorite:YES forProfile:NSUUID.UUID]);
     assert([store.activeProfile.playback[@"captions"] isEqual:@1]);
     assert(![store activateTemporaryProfile:NSUUID.UUID duration:1800]);
     assert(![store activateTemporaryProfile:store.profiles.firstObject.identifier duration:0]);
     assert([store activateTemporaryProfile:store.profiles.firstObject.identifier duration:1800]);
     assert(store.hasTemporaryProfile && [store.activeProfile.name isEqual:@"Everyday"]);
     YTNextViewingProfileStore *persisted = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
+    assert([persisted.favoriteIdentifiers containsObject:learning.identifier]);
     assert(!persisted.hasTemporaryProfile && [persisted.activeProfile.identifier isEqual:learning.identifier]);
     [store endTemporaryProfile];
     assert(!store.hasTemporaryProfile && [store.activeProfile.identifier isEqual:learning.identifier]);
@@ -44,11 +47,18 @@ static void testPlaybackStore(YTNextViewingProfile *legacy) {
     assert(custom != nil);
     assert([custom decisionForChannel:nil title:@"word"] == YTNextContentBlockedKeyword);
     assert([store saveProfile:custom]);
+    assert([store setFavorite:YES forProfile:custom.identifier]);
     assert([store activateProfile:custom.identifier]);
     YTNextViewingProfileStore *reopened = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
     assert([reopened.activeProfile.identifier isEqual:custom.identifier]);
     assert([reopened.activeProfile.playback isEqual:custom.playback]);
+    assert([reopened.favoriteIdentifiers containsObject:custom.identifier]);
     assert([reopened removeProfile:custom.identifier]);
+    assert(![reopened.favoriteIdentifiers containsObject:custom.identifier]);
+    assert([reopened.favoriteIdentifiers containsObject:learning.identifier]);
+    assert([reopened setFavorite:NO forProfile:learning.identifier]);
+    YTNextViewingProfileStore *favoritesReopened = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
+    assert(favoritesReopened.favoriteIdentifiers.count == 0);
     assert([reopened.activeProfile.name isEqual:@"Everyday"]);
     assert([legacy profileWithIdentifier:NSUUID.UUID name:@"Bad" playback:@{@"speed": @YES} error:nil] == nil);
     assert([legacy profileWithIdentifier:NSUUID.UUID name:@"Bad" playback:@{@"captions": @1.5} error:nil] == nil);
@@ -59,6 +69,7 @@ static void testPlaybackStore(YTNextViewingProfile *legacy) {
     YTNextViewingProfileStore *unsupported = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
     assert(!unsupported.canModify);
     assert(![unsupported activateProfile:learning.identifier]);
+    assert(![unsupported setFavorite:YES forProfile:learning.identifier]);
     assert([[defaults objectForKey:YTNextViewingProfileStateKey] isEqual:future]);
     [defaults removePersistentDomainForName:domain];
 }
