@@ -29,7 +29,6 @@ extern NSNotificationName const YTKACELibraryFullPlayerWillHideNotification;
 @property(nonatomic, assign) BOOL autoplayEnabled;
 @property(nonatomic, assign) BOOL gesturesEnabled;
 @property(nonatomic, assign) BOOL repeatEnabled;
-@property(nonatomic, assign) BOOL pauseAtEnd;
 @property(nonatomic, assign) float playbackRate;
 @property(nonatomic, copy, readonly) NSArray<NSDictionary<NSString *, id> *> *sponsorSegments;
 @property(nonatomic, copy, readonly, nullable) NSDictionary<NSString *, id> *promptedSegment;
@@ -47,6 +46,8 @@ extern NSNotificationName const YTKACELibraryFullPlayerWillHideNotification;
 - (void)stop;
 - (void)skipSegment:(NSDictionary<NSString *, id> *)segment;
 - (void)seekToTime:(NSTimeInterval)seconds;
+- (NSString *)sleepTimerDetail;
+- (void)presentSleepTimerFrom:(UIViewController *)controller;
 - (void)presentLoopControlsFrom:(UIViewController *)controller;
 - (void)presentChaptersFrom:(UIViewController *)controller;
 

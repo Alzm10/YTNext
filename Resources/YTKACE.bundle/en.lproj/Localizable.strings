@@ -1520,3 +1520,7 @@ Licensed under CC BY-NC-SA 4.0.";
 "Searching caption evidence" = "Searching caption evidence";
 "No matching caption evidence in this transcript." = "No matching caption evidence in this transcript.";
 "Enter a question or topic to find matching lines in these captions." = "Enter a question or topic to find matching lines in these captions.";
+
+"· %ldm remaining" = "· %ldm remaining";
+"Enter 1 to 720 minutes, choose a preset, or pause at the end of this item." = "Enter 1 to 720 minutes, choose a preset, or pause at the end of this item.";
+"Turn Off Timer" = "Turn Off Timer";

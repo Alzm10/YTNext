@@ -156,6 +156,9 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, strong, nullable) id loopBoundaryObserver;
 @property(nonatomic, weak, nullable) AVPlayerItem *loopItem;
 @property(nonatomic, assign) YTNextLocalLoopRange loopRange;
+@property(nonatomic, strong, nullable) NSTimer *localSleepTimer;
+@property(nonatomic, weak, nullable) AVPlayerItem *localSleepItem;
+@property(nonatomic, assign) BOOL localSleepAtTrackEnd;
 @property(nonatomic, assign) BOOL wantsPlayback;
 @property(nonatomic, assign) BOOL interrupted;
 @property(nonatomic, weak, nullable) AVPlayerItem *interruptedItem;
@@ -564,6 +567,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)dealloc {
+    [self clearLocalSleepTimer];
     [self rememberPosition];
     [self clearLocalLoop];
     [self endTrackingPosition];
@@ -590,6 +594,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
         return;
     }
     if (![self.currentURL isEqual:URL]) {
+        [self clearLocalSleepTimer];
         [self rememberPosition];
         [self clearLocalLoop];
         self.currentURL = URL;
@@ -738,6 +743,95 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     [self setPrompt:nil];
     [self seekPlayerTo:range.start];
     [self notifyChange];
+}
+
+- (void)clearLocalSleepTimer {
+    [self.localSleepTimer invalidate];
+    self.localSleepTimer = nil;
+    self.localSleepItem = nil;
+    self.localSleepAtTrackEnd = NO;
+}
+
+- (NSString *)sleepTimerDetail {
+    if (self.localSleepItem == nil || self.localSleepItem != self.player.currentItem) {
+        return YTKACELocalized(@"· Off");
+    }
+    if (self.localSleepAtTrackEnd) return YTKACELocalized(@"· End of track");
+    if (!self.localSleepTimer.isValid) return YTKACELocalized(@"· Off");
+    NSTimeInterval seconds = MAX(0, self.localSleepTimer.fireDate.timeIntervalSinceNow);
+    return [NSString localizedStringWithFormat:YTKACELocalized(@"· %ldm remaining"), (long)ceil(seconds / 60)];
+}
+
+- (void)startLocalSleepForMinutes:(NSInteger)minutes item:(AVPlayerItem *)item {
+    if (minutes < 1 || minutes > 720 || item == nil || item != self.player.currentItem) return;
+    [self clearLocalSleepTimer];
+    self.localSleepItem = item;
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:minutes * 60.0 repeats:NO block:^(NSTimer *fired) {
+        YTKACEDownloadPlaybackSession *session = weakSelf;
+        if (session == nil || session.localSleepTimer != fired) return;
+        AVPlayerItem *target = session.localSleepItem;
+        [session clearLocalSleepTimer];
+        if (target != nil && target == session.player.currentItem) [session pause];
+    }];
+    self.localSleepTimer = timer;
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+    [self notifyChange];
+}
+
+- (void)presentSleepTimerFrom:(UIViewController *)controller {
+    AVPlayerItem *item = self.player.currentItem;
+    if (item == nil) return;
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Sleep Timer")
+        message:YTKACELocalized(@"Enter 1 to 720 minutes, choose a preset, or pause at the end of this item.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    __weak UIAlertController *weakMenu = menu;
+    [menu addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.keyboardType = UIKeyboardTypeNumberPad;
+        field.placeholder = YTKACELocalized(@"Minutes");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Start Timer") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *entry) {
+            NSString *input = weakMenu.textFields.firstObject.text ?: @"";
+            NSScanner *scanner = [NSScanner scannerWithString:input];
+            NSInteger minutes = 0;
+            if (input.length > 8 || ![scanner scanInteger:&minutes] || !scanner.isAtEnd ||
+                minutes < 1 || minutes > 720) {
+                YTKACEShowNotice(YTKACELocalized(@"Enter a whole number from 1 to 720 minutes."));
+                return;
+            }
+            [weakSelf startLocalSleepForMinutes:minutes item:item];
+        }]];
+    [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"End of track") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *entry) {
+            YTKACEDownloadPlaybackSession *session = weakSelf;
+            if (item != session.player.currentItem) return;
+            [session clearLocalSleepTimer];
+            session.localSleepItem = item;
+            session.localSleepAtTrackEnd = YES;
+            [session notifyChange];
+        }]];
+    NSArray<NSNumber *> *presets = @[@15, @30, @45, @60];
+    NSArray<NSString *> *titles = @[@"15 Minutes", @"30 Minutes", @"45 Minutes", @"60 Minutes"];
+    [presets enumerateObjectsUsingBlock:^(NSNumber *minutes, NSUInteger index, __unused BOOL *stop) {
+        [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(titles[index]) style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *entry) {
+                [weakSelf startLocalSleepForMinutes:minutes.integerValue item:item];
+            }]];
+    }];
+    if (self.localSleepItem == item) {
+        [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Turn Off Timer") style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *entry) {
+                YTKACEDownloadPlaybackSession *session = weakSelf;
+                if (item != session.localSleepItem) return;
+                [session clearLocalSleepTimer];
+                [session notifyChange];
+            }]];
+    }
+    [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [controller presentViewController:menu animated:YES completion:nil];
 }
 
 - (void)presentLoopControlsFrom:(UIViewController *)controller {
@@ -969,13 +1063,18 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)itemDidEnd:(NSNotification *)notification {
+    if (!NSThread.isMainThread) {
+        __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf itemDidEnd:notification]; });
+        return;
+    }
     AVPlayerItem *item = self.player.currentItem;
     if (item == nil || notification.object != item) return;
     NSTimeInterval duration = CMTimeGetSeconds(item.duration);
     NSTimeInterval position = CMTimeGetSeconds(item.currentTime);
     YTKACEStoreCompleted(self.currentURL, duration, position);
-    if (self.pauseAtEnd) {
-        self.pauseAtEnd = NO;
+    if (self.localSleepAtTrackEnd && item == self.localSleepItem) {
+        [self clearLocalSleepTimer];
         [self pause];
     } else if (self.repeatEnabled) {
         __weak YTKACEDownloadPlaybackSession *weakSelf = self;
@@ -1521,8 +1620,6 @@ static UIImage *YTKACEScrubberThumb(CGFloat diameter, UIColor *color) {
 @property(nonatomic, strong) UILabel *gesturesDetail;
 @property(nonatomic, strong) UILabel *autoplayDetail;
 @property(nonatomic, strong) NSTimer *hideTimer;
-@property(nonatomic, strong) NSTimer *sleepTimer;
-@property(nonatomic, assign) NSInteger sleepMinutes;
 @property(nonatomic, strong) id timeObserver;
 @property(nonatomic, strong) UILabel *subtitleLabel;
 @property(nonatomic, copy) NSArray<YTKACESubtitleCue *> *subtitleCues;
@@ -1606,7 +1703,6 @@ static BOOL YTKACECanForceOrientation(void) {
 
 - (void)dealloc {
     [self.hideTimer invalidate];
-    [self.sleepTimer invalidate];
     [self.seekIndicatorTimer invalidate];
     [NSNotificationCenter.defaultCenter removeObserver:self];
     if (self.timeObserver != nil) {
@@ -2095,14 +2191,7 @@ static BOOL YTKACECanForceOrientation(void) {
     self.captionButton.tintColor = self.captionIndex != 0
         ? UIColor.systemRedColor : UIColor.whiteColor;
     self.speedDetail.text = [NSString stringWithFormat:@"· %.2gx", self.session.playbackRate];
-    if (self.session.pauseAtEnd) {
-        self.sleepDetail.text = YTKACELocalized(@"· End of track");
-    } else if (self.sleepTimer.isValid) {
-        self.sleepDetail.text = [NSString stringWithFormat:@"· %ldm",
-            (long)self.sleepMinutes];
-    } else {
-        self.sleepDetail.text = YTKACELocalized(@"· Off");
-    }
+    self.sleepDetail.text = self.session.sleepTimerDetail;
     self.gesturesDetail.text = self.session.gesturesEnabled ? YTKACELocalized(@"· On") : YTKACELocalized(@"· Off");
     self.autoplayDetail.text = self.session.autoplayEnabled ? YTKACELocalized(@"· On") : YTKACELocalized(@"· Off");
     YTKACESubtitleCue *activeCue = nil;
@@ -2520,39 +2609,7 @@ static BOOL YTKACECanForceOrientation(void) {
 }
 
 - (void)selectSleepTimer {
-    NSArray<NSString *> *titles = @[
-        YTKACELocalized(@"Off"), YTKACELocalized(@"End of track"),
-        YTKACELocalized(@"15 Minutes"), YTKACELocalized(@"30 Minutes"),
-        YTKACELocalized(@"45 Minutes"), YTKACELocalized(@"60 Minutes")
-    ];
-    NSArray<NSNumber *> *minutes = @[@0, @0, @15, @30, @45, @60];
-    NSUInteger selected = self.session.pauseAtEnd ? 1 : 0;
-    if (self.sleepTimer.isValid) {
-        NSUInteger match = [minutes indexOfObject:@(self.sleepMinutes)];
-        if (match != NSNotFound) selected = match;
-    }
-    YTKACEPresentSelectionMenu(self, self.view, YTKACELocalized(@"Sleep Timer"), titles,
-        selected, ^(NSUInteger index) {
-            [self.sleepTimer invalidate];
-            self.sleepTimer = nil;
-            self.sleepMinutes = 0;
-            self.session.pauseAtEnd = index == 1;
-            NSInteger minute = minutes[index].integerValue;
-            if (minute > 0) {
-                self.sleepMinutes = minute;
-                self.sleepTimer = [NSTimer scheduledTimerWithTimeInterval:
-                    minute * 60.0 target:self selector:@selector(sleepTimerFired)
-                    userInfo:nil repeats:NO];
-            }
-            [self refreshControls];
-        });
-}
-
-- (void)sleepTimerFired {
-    [self.session pause];
-    self.sleepTimer = nil;
-    self.sleepMinutes = 0;
-    [self refreshControls];
+    [self.session presentSleepTimerFrom:self];
 }
 
 - (void)toggleGestures {

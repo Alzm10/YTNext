@@ -173,11 +173,9 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
 @property(nonatomic, strong) UILabel *speedDetail;
 @property(nonatomic, strong) UILabel *sleepDetail;
 @property(nonatomic, strong) UILabel *autoplayDetail;
-@property(nonatomic, strong) NSTimer *sleepTimer;
 @property(nonatomic, strong) id timeObserver;
 @property(nonatomic, assign) BOOL scrubbing;
 @property(nonatomic, weak) AVPlayerItem *scrubbingItem;
-@property(nonatomic, assign) NSInteger sleepMinutes;
 @property(nonatomic, strong) UIImage *displayedArtwork;
 @property(nonatomic, assign) BOOL hasDisplayedArtwork;
 @end
@@ -250,7 +248,6 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
-    [self.sleepTimer invalidate];
     if (self.timeObserver != nil) {
         [self.session.player removeTimeObserver:self.timeObserver];
     }
@@ -699,20 +696,13 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
         ? UIColor.systemRedColor : UIColor.labelColor;
     self.speedDetail.text = [NSString stringWithFormat:@"· %.2gx",
         self.session.playbackRate];
-    if (self.session.pauseAtEnd) {
-        self.sleepDetail.text = YTKACELocalized(@"· End of track");
-    } else if (self.sleepTimer.isValid) {
-        self.sleepDetail.text = [NSString stringWithFormat:@"· %ldm",
-            (long)self.sleepMinutes];
-    } else {
-        self.sleepDetail.text = YTKACELocalized(@"· Off");
-    }
     self.autoplayDetail.text = self.session.autoplayEnabled ? @"· On" : @"· Off";
     [self.queueTable reloadData];
     [self refreshTime];
 }
 
 - (void)refreshTime {
+    self.sleepDetail.text = self.session.sleepTimerDetail;
     NSTimeInterval current = CMTimeGetSeconds(self.session.player.currentTime);
     NSTimeInterval duration = CMTimeGetSeconds(self.session.player.currentItem.duration);
     if (!isfinite(current)) current = 0.0;
@@ -986,38 +976,7 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
 }
 
 - (void)selectSleep {
-    NSArray<NSString *> *titles = @[
-        @"Off", @"End of track", @"15 Minutes", @"30 Minutes",
-        @"45 Minutes", @"60 Minutes"
-    ];
-    NSArray<NSNumber *> *minutes = @[@0, @0, @15, @30, @45, @60];
-    NSUInteger selected = self.session.pauseAtEnd ? 1 : 0;
-    if (self.sleepTimer.isValid) {
-        NSUInteger match = [minutes indexOfObject:@(self.sleepMinutes)];
-        if (match != NSNotFound) selected = match;
-    }
-    YTKACEPresentSelectionMenu(self, self.optionsCard, @"Sleep Timer", titles,
-        selected, ^(NSUInteger index) {
-            [self.sleepTimer invalidate];
-            self.sleepTimer = nil;
-            self.sleepMinutes = 0;
-            self.session.pauseAtEnd = index == 1;
-            NSInteger minute = minutes[index].integerValue;
-            if (minute > 0) {
-                self.sleepMinutes = minute;
-                self.sleepTimer = [NSTimer scheduledTimerWithTimeInterval:
-                    minute * 60.0 target:self selector:@selector(sleepFired)
-                    userInfo:nil repeats:NO];
-            }
-            [self refresh];
-        });
-}
-
-- (void)sleepFired {
-    self.sleepMinutes = 0;
-    self.sleepTimer = nil;
-    [self.session pause];
-    [self refresh];
+    [self.session presentSleepTimerFrom:self];
 }
 
 - (void)toggleAutoplay {
