@@ -17,36 +17,64 @@
 #endif
 
 NSString * const YTKACEVersion = @YTKACE_VERSION_STRING;
-NSString * const YTNextDisplayVersion = @"1.0 RC1";
+NSString * const YTNextDisplayVersion = @"2.0 Ultimate Edition Preview";
 
 static NSString *const YTNextRecoveryModuleID = @"settings.recovery";
 static NSString *const YTNextOLEDModuleID = @"appearance.oled";
 static NSString *const YTNextHapticsModuleID = @"interface.haptics";
+static NSString *const YTNextTranscriptModuleID = @"player.transcript";
+static NSString *const YTNextBookmarksModuleID = @"player.bookmarks";
+
+static YTNextMethodRequirement *YTNextHookRequirement(NSString *className, NSString *selector,
+                                                     NSString *types) {
+    return [[YTNextMethodRequirement alloc] initWithClassName:className selector:selector
+        classMethod:NO types:types];
+}
 
 static YTNextModuleRegistry *YTNextRegisterStartupModules(BOOL safeMode) {
     YTNextModuleRegistry *registry = YTNextStartModuleRegistry(safeMode);
     YTNextModule *recovery = [[YTNextModule alloc] initWithIdentifier:YTNextRecoveryModuleID
         initialize:^{ return YTKACEInstallSettingsEntryHooks(); }];
+    recovery.displayName = @"Settings Recovery";
+    recovery.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
+    recovery.deferredCapabilities = @[@"settings-entry-or-safe-mode-fallback"];
     recovery.safeModeAllowed = YES;
     [registry registerModule:recovery];
     YTNextModule *haptics = [[YTNextModule alloc] initWithIdentifier:YTNextHapticsModuleID
         initialize:^{ return YTKACEInstallHapticHooks(); }];
+    haptics.displayName = @"Haptics Module";
     haptics.preferenceKey = @"YTKACE.Preference.Module.HapticsEnabled";
     haptics.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
-    haptics.compatible = ^BOOL{
-        return YTNextMethodMatches(@"UIImpactFeedbackGenerator", @"impactOccurred", NO, "v@:") ||
-            YTNextMethodMatches(@"UISelectionFeedbackGenerator", @"selectionChanged", NO, "v@:");
-    };
+    haptics.requiredMethods = @{@"feedback-generator": @[
+        YTNextHookRequirement(@"UIImpactFeedbackGenerator", @"impactOccurred", @"v@:"),
+        YTNextHookRequirement(@"UISelectionFeedbackGenerator", @"selectionChanged", @"v@:")
+    ]};
     [registry registerModule:haptics];
     YTNextModule *oled = [[YTNextModule alloc] initWithIdentifier:YTNextOLEDModuleID
         initialize:^{ return YTKACEInstallOLEDHooks(); }];
+    oled.displayName = @"OLED Module";
     oled.preferenceKey = @"YTKACE.Preference.Module.OLEDEnabled";
     oled.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
+    oled.deferredCapabilities = @[@"color-or-controller-hook"];
     oled.compatible = ^BOOL{
         return NSClassFromString(@"YTColor") != Nil || NSClassFromString(@"YTCommonColorPalette") != Nil ||
             NSClassFromString(@"YTActionSheetDialogViewController") != Nil || NSClassFromString(@"YTAppViewController") != Nil;
     };
     [registry registerModule:oled];
+    YTNextModule *transcript = [[YTNextModule alloc] initWithIdentifier:YTNextTranscriptModuleID
+        initialize:^{ YTKACEInstallTranscriptHooks(); return YES; }];
+    transcript.displayName = @"Transcript";
+    transcript.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
+    transcript.preferenceKey = @"YTKACE.Preference.Module.TranscriptEnabled";
+    transcript.deferredCapabilities = @[@"active-video", @"caption-track", @"timestamp-seek"];
+    [registry registerModule:transcript];
+    YTNextModule *bookmarks = [[YTNextModule alloc] initWithIdentifier:YTNextBookmarksModuleID
+        initialize:^{ YTNextInstallVideoBookmarks(); return YES; }];
+    bookmarks.displayName = @"Timestamp Bookmarks";
+    bookmarks.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
+    bookmarks.preferenceKey = @"YTKACE.Preference.Module.BookmarksEnabled";
+    bookmarks.deferredCapabilities = @[@"active-video", @"playback-position", @"timestamp-seek"];
+    [registry registerModule:bookmarks];
     return registry;
 }
 
@@ -72,8 +100,8 @@ static void YTKACEInstallModules(YTNextModuleRegistry *registry) {
     YTKACEInstallAutoplayHooks();
     YTKACEInstallCaptionHooks();
     YTKACEInstallAirPlayCaptionHooks();
-    YTKACEInstallTranscriptHooks();
-    YTNextInstallVideoBookmarks();
+    [registry initializeModule:YTNextTranscriptModuleID];
+    [registry initializeModule:YTNextBookmarksModuleID];
     YTKACEInstallSleepTimerHooks();
     YTKACEInstallPiPHooks();
     YTKACEInstallPlaybackFixHooks();
@@ -120,14 +148,17 @@ static void YTNextCompleteStartup(void) {
     YTNextModuleRegistry *registry = YTNextRegisterStartupModules(safeMode);
     if (safeMode) {
         [registry initializeModule:YTNextRecoveryModuleID];
-        [registry initializeModule:YTNextHapticsModuleID];
-        [registry initializeModule:YTNextOLEDModuleID];
-        return;
+        for (NSString *identifier in @[YTNextHapticsModuleID, YTNextOLEDModuleID,
+            YTNextTranscriptModuleID, YTNextBookmarksModuleID]) {
+            [registry initializeModule:identifier];
+        }
+    } else {
+        YTKACEQueueStartupDownloadLogReset();
+        YTKACEPerformStartupMaintenance();
+        YTKACEScheduleFirstLaunch();
+        YTKACEInstallModules(registry);
     }
-    YTKACEQueueStartupDownloadLogReset();
-    YTKACEPerformStartupMaintenance();
-    YTKACEScheduleFirstLaunch();
-    YTKACEInstallModules(registry);
+    YTNextMarkStartupWorkComplete();
 }
 
 static void YTNextShowRestoreNotice(NSString *message) {

@@ -3,6 +3,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT void YTNextBeginStartup(void);
+FOUNDATION_EXPORT void YTNextMarkStartupWorkComplete(void);
+FOUNDATION_EXPORT NSNumber * _Nullable YTNextStartupWorkMilliseconds(void);
 FOUNDATION_EXPORT BOOL YTNextStartupSafeMode(void);
 FOUNDATION_EXPORT void YTNextSetRestoreStartupState(BOOL blocked, BOOL finished);
 FOUNDATION_EXPORT BOOL YTNextNextLaunchSafeMode(void);

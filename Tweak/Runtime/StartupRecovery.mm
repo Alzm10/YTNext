@@ -13,6 +13,9 @@ static NSString *YTNextRestoreStartupStatus = @"None";
 static NSString *YTNextPreviousStartupStatus = @"No saved launch record";
 static id YTNextActiveObserver;
 static id YTNextBackgroundObserver;
+static NSTimeInterval YTNextStartupStarted;
+static NSNumber *YTNextStartupElapsed;
+static BOOL YTNextReachedLifecycleCheckpoint;
 
 static BOOL YTNextWriteLaunchState(YTNextStartupState state) {
     if (YTNextLaunchStateURL == nil) return NO;
@@ -55,6 +58,7 @@ static YTNextStartupState YTNextReadLaunchState(void) {
 }
 
 static void YTNextFinishStartup(void) {
+    if (!YTNextReachedLifecycleCheckpoint || YTNextStartupElapsed == nil) return;
     if (YTNextActiveObserver != nil) {
         [NSNotificationCenter.defaultCenter removeObserver:YTNextActiveObserver];
         YTNextActiveObserver = nil;
@@ -68,9 +72,29 @@ static void YTNextFinishStartup(void) {
     YTNextLaunchStorageAvailable = YTNextWriteLaunchState(YTNextLaunchState);
 }
 
+static void YTNextReachLifecycleCheckpoint(void) {
+    YTNextReachedLifecycleCheckpoint = YES;
+    YTNextFinishStartup();
+}
+
+void YTNextMarkStartupWorkComplete(void) {
+    // Keep launch-state transitions on the main queue, including when loaded by a worker.
+    NSTimeInterval elapsed = MAX(0, NSProcessInfo.processInfo.systemUptime - YTNextStartupStarted);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (YTNextStartupElapsed == nil) YTNextStartupElapsed = @(elapsed * 1000);
+        YTNextFinishStartup();
+    });
+}
+
+NSNumber *YTNextStartupWorkMilliseconds(void) {
+    NSCAssert(NSThread.isMainThread, @"Launch diagnostics require the main thread");
+    return YTNextStartupElapsed;
+}
+
 void YTNextBeginStartup(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+        YTNextStartupStarted = NSProcessInfo.processInfo.systemUptime;
         NSFileManager *files = NSFileManager.defaultManager;
         NSURL *support = [files URLsForDirectory:NSApplicationSupportDirectory
                                        inDomains:NSUserDomainMask].firstObject;
@@ -87,16 +111,16 @@ void YTNextBeginStartup(void) {
         YTNextActiveObserver = [NSNotificationCenter.defaultCenter
             addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
             queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *notification) {
-                dispatch_async(dispatch_get_main_queue(), ^{ YTNextFinishStartup(); });
+                dispatch_async(dispatch_get_main_queue(), ^{ YTNextReachLifecycleCheckpoint(); });
             }];
         YTNextBackgroundObserver = [NSNotificationCenter.defaultCenter
             addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil
             queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *notification) {
-                YTNextFinishStartup();
+                YTNextReachLifecycleCheckpoint();
             }];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
-                YTNextFinishStartup();
+                YTNextReachLifecycleCheckpoint();
             }
         });
     });
@@ -134,10 +158,12 @@ NSString *YTNextStartupReport(void) {
     NSCAssert(NSThread.isMainThread, @"Launch diagnostics require the main thread");
     return [NSString stringWithFormat:
         @"YTNext launch report\nSchema: 1\nSafe mode: %@\nNext launch safe mode: %@\n"
-         @"Previous launch: %@\nInterrupted startups: %u\nStorage available: %@\nRestore: %@",
+         @"Previous launch: %@\nInterrupted startups: %u\nStorage available: %@\nRestore: %@\nStartup work: %@",
         YTNextIsSafeLaunch ? @"yes" : @"no",
         YTNextNextLaunchSafeMode() ? @"yes" : @"no",
         YTNextPreviousLaunchStatus(),
         YTNextLaunchState.interruptedLaunches,
-        YTNextLaunchStorageAvailable ? @"yes" : @"no", YTNextRestoreStartupStatus];
+        YTNextLaunchStorageAvailable ? @"yes" : @"no", YTNextRestoreStartupStatus,
+        YTNextStartupElapsed == nil ? @"pending" : [NSString stringWithFormat:@"%.2f ms",
+            YTNextStartupElapsed.doubleValue]];
 }

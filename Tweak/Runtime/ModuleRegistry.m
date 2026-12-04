@@ -2,6 +2,35 @@
 #import <objc/runtime.h>
 #include <string.h>
 
+@interface YTNextMethodRequirement ()
+- (BOOL)isAvailable;
+@end
+
+@implementation YTNextMethodRequirement {
+    NSString *_className;
+    NSString *_selector;
+    NSString *_types;
+    BOOL _classMethod;
+}
+
+- (instancetype)initWithClassName:(NSString *)className selector:(NSString *)selector
+                       classMethod:(BOOL)classMethod types:(NSString *)types {
+    self = [super init];
+    if (self) {
+        _className = [className copy];
+        _selector = [selector copy];
+        _types = [types copy];
+        _classMethod = classMethod;
+    }
+    return self;
+}
+
+- (BOOL)isAvailable {
+    return YTNextMethodMatches(_className, _selector, _classMethod, _types.UTF8String);
+}
+
+@end
+
 @interface YTNextModule () <NSCopying>
 @property (nonatomic, readonly, copy) BOOL (^initialize)(void);
 @end
@@ -12,8 +41,12 @@
     self = [super init];
     if (self) {
         _identifier = [identifier copy];
+        _displayName = _identifier;
+        _version = @"1";
         _dependencies = @[];
         _conflicts = @[];
+        _requiredMethods = @{};
+        _deferredCapabilities = @[];
         _initialize = [initialize copy];
     }
     return self;
@@ -22,8 +55,12 @@
 - (id)copyWithZone:(NSZone *)zone {
     YTNextModule *copy = [[[self class] allocWithZone:zone] initWithIdentifier:self.identifier
         initialize:self.initialize];
+    copy.displayName = self.displayName;
+    copy.version = self.version;
     copy.dependencies = self.dependencies;
     copy.conflicts = self.conflicts;
+    copy.requiredMethods = [[NSDictionary alloc] initWithDictionary:self.requiredMethods copyItems:YES];
+    copy.deferredCapabilities = self.deferredCapabilities;
     copy.preferenceKey = self.preferenceKey;
     copy.safeModeAllowed = self.safeModeAllowed;
     copy.experimental = self.experimental;
@@ -71,13 +108,39 @@
     return status;
 }
 
-- (BOOL)conflictsWithEnabledModule:(YTNextModule *)module {
-    for (NSString *identifier in _modules) {
+- (nullable NSString *)enabledConflictForModule:(YTNextModule *)module {
+    for (NSString *identifier in [_results.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         if ([_results[identifier][@"status"] unsignedIntegerValue] != YTNextModuleEnabled) continue;
         if ([module.conflicts containsObject:identifier] ||
-            [_modules[identifier].conflicts containsObject:module.identifier]) return YES;
+            [_modules[identifier].conflicts containsObject:module.identifier]) return identifier;
     }
-    return NO;
+    return nil;
+}
+
+- (BOOL)preferenceEnabledForModule:(YTNextModule *)module {
+    id preference = module.preferenceKey == nil ? nil : [_defaults objectForKey:module.preferenceKey];
+    return preference == nil ? !module.experimental :
+        [preference isKindOfClass:NSNumber.class] && [preference boolValue];
+}
+
+- (BOOL)setEnabledForNextLaunch:(BOOL)enabled module:(NSString *)identifier {
+    @synchronized (self) {
+        NSString *key = _modules[identifier].preferenceKey;
+        if (key.length == 0) return NO;
+        if (![[_defaults objectForKey:key] isEqual:@(enabled)]) [_defaults setBool:enabled forKey:key];
+        return YES;
+    }
+}
+
+- (YTNextModuleStatus)finishModule:(YTNextModule *)module status:(YTNextModuleStatus)status
+                            fault:(nullable NSString *)fault detail:(nullable NSString *)detail
+                          started:(NSTimeInterval)started {
+    [self setStatus:status module:module fault:fault];
+    NSMutableDictionary *result = [_results[module.identifier] mutableCopy];
+    result[@"durationMilliseconds"] = @(MAX(0, NSProcessInfo.processInfo.systemUptime - started) * 1000);
+    if (detail != nil) result[@"detail"] = detail;
+    _results[module.identifier] = [result copy];
+    return status;
 }
 
 - (YTNextModuleStatus)initializeModule:(NSString *)identifier {
@@ -89,36 +152,58 @@
         if (_safeMode && !module.safeModeAllowed) {
             return [self setStatus:YTNextModuleSkippedInSafeMode module:module fault:nil];
         }
-        id preference = module.preferenceKey == nil ? nil : [_defaults objectForKey:module.preferenceKey];
-        if ((preference != nil && (![preference isKindOfClass:NSNumber.class] || ![preference boolValue])) ||
-            (module.experimental && preference == nil)) {
+        if (![self preferenceEnabledForModule:module]) {
             return [self setStatus:YTNextModuleDisabled module:module fault:nil];
         }
+        NSTimeInterval started = NSProcessInfo.processInfo.systemUptime;
         [self setStatus:YTNextModuleInitializing module:module fault:nil];
         @try {
             NSOperatingSystemVersion minimum = module.minimumOS;
-            if ((minimum.majorVersion > 0 && ![NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:minimum]) ||
-                (module.compatible != nil && !module.compatible())) {
-                return [self setStatus:YTNextModuleIncompatible module:module fault:@"runtime-requirement"];
+            if (minimum.majorVersion > 0 && ![NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:minimum]) {
+                return [self finishModule:module status:YTNextModuleIncompatible
+                    fault:@"minimum-os" detail:nil started:started];
             }
-            if ([self conflictsWithEnabledModule:module]) {
-                return [self setStatus:YTNextModuleConflict module:module fault:@"module-conflict"];
+            if (module.compatible != nil && !module.compatible()) {
+                return [self finishModule:module status:YTNextModuleIncompatible
+                    fault:@"runtime-requirement" detail:nil started:started];
+            }
+            for (NSString *capability in [module.requiredMethods.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+                BOOL available = NO;
+                for (YTNextMethodRequirement *method in module.requiredMethods[capability]) {
+                    if ((available = method.isAvailable)) break;
+                }
+                if (!available) {
+                    return [self finishModule:module status:YTNextModuleIncompatible
+                        fault:@"method-requirement" detail:capability started:started];
+                }
+            }
+            NSString *conflict = [self enabledConflictForModule:module];
+            if (conflict != nil) {
+                return [self finishModule:module status:YTNextModuleConflict
+                    fault:@"module-conflict" detail:conflict started:started];
             }
             for (NSString *dependency in module.dependencies) {
                 YTNextModuleStatus status = [self initializeModule:dependency];
                 if (status != YTNextModuleEnabled) {
                     NSString *fault = status == YTNextModuleInitializing ? @"dependency-cycle" : @"dependency-unavailable";
-                    return [self setStatus:YTNextModuleDependencyUnavailable module:module fault:fault];
+                    return [self finishModule:module status:YTNextModuleDependencyUnavailable
+                        fault:fault detail:dependency started:started];
                 }
             }
-            if ([self conflictsWithEnabledModule:module]) {
-                return [self setStatus:YTNextModuleConflict module:module fault:@"module-conflict"];
+            conflict = [self enabledConflictForModule:module];
+            if (conflict != nil) {
+                return [self finishModule:module status:YTNextModuleConflict
+                    fault:@"module-conflict" detail:conflict started:started];
             }
-            return module.initialize()
-                ? [self setStatus:YTNextModuleEnabled module:module fault:nil]
-                : [self setStatus:YTNextModuleInitializationFailed module:module fault:@"installer-failed"];
+            // Time each installer separately from its dependencies.
+            started = NSProcessInfo.processInfo.systemUptime;
+            BOOL initialized = module.initialize();
+            return [self finishModule:module
+                status:initialized ? YTNextModuleEnabled : YTNextModuleInitializationFailed
+                fault:initialized ? nil : @"installer-failed" detail:nil started:started];
         } @catch (__unused NSException *exception) {
-            return [self setStatus:YTNextModuleInitializationFailed module:module fault:@"exception"];
+            return [self finishModule:module status:YTNextModuleInitializationFailed
+                fault:@"exception" detail:nil started:started];
         }
     }
 }
@@ -128,8 +213,23 @@
         NSMutableDictionary *snapshot = [NSMutableDictionary dictionaryWithCapacity:_modules.count];
         [_modules enumerateKeysAndObjectsUsingBlock:^(NSString *identifier, YTNextModule *module, BOOL *stop) {
             (void)stop;
-            snapshot[identifier] = [self->_results[identifier] copy] ?:
-                @{@"status": @(YTNextModuleNotStarted), @"experimental": @(module.experimental)};
+            NSMutableDictionary *result = [self->_results[identifier] mutableCopy] ?:
+                [@{@"status": @(YTNextModuleNotStarted), @"experimental": @(module.experimental)} mutableCopy];
+            NSOperatingSystemVersion os = module.minimumOS;
+            [result addEntriesFromDictionary:@{
+                @"name": module.displayName,
+                @"version": module.version,
+                @"safeModeAllowed": @(module.safeModeAllowed),
+                @"nextLaunchEnabled": @([self preferenceEnabledForModule:module]),
+                @"canChangeNextLaunch": @(module.preferenceKey.length > 0),
+                @"minimumOS": [NSString stringWithFormat:@"%ld.%ld.%ld", (long)os.majorVersion,
+                    (long)os.minorVersion, (long)os.patchVersion],
+                @"dependencies": module.dependencies,
+                @"conflicts": module.conflicts,
+                @"requiredCapabilities": [module.requiredMethods.allKeys sortedArrayUsingSelector:@selector(compare:)],
+                @"deferredCapabilities": module.deferredCapabilities
+            }];
+            snapshot[identifier] = [result copy];
         }];
         return [snapshot copy];
     }
@@ -205,4 +305,8 @@ YTNextModuleRegistry *YTNextStartModuleRegistry(BOOL safeMode) {
 
 NSDictionary<NSString *, NSDictionary<NSString *, id> *> *YTNextModuleSnapshot(void) {
     return [YTNextRegistry snapshot] ?: @{};
+}
+
+BOOL YTNextSetModuleEnabledForNextLaunch(NSString *identifier, BOOL enabled) {
+    return [YTNextRegistry setEnabledForNextLaunch:enabled module:identifier];
 }

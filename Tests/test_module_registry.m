@@ -36,6 +36,9 @@ static void testRegistry(NSUserDefaults *defaults) {
     YTNextModuleRegistry *registry = [[YTNextModuleRegistry alloc] initWithDefaults:defaults safeMode:NO];
     NSMutableArray *order = [NSMutableArray array];
     YTNextModule *parent = module(@"parent", ^BOOL{ [order addObject:@"parent"]; return YES; });
+    parent.displayName = @"Fixture Parent";
+    parent.version = @"2";
+    parent.preferenceKey = @"parent-enabled";
     YTNextModule *child = module(@"child", ^BOOL{ [order addObject:@"child"]; return YES; });
     child.dependencies = @[@"parent"];
     child.conflicts = @[@"other"];
@@ -46,10 +49,26 @@ static void testRegistry(NSUserDefaults *defaults) {
     assert([registry initializeModule:@"child"] == YTNextModuleEnabled);
     assert([registry initializeModule:@"child"] == YTNextModuleEnabled);
     assert(([order isEqual:@[@"parent", @"child"]]));
+    NSDictionary *parentResult = [registry snapshot][@"parent"];
+    assert([parentResult[@"name"] isEqual:@"Fixture Parent"]);
+    assert([parentResult[@"version"] isEqual:@"2"]);
+    assert([parentResult[@"durationMilliseconds"] isKindOfClass:NSNumber.class]);
+    assert([parentResult[@"durationMilliseconds"] doubleValue] >= 0);
+    assert([parentResult[@"nextLaunchEnabled"] boolValue]);
+    assert(![registry setEnabledForNextLaunch:NO module:@"child"]);
+    assert(![registry setEnabledForNextLaunch:NO module:@"missing"]);
+    assert([registry setEnabledForNextLaunch:NO module:@"parent"]);
+    assert(![[registry snapshot][@"parent"][@"nextLaunchEnabled"] boolValue]);
+    assert([registry initializeModule:@"parent"] == YTNextModuleEnabled);
+    YTNextModuleRegistry *relaunched = [[YTNextModuleRegistry alloc] initWithDefaults:defaults safeMode:NO];
+    assert([relaunched registerModule:parent]);
+    assert([relaunched initializeModule:@"parent"] == YTNextModuleDisabled);
+    assert([relaunched setEnabledForNextLaunch:YES module:@"parent"]);
 
     BOOL (^unexpected)(void) = ^BOOL{ assert(NO); return NO; };
     assert([registry registerModule:module(@"other", unexpected)]);
     assert([registry initializeModule:@"other"] == YTNextModuleConflict);
+    assert([[registry snapshot][@"other"][@"detail"] isEqual:@"child"]);
 
     YTNextModule *incompatible = module(@"incompatible", unexpected);
     incompatible.compatible = ^BOOL{ return NO; };
@@ -86,6 +105,29 @@ static void testRegistry(NSUserDefaults *defaults) {
     assert([[registry snapshot][@"exception"][@"fault"] isEqual:@"exception"]);
 }
 
+static void testCapabilities(NSUserDefaults *defaults) {
+    YTNextModuleRegistry *registry = [[YTNextModuleRegistry alloc] initWithDefaults:defaults safeMode:NO];
+    NSString *name = NSStringFromClass(YTNextOwnedRuntimeFixture.class);
+    YTNextMethodRequirement *wrongABI = [[YTNextMethodRequirement alloc] initWithClassName:name
+        selector:@"sharedValue" classMethod:YES types:@"v@:"];
+    YTNextMethodRequirement *supported = [[YTNextMethodRequirement alloc] initWithClassName:name
+        selector:@"sharedValue" classMethod:YES types:@"@@:"];
+    NSMutableArray *alternatives = [NSMutableArray arrayWithObjects:wrongABI, supported, nil];
+    YTNextModule *available = module(@"available", ^BOOL{ return YES; });
+    available.requiredMethods = @{@"lookup": alternatives};
+    assert([registry registerModule:available]);
+    [alternatives removeAllObjects];
+    assert([registry initializeModule:@"available"] == YTNextModuleEnabled);
+
+    YTNextModule *broken = module(@"broken", ^BOOL{ assert(NO); return NO; });
+    broken.requiredMethods = @{@"callback": @[wrongABI], @"lookup": @[supported]};
+    assert([registry registerModule:broken]);
+    assert([registry initializeModule:@"broken"] == YTNextModuleIncompatible);
+    assert([[registry snapshot][@"broken"][@"fault"] isEqual:@"method-requirement"]);
+    assert([[registry snapshot][@"broken"][@"detail"] isEqual:@"callback"]);
+    assert([registry initializeModule:@"available"] == YTNextModuleEnabled);
+}
+
 static void testSafeMode(NSUserDefaults *defaults) {
     YTNextModuleRegistry *safe = [[YTNextModuleRegistry alloc] initWithDefaults:defaults safeMode:YES];
     YTNextModule *recovery = module(@"recovery", ^BOOL{ return YES; });
@@ -102,6 +144,7 @@ int main(void) {
         NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
         testRuntime();
         testRegistry(defaults);
+        testCapabilities(defaults);
         testSafeMode(defaults);
         [defaults removePersistentDomainForName:suite];
         puts("Runtime compatibility and module registry fixtures passed");

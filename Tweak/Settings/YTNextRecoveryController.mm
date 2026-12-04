@@ -8,9 +8,6 @@
 
 #include <libavutil/ffversion.h>
 
-static NSString *const OLEDModulePreference = @"YTKACE.Preference.Module.OLEDEnabled";
-static NSString *const HapticsPreference = @"YTKACE.Preference.Module.HapticsEnabled";
-
 typedef NS_ENUM(NSInteger, YTNextHealthSection) {
     YTNextHealthLaunch,
     YTNextHealthBuild,
@@ -27,9 +24,16 @@ static NSString *YTNextHostVersion(void) {
         [version rangeOfCharacterFromSet:allowed.invertedSet].location == NSNotFound ? version : @"Unknown";
 }
 
-static NSString *YTNextStatus(NSString *identifier) {
-    NSNumber *status = YTNextModuleSnapshot()[identifier][@"status"];
-    return YTNextModuleStatusLabel((YTNextModuleStatus)status.unsignedIntegerValue);
+static NSString *YTNextModuleDetail(NSDictionary *module, BOOL localized) {
+    NSString *status = YTNextModuleStatusLabel((YTNextModuleStatus)[module[@"status"] unsignedIntegerValue]);
+    NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithObject:localized ? YTKACELocalized(status) : status];
+    NSNumber *duration = module[@"durationMilliseconds"];
+    if (duration != nil) [parts addObject:[NSString stringWithFormat:@"%.2f ms", duration.doubleValue]];
+    // Export only registry-owned identifiers and fault codes. Exception text can contain private data.
+    for (NSString *field in @[@"fault", @"detail"]) {
+        if (module[field] != nil) [parts addObject:module[field]];
+    }
+    return [parts componentsJoinedByString:@" · "];
 }
 
 static NSNumber *YTNextAvailableStorage(void) {
@@ -46,7 +50,7 @@ static NSString *YTNextPrivacyFlag(NSString *key) {
 
 static NSString *YTNextHealthReport(void) {
     NSMutableArray<NSString *> *lines = [NSMutableArray arrayWithArray:@[
-        @"YTNext system health report (schema 1)",
+        @"YTNext system health report (schema 2)",
         [@"YTNext release: " stringByAppendingString:YTNextDisplayVersion],
         @"Upstream: YTKACE 1.2.0 (2e97fd5ed774)",
         [@"Host version: " stringByAppendingString:YTNextHostVersion()],
@@ -59,21 +63,21 @@ static NSString *YTNextHealthReport(void) {
         [@"Storage capacity check: " stringByAppendingString:YTNextAvailableStorage() ? @"available" : @"unavailable"],
         [@"Link cleaning preference: " stringByAppendingString:YTNextPrivacyFlag(@"YTKACE.Preference.Sharing.CleanLinks")],
         [@"Search history suppression preference: " stringByAppendingString:YTNextPrivacyFlag(@"YTKACE.Preference.Privacy.SearchHistoryDisabled")],
-        [@"Settings recovery: " stringByAppendingString:YTNextStatus(@"settings.recovery")],
-        [@"Haptics module: " stringByAppendingString:YTNextStatus(@"interface.haptics")],
-        [@"OLED module: " stringByAppendingString:YTNextStatus(@"appearance.oled")],
         @"Verification: Development build. Physical-device compatibility pending. Module status covers managed modules."
     ]];
     NSDictionary *snapshot = YTNextModuleSnapshot();
-    for (NSString *identifier in @[@"settings.recovery", @"interface.haptics", @"appearance.oled"]) {
-        NSString *fault = snapshot[identifier][@"fault"];
-        if (fault != nil) [lines addObject:[NSString stringWithFormat:@"%@ fault: %@", identifier, fault]];
+    for (NSString *identifier in [snapshot.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        NSDictionary *module = snapshot[identifier];
+        [lines addObject:[NSString stringWithFormat:@"%@ v%@: %@; next-launch preference: %@", identifier,
+            module[@"version"], YTNextModuleDetail(module, NO), [module[@"nextLaunchEnabled"] boolValue] ? @"on" : @"off"]];
     }
     return [lines componentsJoinedByString:@"\n"];
 }
 
 @interface YTNextRecoveryController : UITableViewController
 @property (nonatomic, copy) NSArray<NSArray<NSArray<NSString *> *> *> *sections;
+@property (nonatomic, copy) NSArray<NSString *> *moduleIdentifiers;
+@property (nonatomic, copy) NSDictionary<NSString *, NSDictionary<NSString *, id> *> *moduleSnapshot;
 @end
 
 @implementation YTNextRecoveryController
@@ -95,13 +99,23 @@ static NSString *YTNextHealthReport(void) {
     NSNumber *storage = YTNextAvailableStorage();
     NSString *space = storage != nil ? [NSByteCountFormatter stringFromByteCount:storage.longLongValue
         countStyle:NSByteCountFormatterCountStyleFile] : YTKACELocalized(@"Unavailable");
+    self.moduleSnapshot = YTNextModuleSnapshot();
+    self.moduleIdentifiers = [self.moduleSnapshot.allKeys sortedArrayUsingSelector:@selector(compare:)];
+    NSMutableArray *moduleRows = [NSMutableArray arrayWithCapacity:self.moduleIdentifiers.count];
+    for (NSString *identifier in self.moduleIdentifiers) {
+        NSDictionary *module = self.moduleSnapshot[identifier];
+        [moduleRows addObject:@[module[@"name"], YTNextModuleDetail(module, YES)]];
+    }
+    NSNumber *startup = YTNextStartupWorkMilliseconds();
     self.sections = @[
         @[
             @[YTNextStartupSafeMode() ? @"Safe Mode Is Active" : @"Normal Launch",
               @"Safe mode skips optional features to help you open settings."],
             @[@"Last Launch", YTNextPreviousLaunchStatus()],
             @[YTNextNextLaunchSafeMode() ? @"Use Normal Mode Next Launch" : @"Use Safe Mode Next Launch",
-              @"Close and reopen the app for the change to take effect."]
+              @"Close and reopen the app for the change to take effect."],
+            @[@"Startup Work", startup == nil ? @"Pending" :
+                [NSString stringWithFormat:@"%.2f ms", startup.doubleValue]]
         ],
         @[
             @[@"YTNext Version", YTNextDisplayVersion],
@@ -113,13 +127,7 @@ static NSString *YTNextHealthReport(void) {
             @[@"Settings Schema", @"1 · legacy preference namespace"],
             @[@"Dependency Versions", [NSString stringWithFormat:@"FFmpeg %@ · DuoKit 98a79dc · EJS 0.8.0", @FFMPEG_VERSION]]
         ],
-        @[
-            @[@"Settings Recovery", YTNextStatus(@"settings.recovery")],
-            @[@"Haptics Module", YTNextStatus(@"interface.haptics")],
-            @[@"Enable Haptics Module Next Launch", @"Allows YTNext to manage haptics after restarting."],
-            @[@"OLED Module", YTNextStatus(@"appearance.oled")],
-            @[@"Enable OLED Module Next Launch", @"Allows OLED appearance hooks to load after restarting."]
-        ],
+        [moduleRows copy],
         @[
             @[@"Available Local Storage", space],
             @[@"Clean Shared Links", YTNextPrivacyFlag(@"YTKACE.Preference.Sharing.CleanLinks")],
@@ -153,6 +161,12 @@ static NSString *YTNextHealthReport(void) {
         @"Storage and Privacy", @"Diagnostics"][(NSUInteger)section]);
 }
 
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    (void)tableView;
+    return section == YTNextHealthModules ? YTKACELocalized(
+        @"Switches apply on next launch. Some player capabilities are checked when you open a video.") : nil;
+}
+
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"YTNextHealthRow"
                                                            forIndexPath:indexPath];
@@ -168,27 +182,32 @@ static NSString *YTNextHealthReport(void) {
     cell.selectionStyle = action ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     cell.accessoryView = nil;
     cell.accessoryType = action ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
-    if (indexPath.section == YTNextHealthModules && (indexPath.row == 2 || indexPath.row == 4)) {
-        BOOL oledModule = indexPath.row == 4;
-        UISwitch *toggle = [UISwitch new];
-        id value = YTKACEPreferenceObject(oledModule ? OLEDModulePreference : HapticsPreference);
-        toggle.on = value == nil || ([value isKindOfClass:NSNumber.class] && [value boolValue]);
-        toggle.accessibilityLabel = content.text;
-        [toggle addTarget:self action:(oledModule ? @selector(updateOLEDModule:) : @selector(updateHaptics:))
-            forControlEvents:UIControlEventValueChanged];
-        cell.accessoryView = toggle;
+    if (indexPath.section == YTNextHealthModules) {
+        NSString *identifier = self.moduleIdentifiers[(NSUInteger)indexPath.row];
+        NSDictionary *module = self.moduleSnapshot[identifier];
+        if ([module[@"canChangeNextLaunch"] boolValue]) {
+            UISwitch *toggle = [UISwitch new];
+            toggle.on = [module[@"nextLaunchEnabled"] boolValue];
+            toggle.accessibilityLabel = content.text;
+            toggle.accessibilityHint = YTKACELocalized(@"Close and reopen the app for the change to take effect.");
+            __weak YTNextRecoveryController *weakSelf = self;
+            [toggle addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+                id sender = action.sender;
+                if ([sender isKindOfClass:UISwitch.class]) {
+                    UISwitch *changed = sender;
+                    if (YTNextSetModuleEnabledForNextLaunch(identifier, changed.isOn)) {
+                        weakSelf.moduleSnapshot = YTNextModuleSnapshot();
+                    } else {
+                        [changed setOn:!changed.isOn animated:YES];
+                    }
+                }
+            }] forControlEvents:UIControlEventValueChanged];
+            cell.accessoryView = toggle;
+        }
     }
     BOOL oled = !YTNextStartupSafeMode() && YTKACEOLEDActive(self.traitCollection);
     cell.backgroundColor = oled ? UIColor.blackColor : UIColor.secondarySystemGroupedBackgroundColor;
     return cell;
-}
-
-- (void)updateOLEDModule:(UISwitch *)sender {
-    YTKACESetPreferenceObject(OLEDModulePreference, @(sender.isOn));
-}
-
-- (void)updateHaptics:(UISwitch *)sender {
-    YTKACESetPreferenceObject(HapticsPreference, @(sender.isOn));
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
