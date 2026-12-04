@@ -380,7 +380,7 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
     NSData *data = [file readDataUpToLength:32 * 1024 + 1 error:nil];
     [file closeFile];
     if (scoped) [URL stopAccessingSecurityScopedResource];
-    YTNextViewingProfile *profile = data.length <= 32 * 1024
+    YTNextViewingProfile *profile = data != nil && data.length <= 32 * 1024
         ? [YTNextViewingProfile profileWithJSON:data error:nil] : nil;
     // A shared file cannot silently replace an existing profile or alter the active selection.
     profile = [profile profileWithIdentifier:NSUUID.UUID name:profile.name playback:profile.playback error:nil];
