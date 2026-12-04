@@ -4,7 +4,7 @@
 
 - Managed module capability diagnostics, restart-based recovery controls, startup work timing and revision attribution.
 - Custom sleep countdowns, quiet completion and end-of-video identity checks.
-- Nine viewing profile presets, editable custom copies, bounded import/export and reversible permanent and temporary preferences.
+- Nine viewing profile presets, editable custom copies, favorites, bounded import/export and reversible permanent and temporary preferences.
 - Home filter preview decisions and temporary reveal.
 - Local Study Excerpts from open captions, with timestamp navigation and explicit bookmark saving.
 - Native Control Center with Essential, Advanced and Developer modes, product search and access to legacy settings.
@@ -15,7 +15,7 @@
 - Shared local sleep timer across audio and video views, including an end-of-chapter option for compatible media.
 - Subtitle Studio for local sidecar captions, with preview, reset and bounded asynchronous loading.
 - Local Gesture Studio with configurable double tap, triple tap, long press, seek intervals and swipe sensitivity.
-- Minimum and maximum duration rules, opt-in rules for the active viewing profile, and previews for supported Home items.
+- Minimum and maximum duration rules, opt-in rules for the active viewing profile, temporary topic muting and previews for supported Home items.
 - Versioned Library Backup through Apple Files, with integrity checks, previews and selection of sections to merge.
 - Consolidated privacy controls and a source artifact check.
 

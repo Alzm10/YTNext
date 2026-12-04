@@ -16,4 +16,10 @@ The planned test target is YouTube for iOS 21.47.6 with SideStore bundle ID `org
 | LiveContainer | Container restrictions can change background execution, extensions, signing and host identity. | Pending |
 | Cast, AirPlay, AirPods | Separate permissions and entitlements vary by installation, receiver and OS. | Pending |
 
+## Optional Apple capabilities
+
+Foundation Models exposes a Swift system model on compatible OS releases. Runtime checks must cover device eligibility, Apple Intelligence being enabled and model readiness. The current Objective-C and Objective-C++ enhancement build has no qualified Swift model bridge. The caption study tools provide the local deterministic path today. [Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models)
+
+Library Backup uses Apple's existing document picker and share sheet. Shipping App Shortcuts or Siri actions requires qualifying intent discovery and signing in a supported target. Widgets and Live Activities require qualifying an extension and its integration with the host. App Groups and iCloud require authorized capabilities and matching provisioning. These integrations have no verified SideStore path in this preview. [App Shortcuts](https://developer.apple.com/documentation/appintents/appshortcutsprovider) · [Widget extensions](https://developer.apple.com/documentation/WidgetKit/Creating-a-Widget-Extension) · [App Groups](https://developer.apple.com/documentation/xcode/configuring-app-groups) · [iCloud capabilities](https://developer.apple.com/documentation/xcode/configuring-icloud-services)
+
 No YTNext package has been certified for installation. Test with a legally usable host and authorized signing where applicable. Follow the signing tool's documented account, entitlement and expiration limits. Casting tests must include the denied-permission path and keep Apple authorization authoritative. Compare with the stock host before attributing a difference to the enhancement.
