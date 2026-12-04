@@ -1,4 +1,5 @@
 #import "YTNextDataCenter.h"
+#import "YTNextControlCenter.h"
 #import "YTKACESettingsPages.h"
 #import "../Product/YTNextLibraryCatalog.h"
 #import "../Features/Downloads/YTKACEDownloadPlayerController.h"
@@ -13,6 +14,7 @@
 @property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *catalog;
 @property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *visible;
 @property(nonatomic, copy) NSDictionary *metadata;
+@property(nonatomic, copy) NSArray<NSDictionary *> *settingsMatches;
 @property(nonatomic, copy, nullable) NSString *collection;
 @property(nonatomic, strong, nullable) NSProgress *searchTask;
 @property(nonatomic) NSUInteger catalogRevision;
@@ -31,7 +33,7 @@
     UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
     search.searchResultsUpdater = self;
     search.obscuresBackgroundDuringPresentation = NO;
-    search.searchBar.placeholder = YTKACELocalized(@"Search media, bookmarks, notes and tags");
+    search.searchBar.placeholder = YTKACELocalized(@"Search library and settings");
     self.navigationItem.searchController = search;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
     self.definesPresentationContext = YES;
@@ -87,7 +89,8 @@
     self.searchTask = work;
     NSArray *catalog = self.catalog ?: @[];
     NSDictionary *metadata = self.metadata ?: @{};
-    NSString *query = searchController.searchBar.text ?: @"";
+    NSString *query = [searchController.searchBar.text
+        stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
     YTNextLibraryScope scope = self.scope;
     NSString *collection = self.collection;
     __weak YTNextPersonalLibrary *weakSelf = self;
@@ -97,6 +100,8 @@
             YTNextPersonalLibrary *controller = weakSelf;
             if (controller == nil || controller.searchTask != work || work.isCancelled) return;
             controller.visible = matches;
+            controller.settingsMatches = scope == YTNextLibraryAll && collection == nil
+                ? YTNextControlCenterSearchRows(query) : @[];
             controller.searchTask = nil;
             [controller.tableView reloadData];
         });
@@ -186,7 +191,7 @@
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     (void)tableView;
-    (void)section;
+    if (section == 1) return YTKACELocalized(@"Settings");
     if (self.collection != nil) return self.collection;
     NSArray<NSString *> *titles = @[@"All Items", @"Favorites", @"Continue Watching", @"Bookmarks and Study Notes", @"Saved Media"];
     return YTKACELocalized(titles[(NSUInteger)self.scope]);
@@ -194,18 +199,34 @@
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     (void)tableView;
-    (void)section;
-    return self.catalog != nil && self.visible.count == 0 ? YTKACELocalized(@"No items match this view.") : nil;
+    return section == 0 && self.catalog != nil && self.visible.count == 0 && self.settingsMatches.count == 0
+        ? YTKACELocalized(@"No items match this view.") : nil;
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    (void)tableView;
+    return self.settingsMatches.count == 0 ? 1 : 2;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    (void)section;
-    return (NSInteger)self.visible.count;
+    return (NSInteger)(section == 0 ? self.visible.count : self.settingsMatches.count);
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"library-entry" forIndexPath:indexPath];
+    if (indexPath.section == 1) {
+        NSDictionary *route = self.settingsMatches[(NSUInteger)indexPath.row];
+        UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
+        content.text = YTKACELocalized(route[@"title"]);
+        content.secondaryText = YTKACELocalized(route[@"detail"]);
+        content.image = [UIImage systemImageNamed:route[@"icon"]];
+        content.textProperties.numberOfLines = 0;
+        content.secondaryTextProperties.numberOfLines = 0;
+        cell.contentConfiguration = content;
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return cell;
+    }
     YTNextLibraryEntry *entry = self.visible[(NSUInteger)indexPath.row];
     NSDictionary *info = [self metadataForEntry:entry];
     BOOL favorite = [info[@"favorite"] isKindOfClass:NSNumber.class] && [info[@"favorite"] boolValue];
@@ -229,6 +250,12 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section == 1) {
+        void (^open)(UIViewController *) = self.settingsMatches[(NSUInteger)indexPath.row][@"action"];
+        self.navigationItem.searchController.active = NO;
+        if (open != nil) open(self);
+        return;
+    }
     YTNextLibraryEntry *entry = self.visible[(NSUInteger)indexPath.row];
     if (entry.bookmark == nil) {
         [self playEntry:entry];
@@ -267,6 +294,7 @@
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
     trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
     (void)tableView;
+    if (indexPath.section != 0) return nil;
     YTNextLibraryEntry *entry = self.visible[(NSUInteger)indexPath.row];
     NSDictionary *info = [self metadataForEntry:entry];
     BOOL favorite = [info[@"favorite"] isKindOfClass:NSNumber.class] && [info[@"favorite"] boolValue];

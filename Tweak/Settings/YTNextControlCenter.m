@@ -154,10 +154,8 @@ static void PresentChannelSpeed(UIViewController *source) {
     [source presentViewController:editor animated:YES completion:nil];
 }
 
-static UIViewController *MakePlayerStudio(void) {
-    YTNextCenterList *page = [[YTNextCenterList alloc] initWithStyle:UITableViewStyleInsetGrouped];
-    page.title = YTKACELocalized(@"Player Studio");
-    page.sections = @[
+static NSArray<NSDictionary *> *PlayerStudioSections(void) {
+    return @[
         @{@"title": @"Local Playback", @"rows": @[
             CenterRow(@"Local Speed Presets", @"Choose the rates shown in your audio and video players.", @"speedometer",
                 ^(UIViewController *source) { PresentSpeedPresets(source); }),
@@ -171,6 +169,12 @@ static UIViewController *MakePlayerStudio(void) {
             PageRow(@"captions", @"Captions", @"Set caption language and appearance where supported.", @"captions.bubble")
         ]}
     ];
+}
+
+static UIViewController *MakePlayerStudio(void) {
+    YTNextCenterList *page = [[YTNextCenterList alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    page.title = YTKACELocalized(@"Player Studio");
+    page.sections = PlayerStudioSections();
     return page;
 }
 
@@ -209,7 +213,7 @@ static UIViewController *MakeIntelligenceCenter(void) {
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
-- (void)updateRoutes {
+static NSArray<NSDictionary *> *ControlCenterSections(NSInteger mode) {
     NSMutableArray *sections = [NSMutableArray arrayWithArray:@[
         @{@"title": @"Watch", @"rows": @[
             CenterRow(@"Player Studio", @"Local speed presets, playback gestures and caption preferences.", @"play.rectangle",
@@ -229,7 +233,7 @@ static UIViewController *MakeIntelligenceCenter(void) {
                 ^(UIViewController *source) { OpenCenterPage(source, YTNextMakeLibraryBackupController()); })
         ]}
     ]];
-    if (self.mode >= 1) {
+    if (mode >= 1) {
         [sections addObject:@{@"title": @"Customize", @"rows": @[
             PageRow(@"gestures", @"Gesture Studio", @"Adjust supported gestures and seek behavior.", @"hand.draw"),
             PageRow(@"appearance", @"Appearance Studio", @"Adjust colors and navigation appearance.", @"circle.lefthalf.filled"),
@@ -238,10 +242,18 @@ static UIViewController *MakeIntelligenceCenter(void) {
     }
     NSMutableArray *support = [NSMutableArray arrayWithObjects:
         PageRow(@"system-health", @"System Health", @"Inspect compatibility, performance timings and recovery controls.", @"heart.text.square"),
+        CenterRow(@"What’s New", @"Read the changes in this development build.", @"sparkles",
+            ^(UIViewController *source) {
+                NSString *content = YTKACELocalized(@"Practice with caption-based study cards, organize your library, set local playback loops and speed presets, and verify backups in Apple Files.");
+                UIAlertController *notes = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"What’s New")
+                    message:content preferredStyle:UIAlertControllerStyleAlert];
+                [notes addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Done") style:UIAlertActionStyleCancel handler:nil]];
+                [source presentViewController:notes animated:YES completion:nil];
+            }),
         PageRow(@"about", @"About and Updates", @"Read version and project information.", @"info.circle"), nil];
     [support addObject:CenterRow(@"Existing Settings", @"Open the original settings pages and settings search.", @"gearshape",
         ^(UIViewController *source) { OpenCenterPage(source, [YTKACERootOptionsController new]); })];
-    if (self.mode >= 2) {
+    if (mode >= 2) {
         [support addObject:CenterRow(@"Performance", @"Review startup work measured on this launch.", @"gauge.with.dots.needle.50percent",
             ^(UIViewController *source) {
                 NSNumber *duration = YTNextStartupWorkMilliseconds();
@@ -254,7 +266,31 @@ static UIViewController *MakeIntelligenceCenter(void) {
             })];
     }
     [sections addObject:@{@"title": @"Support", @"rows": support}];
-    self.sections = sections;
+    return [sections copy];
+}
+
+NSArray<NSDictionary *> *YTNextControlCenterSearchRows(NSString *query) {
+    if (query.length == 0 || query.length > 256) return @[];
+    NSArray *sections = [ControlCenterSections(2) arrayByAddingObjectsFromArray:PlayerStudioSections()];
+    NSMutableArray *results = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (NSDictionary *section in sections) {
+        for (NSDictionary *row in section[@"rows"]) {
+            NSString *title = row[@"title"];
+            if ([title isEqualToString:@"Existing Settings"] || [title isEqualToString:@"Personal Library"] ||
+                [seen containsObject:title]) continue;
+            if ([YTKACELocalized(title) localizedStandardContainsString:query] ||
+                [YTKACELocalized(row[@"detail"]) localizedStandardContainsString:query]) {
+                [results addObject:row];
+                [seen addObject:title];
+            }
+        }
+    }
+    return [results copy];
+}
+
+- (void)updateRoutes {
+    self.sections = ControlCenterSections(self.mode);
     NSArray *titles = @[@"Essential", @"Advanced", @"Developer"];
     NSMutableArray *choices = [NSMutableArray array];
     __weak YTNextControlCenter *weakSelf = self;

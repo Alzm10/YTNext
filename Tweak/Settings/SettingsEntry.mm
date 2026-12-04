@@ -78,7 +78,7 @@ static UIBarButtonItem *YTKACESettingsBarButton(void) {
         initWithImage:[image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
         style:UIBarButtonItemStylePlain target:YTKACESettingsPresenter.sharedPresenter
         action:@selector(openSettings:)];
-    button.accessibilityLabel = YTKACELocalized(@"YTKACE Settings");
+    button.accessibilityLabel = YTKACELocalized(YTNextStartupSafeMode() ? @"System Health" : @"YTNext Control Center");
     return button;
 }
 
@@ -134,7 +134,7 @@ static void YTKACERightButtonsLayoutSubviews(UIView *receiver, SEL selector) {
     [button setImage:[image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
              forState:UIControlStateNormal];
     button.accessibilityIdentifier = @"YTKACESettingsButton";
-    button.accessibilityLabel = YTKACELocalized(@"YTKACE Settings");
+    button.accessibilityLabel = YTKACELocalized(YTNextStartupSafeMode() ? @"System Health" : @"YTNext Control Center");
     [button addTarget:YTKACESettingsPresenter.sharedPresenter
                action:@selector(openSettings:)
      forControlEvents:UIControlEventTouchUpInside];
