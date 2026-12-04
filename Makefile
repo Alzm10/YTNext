@@ -15,6 +15,9 @@ YTKACE_FILES = \
 	Tweak/Product/YTNextChannelPlayback.m \
 	Tweak/Product/YTNextViewingProfileStore.m \
 	Tweak/Product/YTNextTranscriptProcessing.m \
+	Tweak/Product/YTNextIntelligence.m \
+	Tweak/Product/YTNextOpenAIProvider.m \
+	Tweak/Settings/YTNextIntelligenceController.m \
 	Tweak/Settings/YTNextViewingProfilesController.m \
 	Tweak/Settings/YTNextDataCenter.m \
 	Tweak/Settings/YTNextPersonalLibrary.m \

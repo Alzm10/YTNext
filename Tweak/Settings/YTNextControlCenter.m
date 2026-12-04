@@ -239,6 +239,9 @@ static UIViewController *MakeIntelligenceCenter(void) {
     YTNextCenterList *page = [[YTNextCenterList alloc] initWithStyle:UITableViewStyleInsetGrouped];
     page.title = YTKACELocalized(@"Intelligence");
     page.sections = @[
+        @{@"title": @"Model-Powered Study", @"rows": @[
+            PageRow(@"captions", @"AI with OpenAI", @"Open a caption track and choose AI Intelligence. Review each excerpt before sending.", @"sparkles")
+        ]},
         @{@"title": @"Local Transcript Tools", @"rows": @[
             PageRow(@"captions", @"Transcript Settings", @"Enable the transcript control. Open a caption track and choose Study Excerpts or Study Cards.", @"text.bubble"),
             CenterRow(@"Personal Library", @"Find notes and study cards you saved from transcripts.", @"books.vertical",
@@ -279,7 +282,7 @@ static NSArray<NSDictionary *> *ControlCenterSections(NSInteger mode) {
             PageRow(@"home-filters", @"Content Control", @"Preview Home filters and manage channel and title rules.", @"line.3.horizontal.decrease.circle")
         ]},
         @{@"title": @"Library and Privacy", @"rows": @[
-            CenterRow(@"Intelligence", @"Read caption excerpts and practice with on-device study cards.", @"text.book.closed",
+            CenterRow(@"Intelligence", @"Use offline study tools or generate transcript-grounded material with OpenAI.", @"text.book.closed",
                 ^(UIViewController *source) { OpenCenterPage(source, MakeIntelligenceCenter()); }),
             CenterRow(@"Personal Library", @"Find saved media, bookmarks and study notes.", @"books.vertical",
                 ^(UIViewController *source) { OpenCenterPage(source, YTNextMakePersonalLibrary()); }),

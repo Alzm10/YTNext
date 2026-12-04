@@ -9,6 +9,7 @@
 #import "../../Runtime/ModuleRegistry.h"
 #import "../../Product/YTNextBookmarkStore.h"
 #import "../../Product/YTNextTranscriptProcessing.h"
+#import "../../Settings/YTNextIntelligenceController.h"
 #import "PlayerTimeline.h"
 
 #import <math.h>
@@ -585,6 +586,10 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
         action.state = self.mode == index ? UIMenuElementStateOn : UIMenuElementStateOff;
         [actions addObject:action];
     }];
+    [actions addObject:[UIAction actionWithTitle:YTKACELocalized(@"AI Intelligence")
+        image:[UIImage systemImageNamed:@"sparkles"] identifier:nil handler:^(__unused UIAction *selection) {
+            [weakSelf openIntelligenceAtIndex:0];
+        }]];
     self.title = YTKACELocalized(titles[self.mode]);
     self.navigationItem.searchController.searchBar.placeholder = YTKACELocalized(
         self.mode == YTNextTranscriptEvidence ? @"Enter a question or topic" : @"Search transcript");
@@ -647,6 +652,25 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
     });
     self.pendingSearch = search;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 120 * NSEC_PER_MSEC), self.queue, search);
+}
+
+- (void)openIntelligenceAtIndex:(NSUInteger)index {
+    if (self.isCurrentVideo == nil || !self.isCurrentVideo() || index >= self.cues.count) return;
+    [self.navigationItem.searchController setActive:NO];
+    __weak YTNextTranscriptBrowser *weakSelf = self;
+    UIViewController *page = YTNextMakeIntelligenceController(self.cues, index, YTNextOpenAIProvider.sharedProvider,
+        ^BOOL{
+            YTNextTranscriptBrowser *browser = weakSelf;
+            return browser.isCurrentVideo != nil && browser.isCurrentVideo();
+        }, ^BOOL(double time) {
+            YTNextTranscriptBrowser *browser = weakSelf;
+            if (browser.seek == nil || !browser.seek(time)) return NO;
+            [browser close];
+            return YES;
+        }, ^(NSString *text, double time) {
+            [weakSelf saveCue:@{@"text": text, @"start": @(time)}];
+        });
+    [self.navigationController pushViewController:page animated:YES];
 }
 
 - (void)saveCue:(NSDictionary *)cue {

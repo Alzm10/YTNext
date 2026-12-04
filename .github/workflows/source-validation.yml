@@ -171,6 +171,11 @@ jobs:
             -o "$fixture_dir/test-transcript-processing"
           "$fixture_dir/test-transcript-processing"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation -framework CoreFoundation Tests/test_intelligence.m \
+            Tweak/Product/YTNextIntelligence.m Tweak/Product/YTNextOpenAIProvider.m Tweak/Product/YTNextTranscriptProcessing.m \
+            -o "$fixture_dir/test-intelligence"
+          "$fixture_dir/test-intelligence"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework AVFoundation -framework Foundation Tests/test_now_playing_duration.m \
             Tweak/Features/Downloads/NowPlayingDurationObserver.m -o "$fixture_dir/test-now-playing-duration"
           "$fixture_dir/test-now-playing-duration"
@@ -225,4 +230,5 @@ jobs:
             Tweak/Settings/YTNextControlCenter.m Tweak/Settings/YTNextViewingProfilesController.m \
             Tweak/Settings/YTNextSubtitleStudio.m Tweak/Product/YTNextHomeFilters.m \
             Tweak/Product/YTNextViewingProfileStore.m Tweak/Product/YTNextTranscriptProcessing.m \
+            Tweak/Product/YTNextIntelligence.m Tweak/Product/YTNextOpenAIProvider.m Tweak/Settings/YTNextIntelligenceController.m \
             Tweak/Product/YTNextLibraryBackup.m Tweak/Product/YTNextLibraryCatalog.m

@@ -58,7 +58,7 @@ static const NSTimeInterval YTNextTranscriptConsentDuration = 300;
 
 @interface YTNextTranscriptConsent ()
 - (instancetype)initForRequest:(YTNextTranscriptRequest *)request
-                       provider:(YTNextTranscriptProvider *)provider;
+                       provider:(YTNextTranscriptProvider *)provider expiresAt:(NSTimeInterval)expiry;
 - (BOOL)consumeForRequest:(YTNextTranscriptRequest *)request
                   provider:(YTNextTranscriptProvider *)provider;
 @end
@@ -74,17 +74,18 @@ static const NSTimeInterval YTNextTranscriptConsentDuration = 300;
 + (instancetype)consentForConfirmedRequest:(YTNextTranscriptRequest *)request
                                   provider:(YTNextTranscriptProvider *)provider {
     if (request == nil || provider.endpoint == nil) return nil;
-    return [[self alloc] initForRequest:request provider:provider];
+    return [[self alloc] initForRequest:request provider:provider
+        expiresAt:NSProcessInfo.processInfo.systemUptime + YTNextTranscriptConsentDuration];
 }
 
 - (instancetype)initForRequest:(YTNextTranscriptRequest *)request
-                       provider:(YTNextTranscriptProvider *)provider {
+                       provider:(YTNextTranscriptProvider *)provider expiresAt:(NSTimeInterval)expiry {
     self = [super init];
     if (self != nil) {
         _request = request;
         _providerIdentifier = provider.identifier;
         _endpoint = provider.endpoint;
-        _expiresAt = NSProcessInfo.processInfo.systemUptime + YTNextTranscriptConsentDuration;
+        _expiresAt = expiry;
     }
     return self;
 }
