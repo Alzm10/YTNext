@@ -1478,3 +1478,15 @@ Licensed under CC BY-NC-SA 4.0.";
 "Essential" = "Essential";
 "Startup timing is unavailable." = "Startup timing is unavailable.";
 "Startup work took %.2f ms on this launch." = "Startup work took %.2f ms on this launch.";
+
+"Study Cards" = "Study Cards";
+"Study Tools" = "Study Tools";
+"Finding study cards" = "Finding study cards";
+"No matching study cards" = "No matching study cards";
+"Reveal answer" = "Reveal answer";
+"Save Study Card as Note" = "Save Study Card as Note";
+"Answer — %@\n\n%@" = "Answer — %@\n\n%@";
+"%@\n\nAnswer — %@\n\nSource — %@" = "%@\n\nAnswer — %@\n\nSource — %@";
+"Intelligence" = "Intelligence";
+"Local Transcript Tools" = "Local Transcript Tools";
+"Transcript Settings" = "Transcript Settings";

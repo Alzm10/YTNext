@@ -40,4 +40,7 @@ FOUNDATION_EXPORT NSData * _Nullable YTNextTranscriptProcessingPayload(
 FOUNDATION_EXPORT NSArray<NSDictionary *> * _Nullable YTNextTranscriptStudyExcerpts(
     NSArray<NSDictionary *> *cues, NSString *query, NSUInteger limit, NSProgress * _Nullable progress);
 
+FOUNDATION_EXPORT NSArray<NSDictionary *> * _Nullable YTNextTranscriptStudyCards(
+    NSArray<NSDictionary *> *cues, NSString *query, NSUInteger limit, NSProgress * _Nullable progress);
+
 NS_ASSUME_NONNULL_END

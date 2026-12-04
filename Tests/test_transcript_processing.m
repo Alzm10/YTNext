@@ -25,6 +25,15 @@ int main(void) {
         assert([excerpt[@"text"] isEqual:cues[0][@"text"]]);
         assert([excerpt[@"start"] doubleValue] == 1.25);
         assert(progress.completedUnitCount == (int64_t)cues.count);
+        NSArray *owned = @[@{@"start": @12.75, @"text": @"An electrolyte carries electric current through its ions."}];
+        NSDictionary *card = YTNextTranscriptStudyCards(owned, @"electric", 5, nil).firstObject;
+        assert([card[@"answer"] isEqual:@"electrolyte"]);
+        assert([card[@"prompt"] isEqual:@"An […] carries electric current through its ions."]);
+        assert([card[@"start"] isEqual:@12.75]);
+        assert([card[@"text"] isEqual:owned.firstObject[@"text"]]);
+        assert(YTNextTranscriptStudyCards(owned, @"missing", 5, nil).count == 0);
+        [progress cancel];
+        assert(YTNextTranscriptStudyCards(owned, @"", 5, progress) == nil);
         assert(YTNextTranscriptStudyExcerpts(cues, @"outside the transcript", 8, nil).count == 0);
         assert(YTNextTranscriptStudyExcerpts(@[cues[0], cues[0]], @"", 8, nil).count == 1);
         [progress cancel];

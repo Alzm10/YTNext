@@ -159,3 +159,45 @@ NSArray<NSDictionary *> *YTNextTranscriptStudyExcerpts(NSArray<NSDictionary *> *
         return [left[@"start"] compare:right[@"start"]];
     }];
 }
+
+NSArray<NSDictionary *> *YTNextTranscriptStudyCards(NSArray<NSDictionary *> *cues,
+    NSString *query, NSUInteger limit, NSProgress *progress) {
+    NSArray<NSDictionary *> *excerpts = YTNextTranscriptStudyExcerpts(cues, query, limit, progress);
+    if (excerpts == nil) return nil;
+    NSSet *stopWords = [NSSet setWithArray:@[@"about", @"actually", @"after", @"another", @"because",
+        @"before", @"being", @"between", @"could", @"every", @"first", @"going", @"really", @"something",
+        @"their", @"there", @"these", @"thing", @"things", @"think", @"those", @"through", @"under",
+        @"very", @"where", @"which", @"while", @"would"]];
+    NSMutableArray *cards = [NSMutableArray array];
+    for (NSDictionary *cue in excerpts) {
+        if (progress.isCancelled) return nil;
+        NSString *text = cue[@"text"];
+        if (text.length < 24) continue;
+        NSMutableArray<NSValue *> *ranges = [NSMutableArray array];
+        NSMutableDictionary<NSString *, NSNumber *> *frequency = [NSMutableDictionary dictionary];
+        [text enumerateSubstringsInRange:NSMakeRange(0, text.length)
+            options:NSStringEnumerationByWords
+            usingBlock:^(NSString *word, NSRange range, __unused NSRange enclosing, __unused BOOL *stop) {
+                if (word.length < 4 || word.length > 24 ||
+                    [word rangeOfCharacterFromSet:NSCharacterSet.letterCharacterSet.invertedSet].location != NSNotFound) return;
+                NSString *key = [word stringByFoldingWithOptions:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch locale:nil];
+                frequency[key] = @([frequency[key] unsignedIntegerValue] + 1);
+                if (![stopWords containsObject:key]) [ranges addObject:[NSValue valueWithRange:range]];
+            }];
+        NSRange best = NSMakeRange(NSNotFound, 0);
+        NSString *answer = nil;
+        for (NSValue *value in ranges) {
+            NSRange candidate = value.rangeValue;
+            if (candidate.length <= best.length) continue;
+            NSString *word = [text substringWithRange:candidate];
+            NSString *key = [word stringByFoldingWithOptions:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch locale:nil];
+            if ([frequency[key] unsignedIntegerValue] != 1) continue;
+            best = candidate;
+            answer = word;
+        }
+        if (answer == nil) continue;
+        [cards addObject:@{@"start": cue[@"start"], @"text": text, @"answer": answer,
+            @"prompt": [text stringByReplacingCharactersInRange:best withString:@"[…]"]}];
+    }
+    return [cards copy];
+}

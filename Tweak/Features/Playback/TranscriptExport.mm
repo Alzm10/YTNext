@@ -516,6 +516,12 @@ static void YTKACEFetchTranscript(id track,
     [task resume];
 }
 
+typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
+    YTNextTranscriptFull,
+    YTNextTranscriptExcerpts,
+    YTNextTranscriptCards
+};
+
 @interface YTNextTranscriptBrowser : UITableViewController <UISearchResultsUpdating>
 @property(nonatomic, copy) NSArray<NSDictionary *> *cues;
 @property(nonatomic, copy) NSArray<NSDictionary *> *visibleCues;
@@ -526,7 +532,7 @@ static void YTKACEFetchTranscript(id track,
 @property(nonatomic, strong) dispatch_queue_t queue;
 @property(nonatomic, copy) dispatch_block_t pendingSearch;
 @property(nonatomic, strong) NSProgress *excerptProgress;
-@property(nonatomic) BOOL showsExcerpts;
+@property(nonatomic) YTNextTranscriptViewMode mode;
 @property(nonatomic) NSUInteger searchRevision;
 @end
 
@@ -546,9 +552,7 @@ static void YTKACEFetchTranscript(id track,
     self.definesPresentationContext = YES;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
-        initWithTitle:YTKACELocalized(@"Study Excerpts") style:UIBarButtonItemStylePlain
-        target:self action:@selector(toggleStudyExcerpts)];
+    [self updateStudyMenu];
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 68;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"cue"];
@@ -564,25 +568,41 @@ static void YTKACEFetchTranscript(id track,
     if (_pendingSearch != nil) dispatch_block_cancel(_pendingSearch);
 }
 
-- (void)toggleStudyExcerpts {
-    self.showsExcerpts = !self.showsExcerpts;
-    self.title = YTKACELocalized(self.showsExcerpts ? @"Study Excerpts" : @"Transcript");
-    self.navigationItem.leftBarButtonItem.title = YTKACELocalized(self.showsExcerpts ? @"Full Transcript" : @"Study Excerpts");
-    [self updateSearchResultsForSearchController:self.navigationItem.searchController];
+- (void)updateStudyMenu {
+    NSArray<NSString *> *titles = @[@"Transcript", @"Study Excerpts", @"Study Cards"];
+    NSMutableArray *actions = [NSMutableArray array];
+    __weak YTNextTranscriptBrowser *weakSelf = self;
+    [titles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, __unused BOOL *stop) {
+        UIAction *action = [UIAction actionWithTitle:YTKACELocalized(title) image:nil identifier:nil
+            handler:^(__unused UIAction *selection) {
+                YTNextTranscriptBrowser *browser = weakSelf;
+                if (browser == nil || browser.mode == index) return;
+                browser.mode = (YTNextTranscriptViewMode)index;
+                [browser updateStudyMenu];
+                [browser updateSearchResultsForSearchController:browser.navigationItem.searchController];
+            }];
+        action.state = self.mode == index ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [actions addObject:action];
+    }];
+    self.title = YTKACELocalized(titles[self.mode]);
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"text.book.closed"]
+        menu:[UIMenu menuWithTitle:YTKACELocalized(@"Study Tools") children:actions]];
+    self.navigationItem.leftBarButtonItem.accessibilityLabel = YTKACELocalized(@"Study Tools");
 }
 
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
     NSString *query = searchController.searchBar.text ?: @"";
     NSArray *cues = self.cues;
     NSUInteger revision = ++self.searchRevision;
-    BOOL excerpts = self.showsExcerpts;
+    YTNextTranscriptViewMode mode = self.mode;
+    BOOL study = mode != YTNextTranscriptFull;
     if (self.pendingSearch != nil) dispatch_block_cancel(self.pendingSearch);
     [self.excerptProgress cancel];
-    NSProgress *progress = excerpts ? [NSProgress progressWithTotalUnitCount:(int64_t)cues.count] : nil;
+    NSProgress *progress = study ? [NSProgress progressWithTotalUnitCount:(int64_t)cues.count] : nil;
     self.excerptProgress = progress;
-    if (excerpts) {
+    if (study) {
         UIActivityIndicatorView *indicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-        indicator.accessibilityLabel = YTKACELocalized(@"Finding local excerpts");
+        indicator.accessibilityLabel = YTKACELocalized(mode == YTNextTranscriptCards ? @"Finding study cards" : @"Finding local excerpts");
         [indicator startAnimating];
         self.tableView.backgroundView = indicator;
         self.visibleCues = @[];
@@ -590,8 +610,12 @@ static void YTKACEFetchTranscript(id track,
     }
     __weak YTNextTranscriptBrowser *weakSelf = self;
     dispatch_block_t search = dispatch_block_create((dispatch_block_flags_t)0, ^{
-        NSArray *matches = excerpts ? YTNextTranscriptStudyExcerpts(cues, query, 8, progress)
-            : YTNextFilterCaptionCues(cues, query);
+        NSArray *matches = nil;
+        switch (mode) {
+            case YTNextTranscriptFull: matches = YTNextFilterCaptionCues(cues, query); break;
+            case YTNextTranscriptExcerpts: matches = YTNextTranscriptStudyExcerpts(cues, query, 8, progress); break;
+            case YTNextTranscriptCards: matches = YTNextTranscriptStudyCards(cues, query, 12, progress); break;
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextTranscriptBrowser *browser = weakSelf;
             if (browser == nil || browser.searchRevision != revision || matches == nil) return;
@@ -605,7 +629,8 @@ static void YTKACEFetchTranscript(id track,
                 empty.textAlignment = NSTextAlignmentCenter;
                 empty.textColor = UIColor.secondaryLabelColor;
                 empty.numberOfLines = 0;
-                empty.text = YTKACELocalized(excerpts ? @"No matching study excerpts" : @"No matching transcript lines");
+                NSArray<NSString *> *messages = @[@"No matching transcript lines", @"No matching study excerpts", @"No matching study cards"];
+                empty.text = YTKACELocalized(messages[mode]);
                 browser.tableView.backgroundView = empty;
             } else {
                 browser.tableView.backgroundView = nil;
@@ -622,8 +647,12 @@ static void YTKACEFetchTranscript(id track,
         YTKACEShowNotice(YTKACELocalized(@"The current video has changed."));
         return;
     }
+    NSString *note = cue[@"answer"] != nil
+        ? [NSString localizedStringWithFormat:YTKACELocalized(@"%@\n\nAnswer — %@\n\nSource — %@"),
+            cue[@"prompt"], cue[@"answer"], cue[@"text"]]
+        : cue[@"text"];
     YTNextBookmark *bookmark = [YTNextBookmark bookmarkForMediaKey:[@"youtube:" stringByAppendingString:self.videoID]
-        title:self.videoTitle ?: @"" note:cue[@"text"] milliseconds:(uint64_t)llround([cue[@"start"] doubleValue] * 1000)];
+        title:self.videoTitle ?: @"" note:note milliseconds:(uint64_t)llround([cue[@"start"] doubleValue] * 1000)];
     if (bookmark == nil) {
         YTKACEShowNotice(YTKACELocalized(@"This excerpt could not be saved as a note."));
         return;
@@ -648,10 +677,11 @@ static void YTKACEFetchTranscript(id track,
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cue" forIndexPath:path];
     NSDictionary *cue = self.visibleCues[(NSUInteger)path.row];
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
-    content.text = cue[@"text"];
+    content.text = cue[@"prompt"] ?: cue[@"text"];
     content.secondaryText = YTKACETimestamp([cue[@"start"] doubleValue]);
     content.textProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
+    cell.accessibilityHint = cue[@"answer"] != nil ? YTKACELocalized(@"Reveal answer") : nil;
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     return cell;
 }
@@ -659,8 +689,10 @@ static void YTKACEFetchTranscript(id track,
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
     [tableView deselectRowAtIndexPath:path animated:YES];
     NSDictionary *cue = self.visibleCues[(NSUInteger)path.row];
+    NSString *answer = cue[@"answer"] != nil
+        ? [NSString localizedStringWithFormat:YTKACELocalized(@"Answer — %@\n\n%@"), cue[@"answer"], cue[@"text"]] : nil;
     UIAlertController *actions = [UIAlertController alertControllerWithTitle:
-        YTKACETimestamp([cue[@"start"] doubleValue]) message:nil preferredStyle:UIAlertControllerStyleAlert];
+        YTKACETimestamp([cue[@"start"] doubleValue]) message:answer preferredStyle:UIAlertControllerStyleAlert];
     if (self.seek != nil) {
         __weak YTNextTranscriptBrowser *weakSelf = self;
         [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Jump to Timestamp")
@@ -679,9 +711,9 @@ static void YTKACEFetchTranscript(id track,
             UIPasteboard.generalPasteboard.string = cue[@"text"];
             YTKACEShowNotice(YTKACELocalized(@"Transcript line copied"));
         }]];
-    if (self.showsExcerpts && self.videoID != nil) {
+    if (self.mode != YTNextTranscriptFull && self.videoID != nil) {
         __weak YTNextTranscriptBrowser *weakSelf = self;
-        [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save Excerpt as Note")
+        [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(cue[@"answer"] != nil ? @"Save Study Card as Note" : @"Save Excerpt as Note")
             style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
                 [weakSelf saveCue:cue];
             }]];
