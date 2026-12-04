@@ -2,6 +2,7 @@
 #import "YTKACERootOptionsController.h"
 #import "YTKACESettingsPages.h"
 #import "YTNextDataCenter.h"
+#import "YTNextLibraryBackupController.h"
 #import "../Product/YTNextLocalSpeedPresets.h"
 #import "../Product/YTNextChannelPlayback.h"
 #import "../Product/YTNextHomeFilters.h"
@@ -223,7 +224,9 @@ static UIViewController *MakeIntelligenceCenter(void) {
                 ^(UIViewController *source) { OpenCenterPage(source, YTNextMakePersonalLibrary()); }),
             CenterRow(@"Privacy Center", @"Review local data and optional service controls.", @"hand.raised",
                 ^(UIViewController *source) { OpenCenterPage(source, YTNextMakePrivacyCenter()); }),
-            PageRow(@"backup", @"Backup and Restore", @"Manage preferences and authorized media backups.", @"arrow.clockwise.icloud")
+            PageRow(@"backup", @"Backup and Restore", @"Manage preferences and authorized media backups.", @"arrow.clockwise.icloud"),
+            CenterRow(@"Library Backup", @"Preview and merge notes and library organization through Apple Files.", @"doc.badge.arrow.up",
+                ^(UIViewController *source) { OpenCenterPage(source, YTNextMakeLibraryBackupController()); })
         ]}
     ]];
     if (self.mode >= 1) {

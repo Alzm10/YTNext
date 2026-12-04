@@ -168,6 +168,14 @@ static NSArray *BookmarkPositionKey(YTNextBookmark *bookmark) {
     return @[bookmark.mediaKey, @(bookmark.milliseconds)];
 }
 
+static NSDictionary *DecodeBookmarkBackup(NSData *data, NSError **error) {
+    if (data.length == 0 || data.length > MaximumStoreBytes) {
+        BookmarkError(error, @"The bookmark backup has an invalid size.");
+        return nil;
+    }
+    return DecodeBookmarks(data, error);
+}
+
 - (NSMutableDictionary<NSString *, YTNextBookmark *> *)readBookmarks:(NSError **)error {
     NSData *data = ReadBookmarkFile(_fileURL, YES, error);
     if (data == nil) return nil;
@@ -231,7 +239,11 @@ static NSArray *BookmarkPositionKey(YTNextBookmark *bookmark) {
 
 - (NSDictionary<NSString *, NSNumber *> *)mergeBackupFromURL:(NSURL *)fileURL error:(NSError **)error {
     NSData *data = ReadBookmarkFile(fileURL, NO, error);
-    NSDictionary *incoming = data == nil ? nil : DecodeBookmarks(data, error);
+    return data == nil ? nil : [self mergeBackupData:data error:error];
+}
+
+- (NSDictionary<NSString *, NSNumber *> *)mergeBackupData:(NSData *)data error:(NSError **)error {
+    NSDictionary *incoming = DecodeBookmarkBackup(data, error);
     if (incoming == nil) return nil;
     @synchronized (YTNextBookmarkStore.class) {
         NSMutableDictionary *bookmarks = [self readBookmarks:error];
@@ -302,6 +314,11 @@ static NSArray *BookmarkPositionKey(YTNextBookmark *bookmark) {
 }
 
 @end
+
+NSNumber *YTNextBookmarkBackupCount(NSData *data, NSError **error) {
+    NSDictionary *bookmarks = DecodeBookmarkBackup(data, error);
+    return bookmarks == nil ? nil : @(bookmarks.count);
+}
 
 
 YTNextBookmarkStore *YTNextLocalBookmarkStore(void) {

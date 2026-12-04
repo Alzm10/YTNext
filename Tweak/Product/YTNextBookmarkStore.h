@@ -22,6 +22,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)updateBookmark:(YTNextBookmark *)bookmark error:(NSError **)error;
 - (nullable NSData *)backupDataWithError:(NSError **)error;
 - (nullable NSDictionary<NSString *, NSNumber *> *)mergeBackupFromURL:(NSURL *)fileURL error:(NSError **)error;
+- (nullable NSDictionary<NSString *, NSNumber *> *)mergeBackupData:(NSData *)data error:(NSError **)error;
 - (BOOL)removeBookmark:(NSUUID *)identifier error:(NSError **)error;
 - (nullable NSArray<YTNextBookmark *> *)search:(NSString *)query
                                       mediaKey:(nullable NSString *)mediaKey error:(NSError **)error;
@@ -30,5 +31,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 FOUNDATION_EXPORT YTNextBookmarkStore *_Nullable YTNextLocalBookmarkStore(void);
+FOUNDATION_EXPORT NSNumber *_Nullable YTNextBookmarkBackupCount(NSData *data, NSError **error);
 
 NS_ASSUME_NONNULL_END

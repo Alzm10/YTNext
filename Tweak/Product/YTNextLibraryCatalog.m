@@ -100,6 +100,34 @@ static NSDictionary *CatalogMetadata(BOOL favorite, NSString *collection, NSArra
     return @{@"favorite": @(favorite), @"collection": group, @"tags": [validTags copy]};
 }
 
+static BOOL CatalogIdentifierIsValid(id identifier) {
+    if (![identifier isKindOfClass:NSString.class] || [identifier length] > 512 ||
+        [identifier rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
+    if ([identifier hasPrefix:@"bookmark:"]) {
+        return [[NSUUID alloc] initWithUUIDString:[identifier substringFromIndex:9]] != nil;
+    }
+    if (![identifier hasPrefix:@"media:"]) return NO;
+    NSArray *parts = [[identifier substringFromIndex:6] componentsSeparatedByString:@"/"];
+    return parts.count == 2 && [@[@"Video", @"Audio", @"Shorts"] containsObject:parts[0]] &&
+        [parts[1] length] != 0 && ![parts[1] isEqual:@"."] && ![parts[1] isEqual:@".."];
+}
+
+NSDictionary *YTNextValidateLibraryOrganization(id records) {
+    if (![records isKindOfClass:NSDictionary.class] || [records count] > MaximumMetadataEntries) return nil;
+    NSMutableDictionary *validated = [NSMutableDictionary dictionary];
+    for (id key in records) {
+        if (!CatalogIdentifierIsValid(key)) return nil;
+        id item = records[key];
+        if (![item isKindOfClass:NSDictionary.class] || [item count] != 3) return nil;
+        id favorite = item[@"favorite"];
+        if (favorite == nil || CFGetTypeID((__bridge CFTypeRef)favorite) != CFBooleanGetTypeID()) return nil;
+        NSDictionary *info = CatalogMetadata([favorite boolValue], item[@"collection"], item[@"tags"]);
+        if (info == nil) return nil;
+        validated[key] = info;
+    }
+    return [validated copy];
+}
+
 NSDictionary *YTNextLibraryMetadataEntries(NSUserDefaults *defaults) {
     id saved = [defaults objectForKey:YTNextLibraryMetadataKey];
     if (saved == nil) return @{};
@@ -110,8 +138,7 @@ NSDictionary *YTNextLibraryMetadataEntries(NSUserDefaults *defaults) {
 
 BOOL YTNextSetLibraryMetadata(NSUserDefaults *defaults, NSString *identifier, BOOL favorite,
     NSString *collection, NSArray<NSString *> *tags) {
-    if (identifier.length == 0 || identifier.length > 512 ||
-        !([identifier hasPrefix:@"bookmark:"] || [identifier hasPrefix:@"media:"])) return NO;
+    if (!CatalogIdentifierIsValid(identifier)) return NO;
     NSDictionary *record = CatalogMetadata(favorite, collection, tags);
     if (record == nil) return NO;
     @synchronized (YTNextLibraryEntry.class) {
@@ -126,6 +153,21 @@ BOOL YTNextSetLibraryMetadata(NSUserDefaults *defaults, NSString *identifier, BO
         if (updated.count > MaximumMetadataEntries) return NO;
         if (![updated isEqual:old]) [defaults setObject:@{@"schema": @1, @"items": updated} forKey:YTNextLibraryMetadataKey];
         return YES;
+    }
+}
+
+NSNumber *YTNextMergeLibraryOrganization(NSUserDefaults *defaults, NSDictionary *records) {
+    NSDictionary *incoming = YTNextValidateLibraryOrganization(records);
+    if (incoming == nil) return nil;
+    @synchronized (YTNextLibraryEntry.class) {
+        NSDictionary *old = YTNextValidateLibraryOrganization(YTNextLibraryMetadataEntries(defaults));
+        if (old == nil) return nil;
+        NSMutableDictionary *updated = [old mutableCopy];
+        for (NSString *key in incoming) if (updated[key] == nil) updated[key] = incoming[key];
+        if (updated.count > MaximumMetadataEntries) return nil;
+        NSUInteger added = updated.count - old.count;
+        if (added != 0) [defaults setObject:@{@"schema": @1, @"items": updated} forKey:YTNextLibraryMetadataKey];
+        return @(added);
     }
 }
 
