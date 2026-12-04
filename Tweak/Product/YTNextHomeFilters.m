@@ -205,22 +205,26 @@ static void InvalidRules(NSError **error) {
         NSString *title = nil;
         NSString *channel = nil;
         if (!ReadCard(section, &title, &channel)) return;
-        YTNextContentDecision decision = [self->_profile decisionForChannel:channel
-            title:self->_wholeWordMatcher != nil ? nil : title];
-        if (decision == YTNextContentAllowlistedChannel) return;
-        BOOL matched = decision == YTNextContentBlockedChannel || decision == YTNextContentBlockedKeyword;
-        if (!matched && self->_wholeWordMatcher != nil && title.length != 0) {
-            NSString *normalized = title.precomposedStringWithCanonicalMapping;
-            matched = [self->_wholeWordMatcher rangeOfFirstMatchInString:normalized options:0
-                range:NSMakeRange(0, normalized.length)].location != NSNotFound;
-        }
-        if (matched) [drop addIndex:index];
+        YTNextContentDecision decision = [self decisionForTitle:title channel:channel];
+        if (decision == YTNextContentBlockedChannel || decision == YTNextContentBlockedKeyword) [drop addIndex:index];
     }];
     if (drop.count == 0) return sections;
     if (removed != NULL) *removed = drop.count;
     NSMutableArray *result = [sections mutableCopy];
     [result removeObjectsAtIndexes:drop];
     return result;
+}
+
+- (YTNextContentDecision)decisionForTitle:(NSString *)title channel:(NSString *)channel {
+    YTNextContentDecision decision = [_profile decisionForChannel:YTNextChannelIdentifier(channel)
+        title:_wholeWordMatcher != nil || title.length > 4096 ? nil : title];
+    if (decision != YTNextContentShow || _wholeWordMatcher == nil || title.length == 0 || title.length > 4096) {
+        return decision;
+    }
+    NSString *normalized = title.precomposedStringWithCanonicalMapping;
+    return [_wholeWordMatcher rangeOfFirstMatchInString:normalized options:0
+        range:NSMakeRange(0, normalized.length)].location == NSNotFound
+        ? YTNextContentShow : YTNextContentBlockedKeyword;
 }
 
 @end
@@ -235,6 +239,20 @@ BOOL YTNextValidateHomeFilters(NSDictionary *configuration, NSError **error) {
 }
 
 static NSUInteger lastCount;
+static NSTimeInterval revealUntil;
+
+BOOL YTNextHomeFiltersTemporarilyRevealed(void) {
+    @synchronized (YTNextHomeFilterPolicy.class) {
+        return revealUntil > NSProcessInfo.processInfo.systemUptime;
+    }
+}
+
+void YTNextSetHomeFiltersTemporarilyRevealed(BOOL reveal) {
+    @synchronized (YTNextHomeFilterPolicy.class) {
+        revealUntil = reveal ? NSProcessInfo.processInfo.systemUptime + 600 : 0;
+        lastCount = 0;
+    }
+}
 
 NSUInteger YTNextLastHomeFilterCount(void) {
     @synchronized (YTNextHomeFilterPolicy.class) { return lastCount; }
@@ -261,7 +279,9 @@ NSArray *YTNextApplyHomeFilters(id receiver, NSArray *sections) {
     NSDictionary *configuration = YTNextHomeFilterConfiguration();
     id enabled = configuration[@"enabled"];
     if (enabled == nil || CFGetTypeID((__bridge CFTypeRef)enabled) != CFBooleanGetTypeID() ||
-        ![enabled boolValue] || ![sections isKindOfClass:NSArray.class]) return sections;
+        ![enabled boolValue] || ![sections isKindOfClass:NSArray.class] || YTNextHomeFiltersTemporarilyRevealed()) {
+        return sections;
+    }
     // Require a current Home identifier. Never reuse the existing Shorts surface cache.
     id channels = configuration[@"channels"];
     id phrases = configuration[@"phrases"];
@@ -283,6 +303,9 @@ NSArray *YTNextApplyHomeFilters(id receiver, NSArray *sections) {
     NSUInteger removed = 0;
     NSArray *results = [policy filterSections:sections browseID:browse removed:&removed];
     if (![configuration isEqual:YTNextHomeFilterConfiguration()]) return sections;
-    @synchronized (YTNextHomeFilterPolicy.class) { lastCount = removed; }
+    @synchronized (YTNextHomeFilterPolicy.class) {
+        if (revealUntil > NSProcessInfo.processInfo.systemUptime) return sections;
+        lastCount = removed;
+    }
     return results;
 }

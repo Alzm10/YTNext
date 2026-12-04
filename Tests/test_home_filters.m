@@ -57,6 +57,15 @@ int main(void) {
         assert(!YTNextValidateHomeFilters(@{@"channels": @[@"A display name"]}, nil));
         assert(!YTNextValidateHomeFilters(@{@"wholeWords": @1}, nil));
         YTNextHomeFilterPolicy *policy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:rules error:nil];
+        assert([policy decisionForTitle:@"A CAT video" channel:nil] == YTNextContentBlockedKeyword);
+        assert([policy decisionForTitle:@"A catalog" channel:nil] == YTNextContentShow);
+        assert([policy decisionForTitle:@"A catalog" channel:blocked] == YTNextContentBlockedChannel);
+        assert(!YTNextHomeFiltersTemporarilyRevealed());
+        YTNextSetHomeFiltersTemporarilyRevealed(YES);
+        assert(YTNextHomeFiltersTemporarilyRevealed());
+        assert(YTNextLastHomeFilterCount() == 0);
+        YTNextSetHomeFiltersTemporarilyRevealed(NO);
+        assert(!YTNextHomeFiltersTemporarilyRevealed());
         YTIVideoRenderer *phrase = Video(@"A CAT video", nil);
         YTIVideoRenderer *accent = Video(@"The café", nil);
         YTIVideoRenderer *wordPart = Video(@"A catalog", nil);
@@ -111,6 +120,7 @@ int main(void) {
             YTNextHomeFilterPolicy *withExceptions = [[YTNextHomeFilterPolicy alloc]
                 initWithConfiguration:@{@"allowedChannels": @[allowed], @"channels": @[blocked],
                     @"phrases": @[@"cat"], @"wholeWords": whole} error:nil];
+            assert([withExceptions decisionForTitle:@"CAT video" channel:allowed] == YTNextContentAllowlistedChannel);
             NSArray *result = [withExceptions filterSections:@[exception, phrase, channel]
                 browseID:@"FEwhat_to_watch" removed:&removed];
             assert(([result isEqualToArray:@[exception]] && removed == 2));

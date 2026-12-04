@@ -2,6 +2,7 @@
 #import "../Product/YTNextHomeFilters.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/Preferences.h"
+#import "../UI/Notice.h"
 
 @interface YTNextHomeFilterController : UITableViewController
 @property(nonatomic, copy) NSDictionary *configuration;
@@ -57,7 +58,7 @@
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    return section == 0 ? 2 : (NSInteger)[self rulesForSection:section].count + 1;
+    return section == 0 ? 4 : (NSInteger)[self rulesForSection:section].count + 1;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -75,6 +76,9 @@
     if (section == 3) return YTKACELocalized(@"Home keeps videos from these channels even when their titles match a phrase. Remove a channel from Blocked Channels before adding it here.");
     if (![self.configuration[@"enabled"] boolValue]) {
         return YTKACELocalized(@"Filters are paused. Refresh Home after changing rules.");
+    }
+    if (YTNextHomeFiltersTemporarilyRevealed()) {
+        return YTKACELocalized(@"Refresh Home to reveal filtered cards.");
     }
     return [NSString stringWithFormat:YTKACELocalized(@"Last Home update hid %lu cards. Refresh Home after changing rules."),
             (unsigned long)YTNextLastHomeFilterCount()];
@@ -94,7 +98,7 @@
     cell.accessoryView = nil;
     cell.accessoryType = UITableViewCellAccessoryNone;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    if (path.section == 0) {
+    if (path.section == 0 && path.row < 2) {
         BOOL enabled = path.row == 0;
         content.text = YTKACELocalized(enabled ? @"Enable Home Filters" : @"Match Whole Words");
         UISwitch *toggle = [UISwitch new];
@@ -104,6 +108,10 @@
         [toggle addTarget:self action:@selector(toggleChanged:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    } else if (path.section == 0) {
+        content.text = YTKACELocalized(path.row == 2 ? @"Preview Rules" :
+            (YTNextHomeFiltersTemporarilyRevealed() ? @"End Temporary Reveal" : @"Reveal for 10 Minutes"));
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else {
         NSArray *rules = [self rulesForSection:path.section];
         if ((NSUInteger)path.row == rules.count) {
@@ -121,7 +129,15 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
     [tableView deselectRowAtIndexPath:path animated:YES];
-    if (path.section == 0) return;
+    if (path.section == 0) {
+        if (path.row == 2) {
+            [self previewRules];
+        } else if (path.row == 3) {
+            YTNextSetHomeFiltersTemporarilyRevealed(!YTNextHomeFiltersTemporarilyRevealed());
+            [self.tableView reloadData];
+        }
+        return;
+    }
     BOOL channel = path.section != 2;
     NSArray *rules = [self rulesForSection:path.section];
     BOOL editing = (NSUInteger)path.row < rules.count;
@@ -155,6 +171,48 @@
             [controller save:updated];
         }]];
     [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)previewRules {
+    YTNextHomeFilterPolicy *policy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:self.configuration error:nil];
+    if (policy == nil) return;
+    UIAlertController *preview = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Preview Rules")
+        message:YTKACELocalized(@"Check a sample title and optional channel against saved rules.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    [preview addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = YTKACELocalized(@"Sample video title");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    [preview addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = YTKACELocalized(@"Channel ID or link");
+        field.accessibilityLabel = field.placeholder;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+    }];
+    [preview addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    __weak UIAlertController *weakPreview = preview;
+    [preview addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Check Rules")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            NSString *title = weakPreview.textFields.firstObject.text;
+            NSString *channel = weakPreview.textFields.lastObject.text;
+            if (channel.length > 0 && YTNextChannelIdentifier(channel) == nil) {
+                YTKACEShowNotice(YTKACELocalized(@"Use a channel ID or a YouTube /channel/ link."));
+                return;
+            }
+            if (title.length > 4096) {
+                YTKACEShowNotice(YTKACELocalized(@"Sample title exceeds the length limit."));
+                return;
+            }
+            NSString *result = @"Visible. No rule matched.";
+            switch ([policy decisionForTitle:title channel:channel]) {
+                case YTNextContentAllowlistedChannel: result = @"Visible by channel exception."; break;
+                case YTNextContentBlockedChannel: result = @"Hidden by blocked channel."; break;
+                case YTNextContentBlockedKeyword: result = @"Hidden by title phrase."; break;
+                default: break;
+            }
+            YTKACEShowNotice(YTKACELocalized(result));
+        }]];
+    [self presentViewController:preview animated:YES completion:nil];
 }
 
 - (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)path {
