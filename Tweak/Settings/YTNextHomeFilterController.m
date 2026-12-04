@@ -67,7 +67,7 @@ static NSNumber *MinutesToSeconds(NSString *value) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    return section == 0 ? 5 : (NSInteger)[self rulesForSection:section].count + 1;
+    return section == 0 ? 6 : (NSInteger)[self rulesForSection:section].count + 1;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -95,7 +95,8 @@ static NSNumber *MinutesToSeconds(NSString *value) {
 
 - (void)toggleChanged:(UISwitch *)sender {
     NSMutableDictionary *updated = [self.configuration mutableCopy];
-    updated[sender.tag == 0 ? @"enabled" : @"wholeWords"] = @(sender.isOn);
+    NSString *key = sender.tag == 5 ? @"useProfileRules" : sender.tag == 0 ? @"enabled" : @"wholeWords";
+    updated[key] = @(sender.isOn);
     if (![self save:updated]) sender.on = !sender.on;
 }
 
@@ -107,12 +108,17 @@ static NSNumber *MinutesToSeconds(NSString *value) {
     cell.accessoryView = nil;
     cell.accessoryType = UITableViewCellAccessoryNone;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    if (path.section == 0 && path.row < 2) {
-        BOOL enabled = path.row == 0;
-        content.text = YTKACELocalized(enabled ? @"Enable Home Filters" : @"Match Whole Words");
+    if (path.section == 0 && (path.row < 2 || path.row == 5)) {
+        NSString *key = path.row == 5 ? @"useProfileRules" : path.row == 0 ? @"enabled" : @"wholeWords";
+        content.text = YTKACELocalized(path.row == 5 ? @"Use Active Profile Rules" :
+            path.row == 0 ? @"Enable Home Filters" : @"Match Whole Words");
+        if (path.row == 5) {
+            content.secondaryText = YTKACELocalized(@"Apply imported profile rules after global Home rules.");
+            content.secondaryTextProperties.numberOfLines = 0;
+        }
         UISwitch *toggle = [UISwitch new];
         toggle.tag = path.row;
-        toggle.on = [self.configuration[enabled ? @"enabled" : @"wholeWords"] boolValue];
+        toggle.on = [self.configuration[key] boolValue];
         toggle.accessibilityLabel = content.text;
         [toggle addTarget:self action:@selector(toggleChanged:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;
@@ -220,7 +226,7 @@ static NSNumber *MinutesToSeconds(NSString *value) {
 }
 
 - (void)previewRules {
-    YTNextHomeFilterPolicy *policy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:self.configuration error:nil];
+    YTNextHomeFilterPolicy *policy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:self.configuration viewingProfile:YTNextHomeFilterProfile(self.configuration) error:nil];
     if (policy == nil) return;
     UIAlertController *preview = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Preview Rules")
         message:YTKACELocalized(@"Check a sample title, channel or duration against saved rules.")
@@ -264,6 +270,8 @@ static NSNumber *MinutesToSeconds(NSString *value) {
             switch ([policy decisionForTitle:title channel:channel durationSeconds:duration.unsignedIntegerValue]) {
                 case YTNextContentAllowlistedChannel: result = @"Visible by channel exception."; break;
                 case YTNextContentBlockedChannel: result = @"Hidden by blocked channel."; break;
+                case YTNextContentOutsideAllowlist: result = @"Hidden by the profile channel allowlist."; break;
+                case YTNextContentBlockedTitle: result = @"Hidden by a profile title rule."; break;
                 case YTNextContentBlockedKeyword: result = @"Hidden by title phrase."; break;
                 case YTNextContentBlockedDuration: result = @"Hidden by the duration rule."; break;
                 default: break;

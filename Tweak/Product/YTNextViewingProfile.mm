@@ -189,6 +189,11 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
     return [NSJSONSerialization dataWithJSONObject:_record options:NSJSONWritingSortedKeys error:error];
 }
 
+- (BOOL)hasContentRules {
+    return !_filters.allowedChannels.empty() || !_filters.blockedChannels.empty() ||
+        !_filters.blockedTitles.empty() || !_filters.keywords.empty();
+}
+
 - (YTNextContentDecision)decisionForChannel:(NSString *)channel title:(NSString *)title {
     return Decision(_filters.evaluate(UTF8(CanonicalChannel(channel)), UTF8(Fold(title))));
 }

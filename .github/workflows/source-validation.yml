@@ -197,10 +197,12 @@ jobs:
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror -c \
             Tweak/Runtime/ModuleRegistry.m -o "$fixture_dir/home-runtime.o"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror -c \
+            Tweak/Product/YTNextViewingProfileStore.m -o "$fixture_dir/home-profile-store.o"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror -c \
             Tests/test_home_filters.m -o "$fixture_dir/home-test.o"
           xcrun --sdk macosx clang++ -std=c++17 -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tweak/Product/YTNextViewingProfile.mm \
-            "$fixture_dir/home-filters.o" "$fixture_dir/home-runtime.o" "$fixture_dir/home-test.o" -o "$fixture_dir/test-home-filters"
+            "$fixture_dir/home-filters.o" "$fixture_dir/home-runtime.o" "$fixture_dir/home-profile-store.o" "$fixture_dir/home-test.o" -o "$fixture_dir/test-home-filters"
           "$fixture_dir/test-home-filters"
       - name: Run Apple Clang static analysis for foundation code
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}

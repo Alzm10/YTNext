@@ -6,6 +6,7 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT NSString *const YTNextHomeFiltersKey;
 FOUNDATION_EXPORT NSString *_Nullable YTNextChannelIdentifier(NSString *value);
 FOUNDATION_EXPORT NSDictionary *YTNextHomeFilterConfiguration(void);
+FOUNDATION_EXPORT YTNextViewingProfile *_Nullable YTNextHomeFilterProfile(NSDictionary *configuration);
 FOUNDATION_EXPORT BOOL YTNextValidateHomeFilters(NSDictionary *configuration, NSError **error);
 FOUNDATION_EXPORT NSArray *_Nullable YTNextApplyHomeFilters(id receiver, NSArray *_Nullable sections);
 FOUNDATION_EXPORT NSUInteger YTNextLastHomeFilterCount(void);
@@ -16,6 +17,8 @@ FOUNDATION_EXPORT void YTNextSetHomeFiltersTemporarilyRevealed(BOOL reveal);
 // Exposed to owned fixtures so they can exercise the same typed renderer adapter as the app.
 @interface YTNextHomeFilterPolicy : NSObject
 - (nullable instancetype)initWithConfiguration:(NSDictionary *)configuration error:(NSError **)error;
+- (nullable instancetype)initWithConfiguration:(NSDictionary *)configuration
+    viewingProfile:(nullable YTNextViewingProfile *)viewingProfile error:(NSError **)error;
 - (NSArray *)filterSections:(NSArray *)sections browseID:(nullable NSString *)browseID
                     removed:(NSUInteger *_Nullable)removed;
 - (YTNextContentDecision)decisionForTitle:(nullable NSString *)title channel:(nullable NSString *)channel;

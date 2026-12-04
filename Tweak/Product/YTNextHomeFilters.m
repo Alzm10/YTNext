@@ -1,5 +1,5 @@
 #import "YTNextHomeFilters.h"
-#import "YTNextViewingProfile.h"
+#import "YTNextViewingProfileStore.h"
 #import "../Runtime/ModuleRegistry.h"
 
 #import <CoreFoundation/CoreFoundation.h>
@@ -159,7 +159,8 @@ static void InvalidRules(NSError **error) {
 }
 
 @implementation YTNextHomeFilterPolicy {
-    YTNextViewingProfile *_profile;
+    YTNextViewingProfile *_globalRules;
+    YTNextViewingProfile *_viewingProfile;
     NSRegularExpression *_wholeWordMatcher;
     NSUInteger _minimumDuration;
     NSUInteger _maximumDuration;
@@ -172,6 +173,11 @@ static BOOL IsDurationLimit(id value) {
 }
 
 - (instancetype)initWithConfiguration:(NSDictionary *)configuration error:(NSError **)error {
+    return [self initWithConfiguration:configuration viewingProfile:nil error:error];
+}
+
+- (instancetype)initWithConfiguration:(NSDictionary *)configuration
+    viewingProfile:(YTNextViewingProfile *)viewingProfile error:(NSError **)error {
     if (![configuration isKindOfClass:NSDictionary.class]) {
         InvalidRules(error);
         return nil;
@@ -193,7 +199,9 @@ static BOOL IsDurationLimit(id value) {
     }
     id whole = configuration[@"wholeWords"] ?: @NO;
     id enabled = configuration[@"enabled"] ?: @NO;
-    if (CFGetTypeID((__bridge CFTypeRef)whole) != CFBooleanGetTypeID() ||
+    id useProfile = configuration[@"useProfileRules"] ?: @NO;
+    if (CFGetTypeID((__bridge CFTypeRef)useProfile) != CFBooleanGetTypeID() ||
+        CFGetTypeID((__bridge CFTypeRef)whole) != CFBooleanGetTypeID() ||
         CFGetTypeID((__bridge CFTypeRef)enabled) != CFBooleanGetTypeID()) {
         InvalidRules(error);
         return nil;
@@ -218,7 +226,8 @@ static BOOL IsDurationLimit(id value) {
     if (profile == nil) return nil;
     self = [super init];
     if (self) {
-        _profile = profile;
+        _globalRules = profile;
+        _viewingProfile = [useProfile boolValue] ? viewingProfile : nil;
         _minimumDuration = [minimum unsignedIntegerValue];
         _maximumDuration = [maximum unsignedIntegerValue];
         if ([whole boolValue] && phrases.count != 0) {
@@ -249,7 +258,8 @@ static BOOL IsDurationLimit(id value) {
         if (!ReadCard(section, &title, &channel, usesDuration ? &duration : NULL)) return;
         YTNextContentDecision decision = [self decisionForTitle:title channel:channel durationSeconds:duration];
         if (decision == YTNextContentBlockedChannel || decision == YTNextContentBlockedKeyword ||
-            decision == YTNextContentBlockedDuration) [drop addIndex:index];
+            decision == YTNextContentBlockedDuration || decision == YTNextContentBlockedTitle ||
+            decision == YTNextContentOutsideAllowlist) [drop addIndex:index];
     }];
     if (drop.count == 0) return sections;
     if (removed != NULL) *removed = drop.count;
@@ -263,8 +273,10 @@ static BOOL IsDurationLimit(id value) {
 }
 
 - (YTNextContentDecision)decisionForTitle:(NSString *)title channel:(NSString *)channel durationSeconds:(NSUInteger)duration {
-    YTNextContentDecision decision = [_profile decisionForChannel:YTNextChannelIdentifier(channel)
-        title:_wholeWordMatcher != nil || title.length > 4096 ? nil : title];
+    NSString *channelID = YTNextChannelIdentifier(channel);
+    NSString *boundedTitle = title.length <= 4096 ? title : nil;
+    YTNextContentDecision decision = [_globalRules decisionForChannel:channelID
+        title:_wholeWordMatcher != nil ? nil : boundedTitle];
     if (decision != YTNextContentShow) return decision;
     if (_wholeWordMatcher != nil && title.length != 0 && title.length <= 4096) {
         NSString *normalized = title.precomposedStringWithCanonicalMapping;
@@ -275,7 +287,10 @@ static BOOL IsDurationLimit(id value) {
         (duration < _minimumDuration || (_maximumDuration != 0 && duration > _maximumDuration))) {
         return YTNextContentBlockedDuration;
     }
-    return YTNextContentShow;
+    if (_viewingProfile == nil) return YTNextContentShow;
+    decision = [_viewingProfile decisionForChannel:channelID title:boundedTitle];
+    // A renderer without canonical channel metadata cannot be excluded by an allowlist.
+    return channelID == nil && decision == YTNextContentOutsideAllowlist ? YTNextContentShow : decision;
 }
 
 @end
@@ -283,6 +298,14 @@ static BOOL IsDurationLimit(id value) {
 NSDictionary *YTNextHomeFilterConfiguration(void) {
     id value = [NSUserDefaults.standardUserDefaults objectForKey:YTNextHomeFiltersKey];
     return [value isKindOfClass:NSDictionary.class] ? value : @{};
+}
+
+YTNextViewingProfile *YTNextHomeFilterProfile(NSDictionary *configuration) {
+    id enabled = configuration[@"useProfileRules"];
+    if (![enabled isKindOfClass:NSNumber.class] ||
+        CFGetTypeID((__bridge CFTypeRef)enabled) != CFBooleanGetTypeID() || ![enabled boolValue]) return nil;
+    YTNextViewingProfile *profile = YTNextViewingProfileStore.sharedStore.activeProfile;
+    return profile.hasContentRules ? profile : nil;
 }
 
 BOOL YTNextValidateHomeFilters(NSDictionary *configuration, NSError **error) {
@@ -340,24 +363,29 @@ NSArray *YTNextApplyHomeFilters(id receiver, NSArray *sections) {
     id maximum = configuration[@"maximumDuration"];
     BOOL durationRules = (IsDurationLimit(minimum) && [minimum unsignedIntegerValue] > 0) ||
         (IsDurationLimit(maximum) && [maximum unsignedIntegerValue] > 0);
-    if ((![channels isKindOfClass:NSArray.class] || [channels count] == 0) &&
-        (![phrases isKindOfClass:NSArray.class] || [phrases count] == 0) && !durationRules) return sections;
     NSString *browse = CurrentHomeBrowseID(receiver);
     if (![browse isEqual:@"FEwhat_to_watch"]) return sections;
+    YTNextViewingProfile *profile = YTNextHomeFilterProfile(configuration);
+    if (profile == nil && (![channels isKindOfClass:NSArray.class] || [channels count] == 0) &&
+        (![phrases isKindOfClass:NSArray.class] || [phrases count] == 0) && !durationRules) return sections;
     static NSDictionary *previous;
+    static YTNextViewingProfile *previousProfile;
     static YTNextHomeFilterPolicy *cached;
     YTNextHomeFilterPolicy *policy;
     @synchronized (YTNextHomeFilterPolicy.class) {
-        if (![previous isEqual:configuration]) {
+        if (![previous isEqual:configuration] || previousProfile != profile) {
             previous = [configuration copy];
-            cached = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:configuration error:nil];
+            previousProfile = profile;
+            cached = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:configuration
+                viewingProfile:profile error:nil];
         }
         policy = cached;
     }
     if (policy == nil) return sections;
     NSUInteger removed = 0;
     NSArray *results = [policy filterSections:sections browseID:browse removed:&removed];
-    if (![configuration isEqual:YTNextHomeFilterConfiguration()]) return sections;
+    if (![configuration isEqual:YTNextHomeFilterConfiguration()] ||
+        profile != YTNextHomeFilterProfile(configuration)) return sections;
     @synchronized (YTNextHomeFilterPolicy.class) {
         if (revealUntil > NSProcessInfo.processInfo.systemUptime) return sections;
         lastCount = removed;

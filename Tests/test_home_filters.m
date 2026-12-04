@@ -76,6 +76,31 @@ int main(void) {
         assert([durationPolicy decisionForTitle:nil channel:nil durationSeconds:601] == YTNextContentBlockedDuration);
         assert([durationPolicy decisionForTitle:nil channel:nil durationSeconds:60] == YTNextContentShow);
         assert((!YTNextValidateHomeFilters(@{@"minimumDuration": @300, @"maximumDuration": @60}, nil)));
+        NSString *profileAllowed = @"UCABCDEFGHIJKLMNOPQRSTUV";
+        NSString *globalException = @"UC0000000000000000000000";
+        NSDictionary *profileRecord = @{@"schema": @1, @"id": @"05BCA33C-F2AD-4A8F-9F02-DFF56B17037D",
+            @"name": @"Owned fixture", @"rules": @{@"allowlistOnly": @YES, @"allowedChannels": @[profileAllowed],
+                @"blockedChannels": @[blocked], @"blockedTitles": @[@"Exact Title"], @"keywords": @[@"keyword"]}};
+        NSData *profileData = [NSJSONSerialization dataWithJSONObject:profileRecord options:0 error:nil];
+        YTNextViewingProfile *profile = [YTNextViewingProfile profileWithJSON:profileData error:nil];
+        assert(profile.hasContentRules);
+        YTNextHomeFilterPolicy *profilePolicy = [[YTNextHomeFilterPolicy alloc]
+            initWithConfiguration:@{@"useProfileRules": @YES, @"phrases": @[@"global phrase"],
+                @"allowedChannels": @[globalException]} viewingProfile:profile error:nil];
+        assert([profilePolicy decisionForTitle:@"global phrase" channel:profileAllowed] == YTNextContentBlockedKeyword);
+        assert([profilePolicy decisionForTitle:@"global phrase" channel:globalException] == YTNextContentAllowlistedChannel);
+        assert([profilePolicy decisionForTitle:@"Regular title" channel:blocked] == YTNextContentBlockedChannel);
+        assert([profilePolicy decisionForTitle:@"Regular title" channel:profileAllowed] == YTNextContentAllowlistedChannel);
+        assert([profilePolicy decisionForTitle:@"Regular title" channel:@"UC1111111111111111111111"] == YTNextContentOutsideAllowlist);
+        assert([profilePolicy decisionForTitle:@"Regular title" channel:nil] == YTNextContentShow);
+        NSArray *profileCards = @[Video(@"Outside", @"UC1111111111111111111111"), Video(@"Unknown", nil)];
+        NSUInteger profileRemoved = 0;
+        assert([profilePolicy filterSections:profileCards browseID:@"FEwhat_to_watch" removed:&profileRemoved].count == 1);
+        assert(profileRemoved == 1);
+        YTNextHomeFilterPolicy *optedOut = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:@{}
+            viewingProfile:profile error:nil];
+        assert([optedOut decisionForTitle:@"Regular title" channel:blocked] == YTNextContentShow);
+        assert(!YTNextValidateHomeFilters(@{@"useProfileRules": @1}, nil));
         assert(!YTNextHomeFiltersTemporarilyRevealed());
         YTNextSetHomeFiltersTemporarilyRevealed(YES);
         assert(YTNextHomeFiltersTemporarilyRevealed());

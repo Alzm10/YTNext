@@ -1497,3 +1497,8 @@ Licensed under CC BY-NC-SA 4.0.";
 "This chapter is no longer available." = "This chapter is no longer available.";
 "Previous Frame" = "Previous Frame";
 "Next Frame" = "Next Frame";
+
+"Use Active Profile Rules" = "Use Active Profile Rules";
+"Apply imported profile rules after global Home rules." = "Apply imported profile rules after global Home rules.";
+"Hidden by the profile channel allowlist." = "Hidden by the profile channel allowlist.";
+"Hidden by a profile title rule." = "Hidden by a profile title rule.";

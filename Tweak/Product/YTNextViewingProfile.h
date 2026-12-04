@@ -14,6 +14,7 @@ typedef NS_ENUM(NSInteger, YTNextContentDecision) {
 
 @interface YTNextViewingProfile : NSObject
 @property (nonatomic, readonly) NSUUID *identifier;
+@property (nonatomic, readonly) BOOL hasContentRules;
 @property (nonatomic, readonly, copy) NSString *name;
 @property (nonatomic, readonly, copy) NSDictionary<NSString *, NSNumber *> *playback;
 
