@@ -14,6 +14,7 @@
 - Deterministic Study Cards and caption evidence search with source timestamps and note saving.
 - Shared local sleep timer across audio and video views, including an end-of-chapter option for compatible media.
 - Subtitle Studio for local sidecar captions, with preview, reset and bounded asynchronous loading.
+- Local Gesture Studio with configurable double tap, triple tap, long press, seek intervals and swipe sensitivity.
 - Minimum and maximum duration rules, opt-in rules for the active viewing profile, and previews for supported Home items.
 - Versioned Library Backup through Apple Files, with integrity checks, previews and selection of sections to merge.
 - Consolidated privacy controls and a source artifact check.

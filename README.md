@@ -4,7 +4,7 @@
 
 Watch smarter. Learn more. Make it yours.
 
-The 2.0 development branch adds viewing profiles, sleep timer options, Home rule previews, local Study Excerpts, a Personal Library and deeper startup diagnostics. The owner-reported working installation is 1.0 RC1. The 2.0 branch is source-only while installation and device acceptance remain open. [Progress](docs/YTNEXT_2_0_PROGRESS.md) · [Validation](docs/YTNEXT_2_0_VALIDATION.md)
+The 2.0 development branch adds a native Control Center, viewing profiles, local Gesture and Subtitle Studios, shared sleep timers, caption study tools, a searchable Personal Library and deeper startup diagnostics. Start from the YTNext gear, then open Player Studio for local controls, Intelligence for study tools, or Personal Library for your saved media and notes. The owner-reported working installation is 1.0 RC1. The 2.0 branch is source-only while installation and device acceptance remain open. [Progress](docs/YTNEXT_2_0_PROGRESS.md) · [Validation](docs/YTNEXT_2_0_VALIDATION.md)
 
 <img src="Resources/YTKACE.bundle/YTNextMark.png" width="96" alt="YTNext logo">
 

@@ -6,7 +6,7 @@ The planned test target is YouTube for iOS 21.47.6 with SideStore bundle ID `org
 
 | Environment | Source evidence | YTNext verification |
 | --- | --- | --- |
-| arm64 iOS 15.0+ | Deployment target of the inherited enhancement dylib | Native source build pending |
+| arm64 iOS 15.0+ | Enhancement dylib deployment target | Source compile, link and pinned Theos checks passed. Host runtime coverage requires a device. |
 | YouTube 21.33.6 / iOS 16+ | Upstream documented comparison target | Pending, authorized host required |
 | YouTube 21.47.6 / iOS 17+ | Upstream documented comparison target | Pending, authorized host required |
 | iPhone 17 Pro Max / iOS 27.2.1 | Owner's first physical target | Physical device pending |

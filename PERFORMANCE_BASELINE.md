@@ -12,7 +12,7 @@ The comparison baseline is YTNext 1.0 RC1 source `65f8ecf`, built for YouTube fo
 
 System Health exposes a monotonic startup work duration and per-managed-module initialization time. Instruments Points of Interest can show the `org.ytnext` `Startup` signpost named “Enhancement startup”. Its interval can include interrupted restore recovery when applicable. Compare these launches separately from ordinary starts. A lifecycle checkpoint is required to mark an ordinary launch complete.
 
-Existing RC1 evidence includes owned fixtures for one artwork read per 100 same-item refreshes and one settings index build per 100 queries. Neither measures on-device UI or battery. The 2.0 timer avoids tick-count drift, and local study excerpts run on a serial queue with bounded work. Device improvements against the targets remain unmeasured.
+Existing RC1 evidence includes owned fixtures for one artwork read per 100 same-item refreshes and one settings index build per 100 queries. Neither measures on-device UI or battery. The 2.0 timer avoids tick-count drift, and local study excerpts run on a serial queue with bounded work. Caption evidence ranking and bounded sidecar reads also run off the main thread. Audio and video share one local sleep scheduler and use existing UI playback refreshes to display remaining time. Device improvements against the targets remain unmeasured.
 
 ## Owned bookmark index experiment
 
