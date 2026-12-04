@@ -900,8 +900,8 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
 
 @end
 
-void YTKACEInstallTranscriptHooks(void) {
-    YTKACERegisterOverlayConfigurator(@"transcript",
+BOOL YTKACEInstallTranscriptHooks(void) {
+    return YTKACERegisterOverlayConfigurator(@"transcript",
         ^(UIView *overlay, UIStackView *stack) {
         YTKACETranscriptCoordinator *coordinator =
             YTKACETranscriptCoordinator.sharedCoordinator;

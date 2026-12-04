@@ -230,9 +230,9 @@ static UIViewController *BookmarkPresenter(UIWindow *window) {
 
 @end
 
-void YTNextInstallVideoBookmarks(void) {
+BOOL YTNextInstallVideoBookmarks(void) {
     static char association;
-    YTKACERegisterOverlayConfigurator(@"bookmarks", ^(UIView *overlay, UIStackView *stack) {
+    return YTKACERegisterOverlayConfigurator(@"bookmarks", ^(UIView *overlay, UIStackView *stack) {
         BOOL enabled = YTKACEFeatureEnabled(YTNextVideoBookmarksKey);
         YTNextBookmarkButton *target = objc_getAssociatedObject(overlay, &association);
         if (!enabled && target == nil) return;

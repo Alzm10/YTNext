@@ -1649,3 +1649,7 @@ Licensed under CC BY-NC-SA 4.0.";
 "The merged organization record exceeds the library limit." = "The merged organization record exceeds the library limit.";
 "Restore failed. The original library was recovered." = "Restore failed. The original library was recovered.";
 "Restore failed. Keep the recovery snapshot and reopen the app." = "Restore failed. Keep the recovery snapshot and reopen the app.";
+
+"Registered · runtime checks pending" = "Registered · runtime checks pending";
+"Installer invoked · setup unconfirmed" = "Installer invoked · setup unconfirmed";
+"Native Share" = "Native Share";

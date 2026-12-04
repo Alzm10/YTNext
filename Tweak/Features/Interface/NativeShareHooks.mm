@@ -300,8 +300,8 @@ static void YTKACEShowShareSheet(id receiver, SEL selector,
     YTKACEPresentNativeShare(URL, nil);
 }
 
-void YTKACEInstallNativeShareHooks(void) {
-    YTKACEInstallInstanceHook(
+BOOL YTKACEInstallNativeShareHooks(void) {
+    BOOL menu = YTKACEInstallInstanceHook(
         @"ELMPBShowActionSheetCommand",
         @"executeWithCommandContext:handler:",
         (IMP)YTKACEShowShareSheet,
@@ -311,8 +311,9 @@ void YTKACEInstallNativeShareHooks(void) {
         NSClassFromString(@"YTShareEntityEndpointCommandHandlerImpl") != Nil
             ? @"YTShareEntityEndpointCommandHandlerImpl"
             : @"YTShareEntityEndpointCommandHandler";
-    YTKACEInstallInstanceHook(shareHandler,
+    BOOL entity = YTKACEInstallInstanceHook(shareHandler,
                               @"executeWithCommand:entry:fromView:sender:",
                               (IMP)YTKACEShareEntityExecute,
                               &OriginalShareEntityExecute);
+    return menu || entity;
 }

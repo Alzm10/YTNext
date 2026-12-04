@@ -49,7 +49,7 @@ void YTKACEFullscreenVideoActivated(id player);
 BOOL YTKACEQueueVideoIsLive(NSString * _Nullable videoID, id _Nullable player);
 void YTKACEInstallCaptionHooks(void);
 void YTKACEInstallAirPlayCaptionHooks(void);
-void YTKACEInstallTranscriptHooks(void);
+BOOL YTKACEInstallTranscriptHooks(void);
 
 NSArray *_Nullable YTKACECaptionTracksForResponse(id playerResponse);
 NSArray<NSDictionary *> *_Nullable YTKACECaptionChoicesForResponse(id playerResponse);
@@ -65,7 +65,7 @@ void YTKACECaptionsSnapshot(id player);
 void YTKACECaptionsRestore(id player);
 void YTKACEApplyPreferredCaptionLanguage(id player);
 NSInteger YTKACECaptionsMode(void);
-void YTKACEInstallSleepTimerHooks(void);
+BOOL YTKACEInstallSleepTimerHooks(void);
 void YTKACEInstallDoubleTapHooks(void);
 void YTKACEInstallVideoZoomHooks(void);
 void YTKACEPauseYouTubePlayer(void);
@@ -134,7 +134,7 @@ void YTKACEHideProductSubtree(UIView *view);
 BOOL YTKACEProductOverlayMatches(id overlay);
 NSAttributedString * _Nullable YTKACESubtitleWithoutProductCount(id _Nullable node,
     NSAttributedString * _Nullable text);
-void YTKACEInstallNativeShareHooks(void);
+BOOL YTKACEInstallNativeShareHooks(void);
 void YTKACEReturnDislikeConsiderView(UIView *view);
 NSAttributedString *YTKACEDislikeMetaText(id node, NSAttributedString *value);
 void YTKACEInstallReturnDislikeHooks(void);

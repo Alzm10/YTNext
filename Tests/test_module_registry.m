@@ -128,6 +128,25 @@ static void testCapabilities(NSUserDefaults *defaults) {
     assert([registry initializeModule:@"available"] == YTNextModuleEnabled);
 }
 
+static void testDeferredRuntime(NSUserDefaults *defaults) {
+    YTNextModuleRegistry *registry = [[YTNextModuleRegistry alloc] initWithDefaults:defaults safeMode:NO];
+    YTNextModule *deferred = module(@"overlay", ^BOOL{ return YES; });
+    deferred.registrationOnly = YES;
+    deferred.deferredCapabilities = @[@"active-overlay"];
+    assert([registry registerModule:deferred]);
+    assert([registry initializeModule:@"overlay"] == YTNextModuleRegisteredRuntimePending);
+    NSDictionary *result = [registry snapshot][@"overlay"];
+    assert([result[@"installerInvoked"] boolValue] && [result[@"setupConfirmed"] boolValue]);
+    YTNextModule *follower = module(@"follower", ^BOOL{ assert(NO); return NO; });
+    follower.dependencies = @[@"overlay"];
+    assert([registry registerModule:follower]);
+    assert([registry initializeModule:@"follower"] == YTNextModuleDependencyUnavailable);
+    YTNextModule *conflict = module(@"conflict", ^BOOL{ assert(NO); return NO; });
+    conflict.conflicts = @[@"overlay"];
+    assert([registry registerModule:conflict]);
+    assert([registry initializeModule:@"conflict"] == YTNextModuleConflict);
+}
+
 static void testSafeMode(NSUserDefaults *defaults) {
     YTNextModuleRegistry *safe = [[YTNextModuleRegistry alloc] initWithDefaults:defaults safeMode:YES];
     YTNextModule *recovery = module(@"recovery", ^BOOL{ return YES; });
@@ -146,6 +165,7 @@ int main(void) {
         testRegistry(defaults);
         testCapabilities(defaults);
         testSafeMode(defaults);
+        testDeferredRuntime(defaults);
         [defaults removePersistentDomainForName:suite];
         puts("Runtime compatibility and module registry fixtures passed");
     }

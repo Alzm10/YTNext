@@ -64,6 +64,7 @@
     copy.preferenceKey = self.preferenceKey;
     copy.safeModeAllowed = self.safeModeAllowed;
     copy.experimental = self.experimental;
+    copy.registrationOnly = self.registrationOnly;
     copy.minimumOS = self.minimumOS;
     copy.compatible = self.compatible;
     return copy;
@@ -110,7 +111,8 @@
 
 - (nullable NSString *)enabledConflictForModule:(YTNextModule *)module {
     for (NSString *identifier in [_results.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
-        if ([_results[identifier][@"status"] unsignedIntegerValue] != YTNextModuleEnabled) continue;
+        NSUInteger status = [_results[identifier][@"status"] unsignedIntegerValue];
+        if (status != YTNextModuleEnabled && status != YTNextModuleRegisteredRuntimePending) continue;
         if ([module.conflicts containsObject:identifier] ||
             [_modules[identifier].conflicts containsObject:module.identifier]) return identifier;
     }
@@ -157,6 +159,7 @@
         }
         NSTimeInterval started = NSProcessInfo.processInfo.systemUptime;
         [self setStatus:YTNextModuleInitializing module:module fault:nil];
+        BOOL invoked = NO;
         @try {
             NSOperatingSystemVersion minimum = module.minimumOS;
             if (minimum.majorVersion > 0 && ![NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:minimum]) {
@@ -197,13 +200,24 @@
             }
             // Time each installer separately from its dependencies.
             started = NSProcessInfo.processInfo.systemUptime;
+            invoked = YES;
             BOOL initialized = module.initialize();
-            return [self finishModule:module
-                status:initialized ? YTNextModuleEnabled : YTNextModuleInitializationFailed
-                fault:initialized ? nil : @"installer-failed" detail:nil started:started];
+            YTNextModuleStatus outcome = initialized ? (module.registrationOnly ? YTNextModuleRegisteredRuntimePending
+                : YTNextModuleEnabled) : YTNextModuleInitializationFailed;
+            [self finishModule:module status:outcome fault:initialized ? nil : @"installer-failed" detail:nil started:started];
+            NSMutableDictionary *result = [_results[identifier] mutableCopy];
+            result[@"installerInvoked"] = @YES;
+            result[@"setupConfirmed"] = @(initialized);
+            _results[identifier] = [result copy];
+            return outcome;
         } @catch (__unused NSException *exception) {
-            return [self finishModule:module status:YTNextModuleInitializationFailed
+            [self finishModule:module status:YTNextModuleInitializationFailed
                 fault:@"exception" detail:nil started:started];
+            NSMutableDictionary *result = [_results[identifier] mutableCopy];
+            result[@"installerInvoked"] = @(invoked);
+            result[@"setupConfirmed"] = @NO;
+            _results[identifier] = [result copy];
+            return YTNextModuleInitializationFailed;
         }
     }
 }
@@ -288,6 +302,7 @@ NSString *YTNextModuleStatusLabel(YTNextModuleStatus status) {
         case YTNextModuleDependencyUnavailable: return @"Dependency unavailable";
         case YTNextModuleConflict: return @"Conflict";
         case YTNextModuleInitializationFailed: return @"Initialization failed";
+        case YTNextModuleRegisteredRuntimePending: return @"Registered · runtime checks pending";
     }
     return @"Unknown";
 }

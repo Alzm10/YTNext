@@ -1421,10 +1421,10 @@ static void YTKACEControlsOverlayLayout(UIView *receiver, SEL selector) {
     YTKACEDuoDeskControlsLayout(receiver);
 }
 
-void YTKACERegisterOverlayConfigurator(NSString *identifier,
+BOOL YTKACERegisterOverlayConfigurator(NSString *identifier,
                                        YTKACEOverlayConfigurator configurator) {
     if (identifier.length == 0 || configurator == nil) {
-        return;
+        return NO;
     }
 
     static dispatch_once_t onceToken;
@@ -1435,7 +1435,7 @@ void YTKACERegisterOverlayConfigurator(NSString *identifier,
     @synchronized (YTKACEOverlayConfigurators) {
         for (NSDictionary *entry in YTKACEOverlayConfigurators) {
             if ([entry[@"identifier"] isEqualToString:identifier]) {
-                return;
+                return YES;
             }
         }
         [YTKACEOverlayConfigurators addObject:@{
@@ -1468,6 +1468,7 @@ void YTKACERegisterOverlayConfigurator(NSString *identifier,
                               @"setHidden:",
                               (IMP)YTKACEControlsSetHidden,
                               &OriginalControlsSetHidden);
+    return YES;
 }
 
 static UIViewController *YTKACESheetPresenter(UIView *sourceView) {

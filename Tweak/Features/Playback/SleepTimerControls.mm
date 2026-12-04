@@ -401,7 +401,7 @@ static id YTKACESleepStatusText(id receiver, SEL selector) {
         : ((id (*)(id, SEL))OriginalSleepStatusText)(receiver, selector);
 }
 
-void YTKACEInstallSleepTimerHooks(void) {
+BOOL YTKACEInstallSleepTimerHooks(void) {
     NSString *boolTypes = [NSString stringWithFormat:@"%s@:", @encode(BOOL)];
     if (YTNextMethodMatches(@"YTSlimStatusBarControllerImpl", @"shouldShowSleepTimerActiveStatus",
             NO, boolTypes.UTF8String)) YTKACEInstallInstanceHook(@"YTSlimStatusBarControllerImpl",
@@ -418,7 +418,7 @@ void YTKACEInstallSleepTimerHooks(void) {
                               @"layoutSubviews",
                               (IMP)YTKACESubtitledRowLayout,
                               &OriginalSubtitledLayout);
-    YTKACERegisterOverlayConfigurator(@"sleeptimer",
+    return YTKACERegisterOverlayConfigurator(@"sleeptimer",
         ^(UIView *overlay, UIStackView *stack) {
         YTKACESleepTimerCoordinator *coordinator =
             YTKACESleepTimerCoordinator.sharedCoordinator;

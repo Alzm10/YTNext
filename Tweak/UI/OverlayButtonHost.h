@@ -4,7 +4,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 typedef void (^YTKACEOverlayConfigurator)(UIView *overlay, UIStackView *stack);
 
-FOUNDATION_EXPORT void YTKACERegisterOverlayConfigurator(
+FOUNDATION_EXPORT BOOL YTKACERegisterOverlayConfigurator(
     NSString *identifier,
     YTKACEOverlayConfigurator configurator
 );

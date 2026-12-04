@@ -30,6 +30,7 @@ static NSString *const YTNextHapticsModuleID = @"interface.haptics";
 static NSString *const YTNextTranscriptModuleID = @"player.transcript";
 static NSString *const YTNextBookmarksModuleID = @"player.bookmarks";
 static NSString *const YTNextSleepTimerModuleID = @"player.sleep-timer";
+static NSString *const YTNextNativeShareModuleID = @"interface.native-share";
 
 static YTNextMethodRequirement *YTNextHookRequirement(NSString *className, NSString *selector,
                                                      NSString *types) {
@@ -68,27 +69,42 @@ static YTNextModuleRegistry *YTNextRegisterStartupModules(BOOL safeMode) {
     };
     [registry registerModule:oled];
     YTNextModule *transcript = [[YTNextModule alloc] initWithIdentifier:YTNextTranscriptModuleID
-        initialize:^{ YTKACEInstallTranscriptHooks(); return YES; }];
+        initialize:^{ return YTKACEInstallTranscriptHooks(); }];
+    transcript.registrationOnly = YES;
     transcript.displayName = @"Transcript";
     transcript.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
     transcript.preferenceKey = @"YTKACE.Preference.Module.TranscriptEnabled";
     transcript.deferredCapabilities = @[@"active-video", @"caption-track", @"timestamp-seek"];
     [registry registerModule:transcript];
     YTNextModule *bookmarks = [[YTNextModule alloc] initWithIdentifier:YTNextBookmarksModuleID
-        initialize:^{ YTNextInstallVideoBookmarks(); return YES; }];
+        initialize:^{ return YTNextInstallVideoBookmarks(); }];
+    bookmarks.registrationOnly = YES;
     bookmarks.displayName = @"Timestamp Bookmarks";
     bookmarks.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
     bookmarks.preferenceKey = @"YTKACE.Preference.Module.BookmarksEnabled";
     bookmarks.deferredCapabilities = @[@"active-video", @"playback-position", @"timestamp-seek"];
     [registry registerModule:bookmarks];
     YTNextModule *sleepTimer = [[YTNextModule alloc] initWithIdentifier:YTNextSleepTimerModuleID
-        initialize:^{ YTKACEInstallSleepTimerHooks(); return YES; }];
+        initialize:^{ return YTKACEInstallSleepTimerHooks(); }];
+    sleepTimer.registrationOnly = YES;
     sleepTimer.displayName = @"Sleep Timer";
     sleepTimer.version = @"2";
     sleepTimer.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
     sleepTimer.preferenceKey = @"YTKACE.Preference.Module.SleepTimerEnabled";
     sleepTimer.deferredCapabilities = @[@"overlay", @"active-video", @"timeline", @"pause-playback"];
     [registry registerModule:sleepTimer];
+    YTNextModule *nativeShare = [[YTNextModule alloc] initWithIdentifier:YTNextNativeShareModuleID
+        initialize:^{ return YTKACEInstallNativeShareHooks(); }];
+    nativeShare.displayName = @"Native Share";
+    nativeShare.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
+    nativeShare.preferenceKey = @"YTKACE.Preference.Module.NativeShareEnabled";
+    nativeShare.deferredCapabilities = @[@"share-sheet-presentation"];
+    nativeShare.compatible = ^BOOL {
+        return NSClassFromString(@"ELMPBShowActionSheetCommand") != Nil ||
+            NSClassFromString(@"YTShareEntityEndpointCommandHandlerImpl") != Nil ||
+            NSClassFromString(@"YTShareEntityEndpointCommandHandler") != Nil;
+    };
+    [registry registerModule:nativeShare];
     return registry;
 }
 
@@ -150,7 +166,7 @@ static void YTKACEInstallModules(YTNextModuleRegistry *registry) {
     YTKACEInstallCopyCommentHooks();
     YTKACEInstallProfilePictureHooks();
     YTKACEInstallPostImageSaverHooks();
-    YTKACEInstallNativeShareHooks();
+    [registry initializeModule:YTNextNativeShareModuleID];
     YTKACEInstallReturnDislikeHooks();
     [registry initializeModule:YTNextRecoveryModuleID];
     YTKACEInstallNativeSettingsHooks();
@@ -163,7 +179,7 @@ static void YTNextCompleteStartup(void) {
     if (safeMode) {
         [registry initializeModule:YTNextRecoveryModuleID];
         for (NSString *identifier in @[YTNextHapticsModuleID, YTNextOLEDModuleID,
-            YTNextTranscriptModuleID, YTNextBookmarksModuleID, YTNextSleepTimerModuleID]) {
+            YTNextTranscriptModuleID, YTNextBookmarksModuleID, YTNextSleepTimerModuleID, YTNextNativeShareModuleID]) {
             [registry initializeModule:identifier];
         }
     } else {

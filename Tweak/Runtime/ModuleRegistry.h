@@ -12,6 +12,7 @@ typedef NS_ENUM(NSUInteger, YTNextModuleStatus) {
     YTNextModuleDependencyUnavailable,
     YTNextModuleConflict,
     YTNextModuleInitializationFailed,
+    YTNextModuleRegisteredRuntimePending,
 };
 
 @interface YTNextMethodRequirement : NSObject
@@ -32,6 +33,8 @@ typedef NS_ENUM(NSUInteger, YTNextModuleStatus) {
 @property (nonatomic, copy, nullable) NSString *preferenceKey;
 @property (nonatomic) BOOL safeModeAllowed;
 @property (nonatomic) BOOL experimental;
+// A successful installer registers work whose host readiness can only be checked at runtime.
+@property (nonatomic) BOOL registrationOnly;
 @property (nonatomic) NSOperatingSystemVersion minimumOS;
 @property (nonatomic, copy, nullable) BOOL (^compatible)(void);
 

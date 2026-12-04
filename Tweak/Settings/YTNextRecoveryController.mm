@@ -28,6 +28,10 @@ static NSString *YTNextHostVersion(void) {
 static NSString *YTNextModuleDetail(NSDictionary *module, BOOL localized) {
     NSString *status = YTNextModuleStatusLabel((YTNextModuleStatus)[module[@"status"] unsignedIntegerValue]);
     NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithObject:localized ? YTKACELocalized(status) : status];
+    if ([module[@"installerInvoked"] boolValue] && ![module[@"setupConfirmed"] boolValue]) {
+        NSString *setup = @"Installer invoked · setup unconfirmed";
+        [parts addObject:localized ? YTKACELocalized(setup) : setup];
+    }
     NSNumber *duration = module[@"durationMilliseconds"];
     if (duration != nil) [parts addObject:[NSString stringWithFormat:@"%.2f ms", duration.doubleValue]];
     // Export only registry-owned identifiers and fault codes. Exception text can contain private data.
