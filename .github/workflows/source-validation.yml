@@ -113,7 +113,24 @@ jobs:
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:
           DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
-        run: python3 -m unittest discover -s Tests -p test_package_local_beta.py -v
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/feature/ytnext-2.0 ]]; then
+            export YTNEXT_OWNED_FIXTURE_DIR="$RUNNER_TEMP/ytnext-owned-fixture"
+          fi
+          python3 -m unittest discover -s Tests -p test_package_local_beta.py -v
+      - name: Retain the generated owned fixture binaries
+        if: ${{ success() && matrix.revision == 'candidate' && github.event_name == 'push' && github.ref == 'refs/heads/feature/ytnext-2.0' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ytnext-owned-link-fixture
+          path: ${{ runner.temp }}/ytnext-owned-fixture
+          if-no-files-found: error
+          retention-days: 7
+      - name: Compile and link the optional Foundation Models bridge
+        if: ${{ matrix.revision == 'candidate' }}
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+        run: bash Scripts/verify-foundation-models-bridge.sh
       - name: Test backup validation with Foundation
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:

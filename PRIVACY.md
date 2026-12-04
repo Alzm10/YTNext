@@ -14,10 +14,15 @@ YTNext is a local-first project. It adds no mandatory account or developer telem
 | Inherited logs | The download log can contain contextual metadata and is separate from the redacted System Health report. Treat old log exports as sensitive. |
 | Safari extension | Reads the current supported page URL, keeps a bounded per-session list of recent redirects and opens supported links using the host's URL scheme. |
 
-Service terms and attribution are listed in [Third-Party Notices](THIRD_PARTY_NOTICES.md). Future AI providers must be opt-in, with clear disclosure and per-export consent, and API credentials in Keychain.
+Service terms and attribution are listed in [Third-Party Notices](THIRD_PARTY_NOTICES.md). AI processing requires a separate preview and an explicit confirmation for each remote request.
 
 System Health builds a shareable report on demand from a fixed set of fields. It includes versions, launch state, managed module outcomes, whether local capacity could be checked and selected privacy preference states. Precise free storage is displayed only in the local UI. The report omits account and viewing data, identifiers, private paths, raw logs and backup contents. Sharing requires the user to open the iOS share sheet. The launch-state record stays in app support and is excluded from backup. First-launch onboarding keeps Cast discovery off until the user requests it.
 
 ## 2.0 preview data
 
 Study Excerpts, Study Cards and Find Caption Evidence process only the caption track the user is already browsing. These tools run locally and create no network request. The caption browser can still request the selected track from its existing host endpoint. An excerpt is stored only if the user saves it to Bookmark Manager. That note follows existing bookmark storage, deletion and JSON export. Selective Library Backup also includes the notes and organization data that the user chooses to export through Files. Treat an exported backup as private. Viewing profiles are local settings and can be exported on request. Privacy Center exposes existing SponsorBlock, DeArrow and Return YouTube Dislike controls and opens the local backup and redacted diagnostics screens. This data inventory covers the enhancement.
+
+
+## Optional AI Intelligence
+
+OpenAI receives the approved caption excerpt and task at its Responses endpoint. The app does not add account, viewing history or media identifiers to the JSON. The key is typed into a secure field for each send and held for that request. The transport disables cookies, caches, redirects and stored URL credentials. OpenAI's handling and billing policies apply to confirmed requests. [Processing and consent](docs/TRANSCRIPT_PROCESSING.md)

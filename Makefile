@@ -150,7 +150,9 @@ YTKACE_FILES = \
 	Tweak/Settings/YTKACEButtonLayoutView.mm \
 	Tweak/Settings/YTKACEDownloadsController.mm
 
+YTNEXT_SOURCE_REVISION ?= unrecorded
 YTKACE_CFLAGS = -fobjc-arc -Wall -Wextra -Werror=return-type
+YTKACE_CFLAGS += -DYTNEXT_SOURCE_REVISION=\"$(YTNEXT_SOURCE_REVISION)\"
 YTKACE_CFLAGS += -DYTKACE_COMBINED_SABR=1
 YTKACE_CFLAGS += -DYTKACE_VERSION_STRING=\"$(shell awk '/^Version:/ {print $$2}' $(THEOS_PROJECT_DIR)/control)\"
 YTKACE_CFLAGS += -Wno-module-import-in-extern-c

@@ -1,6 +1,7 @@
 """Owned fixtures for the local beta packager."""
 import datetime
 import hashlib
+import os
 from pathlib import Path
 import plistlib
 import shutil
@@ -336,6 +337,26 @@ class BetaPackageTests(unittest.TestCase):
             path.relative_to(self.app): path.read_bytes()
             for path in self.app.rglob("*") if path.is_file()
         }, original_files)
+
+        # The optional artifact contains only generated fixture binaries and a provenance note.
+        # The temporary IPA, app assets, signatures and provisioning placeholders stay in the test.
+        artifact_dir = os.environ.get("YTNEXT_OWNED_FIXTURE_DIR")
+        if artifact_dir:
+            artifact = Path(artifact_dir)
+            artifact.mkdir(parents=True, exist_ok=False)
+            payloads = {"OwnedHost.macho": host, "OwnedEnhancement.dylib": reference,
+                        "OwnedSupport.dylib": exported_universal}
+            manifest = []
+            for name, file in payloads.items():
+                shutil.copyfile(file, artifact / name)
+                manifest.append(f"{hashlib.sha256((artifact / name).read_bytes()).hexdigest()}  {name}")
+            (artifact / "SHA256SUMS").write_text("\n".join(manifest) + "\n", encoding="utf-8")
+            (artifact / "README.txt").write_text(
+                "These iPhoneOS binaries come from a synthetic local-packaging fixture. "
+                "They are for inspection and linking tests. The package workflow verified the "
+                "owned application, extension, architecture, load command, and signing metadata.\n",
+                encoding="utf-8",
+            )
 
     @unittest.skipUnless(sys.platform == "darwin", "requires Apple signing and packaging tools")
     def test_native_owned_binary_integration_signing_and_archive(self):

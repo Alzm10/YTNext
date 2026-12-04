@@ -1,22 +1,20 @@
 # Transcript processing and provider consent
 
-The product model accepts text the user selects and an explicit summary or study-guide operation. It prepares a bounded payload containing only the selected text, the operation and the payload schema. A local processor can obtain the payload without network consent. A future remote adapter requires an explicit confirmation for the selected request and HTTPS endpoint. The receipt is held in memory, expires after five minutes and can be consumed once. Editing the selection or switching the provider or destination requires a fresh confirmation.
+The transcript browser has two study paths. Study Excerpts, Study Cards and Find Caption Evidence use local deterministic processing. AI Intelligence can send an explicitly approved excerpt to OpenAI and show model-generated summaries, questions, learning material and other task results.
 
-The provider chooser should show the destination and a preview of the text before the user confirms. Use a local option when eligible and keep remote processing off by default. A remote adapter must refuse redirects, bound response size and duration, and leave retry to a fresh user confirmation. Contract and response validation must run on owned samples before enabling a provider. Provider responses, request text and credentials are outside diagnostic exports.
+## OpenAI transport
 
-## Credential storage design
+- The preview shows the exact JSON excerpt, task, model and `https://api.openai.com/v1/responses`. It includes no host, video or account identifier added by the app. Each request uses a single-use confirmation.
+- The provider uses GPT-5 mini, a fixed HTTPS destination, structured output, no tools, and `store: false`. OpenAI API data handling and billing still apply.
+- The credential is entered into a secure field for each send, held for the request and kept out of persistent storage. This is an owner-controlled development preview with a user-supplied restricted key. Public deployment needs a separate credential and distribution review. OpenAI recommends a server boundary for deployed clients.
+- Each request covers at most 120 caption lines and about 24 KiB of cue data. The transport permits one in flight, up to 12 attempts per app process, a 45-second resource deadline, 1,800 output tokens and a 128 KiB response ceiling. Rate-limit responses trigger a cooldown. Retry requires another send.
+- A cited cue is resolved against the immutable source map. The UI displays its original timestamp and quote, and validates current-video identity at seek and save time. A valid cue reference still requires human judgment about whether the quote supports the claim.
+- Cancellation stops the local task. A request already received by the service may still be billed. Diagnostics and ordinary backups receive neither the credential nor the remote payload.
 
-- Use a Keychain generic-password item for each remote provider, scoped by the service `com.alzm10.ytnext.transcript-provider.v1` and the provider's UUID as the account. Store a persistent identifier and endpoint in ordinary settings. Store the token solely in the Keychain item's value.
-- Use `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` and keep synchronizable storage disabled. Read only the selected provider's exact item after confirmation. Delete the item when the user disconnects the provider.
-- Verify the app's authorized signing and its Keychain access entitlement before enabling writes. Request an access group only when supported by the approved deployment. Surface Keychain failures instead of saving credentials in preferences or a backup.
-- Build authorization headers only in the remote adapter and redact request and response details from failures. Keep credential data out of configurable URLs, JSON payloads, logs, diagnostics, backup and exports.
+[Responses API](https://platform.openai.com/docs/api-reference/responses/create) · [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) · [API key guidance](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety)
 
-This stage provides the payload and consent model and an owned offline fixture. Transport, the Keychain adapter, in-app confirmation and host transcript access require separate integration and device reviews.
+## Apple Foundation Models
 
-[Apple Keychain accessibility guidance](https://developer.apple.com/documentation/security/restricting-keychain-item-accessibility)
+The separate iOS 26 Swift bridge uses Apple’s on-device `SystemLanguageModel`, reports the eligibility and readiness states and produces source cue IDs through guided generation. It does not change the product’s Theos dependencies or minimum deployment target. The pinned Xcode workflow checks its arm64 link and Objective-C entry class. Runtime execution, suitable language support and packaging in the authorized host require hardware validation before integration.
 
-## YTNext 2.0 local excerpts and model feasibility
-
-With an opened caption track, Study Excerpts chooses a bounded set of original cues and times. It runs off the main thread, can be cancelled, and has no provider transport. One explicitly saved excerpt becomes an ordinary timestamp bookmark note, with duplicate protection and the existing backup format.
-
-Apple documents a local `SystemLanguageModel` with runtime availability and locale checks. The on-device model path needs a Swift bridge qualified in both the pinned build and the authorized SideStore host. Test model presence on eligible hardware, bound the input against the supported context, and use structured output with application-side validation of every cue reference. Validate model and ABI availability before enabling a generative feature. The extractive path is available on the lower deployment target. [Apple developer documentation](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel)
+[Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel) · [Guided generation](https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation)

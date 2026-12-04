@@ -48,7 +48,7 @@ else
 fi
 if ! make -C "$source" -j4 all THEOS="$toolchain" TARGET=iphone:clang:26.5:15.0 \
     THEOS_PLATFORM_SDK_ROOT="$DEVELOPER_DIR" SYSROOT="$sdk" ISYSROOT="$sdk" \
-    TARGET_CODESIGN= messages=yes; then
+    TARGET_CODESIGN= YTNEXT_SOURCE_REVISION="$(git -C "$ROOT" rev-parse HEAD)" messages=yes; then
     echo "Theos make all failed. Inspect compiler and linker commands above." >&2
     exit 1
 fi

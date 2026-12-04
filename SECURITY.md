@@ -18,3 +18,8 @@ The 8.1.2 archive review identifies linked, potentially reachable local media co
 - Study excerpts are verbatim strings chosen from the selected caption track. Their original times must pass numeric and range checks. The text can be displayed or saved locally by user action. It receives no credentials or authority to invoke application behavior.
 - The source workflow checks tracked paths and Mach-O headers for private packages, signing files and unexpected binaries. Four FFmpeg archives are permitted and covered by the component lock. The existing tracked-source secret and advisory checks continue.
 - Storage and compatibility gates still include hardware playback and FFmpeg applicability, in-place SideStore identity and rollback, entitlement limits, and interrupted restore under low storage.
+
+
+The OpenAI transport uses a fixed HTTPS endpoint, explicit consent bound to the request, size and time limits, zero redirect following and allowlisted structured result fields. Caption text is untrusted. Generated output has no tools or app privileges, and every displayed citation must map to an original cue. The owner-controlled development integration uses transient restricted credentials. [Processing and consent](docs/TRANSCRIPT_PROCESSING.md)
+
+Joint library restore keeps a pre-write snapshot of the bookmark and organization records. It verifies both snapshots before interrupted-operation rollback and gates new mutations while recovery is pending. Library archives use SHA-256 for corruption detection. Authenticity and confidentiality require a different protection mechanism.
