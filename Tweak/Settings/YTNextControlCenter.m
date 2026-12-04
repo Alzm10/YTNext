@@ -245,7 +245,10 @@ static UIViewController *MakeIntelligenceCenter(void) {
         @{@"title": @"Local Transcript Tools", @"rows": @[
             PageRow(@"captions", @"Transcript Settings", @"Enable the transcript control. Open a caption track and choose Study Excerpts or Study Cards.", @"text.bubble"),
             CenterRow(@"Personal Library", @"Find notes and study cards you saved from transcripts.", @"books.vertical",
-                ^(UIViewController *source) { OpenCenterPage(source, YTNextMakePersonalLibrary()); })
+
+                ^(UIViewController *source) { OpenCenterPage(source, YTNextMakePersonalLibrary()); }),
+            CenterRow(@"Saved Study", @"Read and search saved transcripts and AI insights.", @"text.book.closed",
+                ^(UIViewController *source) { OpenCenterPage(source, YTNextMakeStudyLibrary()); })
         ]}
     ];
     return page;

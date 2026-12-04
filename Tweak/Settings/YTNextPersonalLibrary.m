@@ -2,6 +2,7 @@
 #import "YTNextControlCenter.h"
 #import "YTKACESettingsPages.h"
 #import "../Product/YTNextLibraryCatalog.h"
+#import "../Product/YTNextStudyLibrary.h"
 #import "../Features/Downloads/YTKACEDownloadPlayerController.h"
 #import "../Features/Downloads/YTKACEAudioPlayerController.h"
 #import "../Runtime/Localization.h"
@@ -9,12 +10,45 @@
 #import "../UI/Notice.h"
 #include <limits.h>
 
+@interface YTNextSavedStudyReader : UITableViewController
+@property(nonatomic, copy) NSArray<NSDictionary *> *rows;
+@end
+
+@implementation YTNextSavedStudyReader
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 54;
+    [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"study-cue"];
+}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    (void)tableView; (void)section;
+    return (NSInteger)self.rows.count;
+}
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    NSDictionary *row = self.rows[(NSUInteger)path.row];
+    NSUInteger seconds = (NSUInteger)[row[@"start"] doubleValue];
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"study-cue" forIndexPath:path];
+    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
+    content.text = row[@"text"];
+    content.secondaryText = [NSString stringWithFormat:@"%lu:%02lu", (unsigned long)(seconds / 60),
+        (unsigned long)(seconds % 60)];
+    content.textProperties.numberOfLines = 0;
+    cell.contentConfiguration = content;
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    return cell;
+}
+@end
+
 @interface YTNextPersonalLibrary : UITableViewController <UISearchResultsUpdating>
 @property(nonatomic, strong) dispatch_queue_t worker;
 @property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *catalog;
 @property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *visible;
 @property(nonatomic, copy) NSDictionary *metadata;
 @property(nonatomic, copy) NSArray<NSDictionary *> *settingsMatches;
+@property(nonatomic, copy) NSArray<NSDictionary *> *studyRecords;
+@property(nonatomic, copy) NSArray<NSDictionary *> *visibleStudy;
+@property(nonatomic) BOOL studyOnly;
 @property(nonatomic, copy, nullable) NSString *collection;
 @property(nonatomic, strong, nullable) NSProgress *searchTask;
 @property(nonatomic) NSUInteger catalogRevision;
@@ -71,14 +105,18 @@
         NSArray *bookmarks = [YTNextLocalBookmarkStore() search:@"" mediaKey:nil error:&error];
         NSArray *catalog = YTNextBuildLibraryCatalog(downloads, bookmarks ?: @[], resume);
         NSDictionary *metadata = YTNextLibraryMetadataEntries(defaults);
+        NSError *studyError = nil;
+        NSArray *study = [YTNextLocalStudyLibrary() recordsWithError:&studyError];
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextPersonalLibrary *controller = weakSelf;
             if (controller == nil || controller.catalogRevision != revision) return;
             controller.catalog = catalog;
             controller.metadata = metadata ?: @{};
+            controller.studyRecords = study ?: @[];
             [controller updateMenu];
             [controller updateSearchResultsForSearchController:controller.navigationItem.searchController];
             if (error != nil) YTKACEShowNotice(YTKACELocalized(@"Bookmarks unavailable"));
+            else if (studyError != nil) YTKACEShowNotice(YTKACELocalized(@"Study Library unavailable."));
         });
     });
 }
@@ -93,14 +131,19 @@
         stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
     YTNextLibraryScope scope = self.scope;
     NSString *collection = self.collection;
+    NSArray *study = self.studyRecords ?: @[];
+    BOOL studyOnly = self.studyOnly;
+    BOOL searchStudy = studyOnly || (scope == YTNextLibraryAll && collection == nil);
     __weak YTNextPersonalLibrary *weakSelf = self;
     dispatch_async(self.worker, ^{
-        NSArray *matches = YTNextSearchLibraryCatalog(catalog, metadata, query, scope, collection, work);
+        NSArray *matches = studyOnly ? @[] : YTNextSearchLibraryCatalog(catalog, metadata, query, scope, collection, work);
+        NSArray *studyMatches = searchStudy ? YTNextFindStudyRecords(study, query, work) : @[];
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextPersonalLibrary *controller = weakSelf;
             if (controller == nil || controller.searchTask != work || work.isCancelled) return;
             controller.visible = matches;
-            controller.settingsMatches = scope == YTNextLibraryAll && collection == nil
+            controller.visibleStudy = studyMatches;
+            controller.settingsMatches = !studyOnly && scope == YTNextLibraryAll && collection == nil
                 ? YTNextControlCenterSearchRows(query) : @[];
             controller.searchTask = nil;
             [controller.tableView reloadData];
@@ -119,6 +162,7 @@
 
 - (void)setLibraryScope:(YTNextLibraryScope)scope collection:(NSString *)collection {
     self.scope = scope;
+    self.studyOnly = NO;
     self.collection = collection;
     [self updateMenu];
     [self updateSearchResultsForSearchController:self.navigationItem.searchController];
@@ -155,10 +199,20 @@
     [titles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, __unused BOOL *stop) {
         UIAction *action = [UIAction actionWithTitle:YTKACELocalized(title) image:nil identifier:nil
             handler:^(__unused UIAction *selection) { [weakSelf setLibraryScope:(YTNextLibraryScope)index collection:nil]; }];
-        action.state = self.collection == nil && self.scope == (YTNextLibraryScope)index
+        action.state = !self.studyOnly && self.collection == nil && self.scope == (YTNextLibraryScope)index
             ? UIMenuElementStateOn : UIMenuElementStateOff;
         [actions addObject:action];
     }];
+    UIAction *study = [UIAction actionWithTitle:YTKACELocalized(@"Saved Study") image:[UIImage systemImageNamed:@"text.book.closed"]
+        identifier:nil handler:^(__unused UIAction *selection) {
+            YTNextPersonalLibrary *page = weakSelf;
+            page.studyOnly = YES;
+            page.collection = nil;
+            [page updateMenu];
+            [page updateSearchResultsForSearchController:page.navigationItem.searchController];
+        }];
+    study.state = self.studyOnly ? UIMenuElementStateOn : UIMenuElementStateOff;
+    [actions addObject:study];
     NSArray<NSString *> *names = [self collectionNames];
     if (names.count != 0) {
         NSMutableArray *groups = [NSMutableArray array];
@@ -191,7 +245,9 @@
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     (void)tableView;
-    if (section == 1) return YTKACELocalized(@"Settings");
+    if (section == 1) return self.settingsMatches.count > 0 ? YTKACELocalized(@"Settings") : nil;
+    if (section == 2) return YTKACELocalized(@"Saved Study");
+    if (self.studyOnly) return nil;
     if (self.collection != nil) return self.collection;
     NSArray<NSString *> *titles = @[@"All Items", @"Favorites", @"Continue Watching", @"Bookmarks and Study Notes", @"Saved Media"];
     return YTKACELocalized(titles[(NSUInteger)self.scope]);
@@ -199,22 +255,40 @@
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     (void)tableView;
-    return section == 0 && self.catalog != nil && self.visible.count == 0 && self.settingsMatches.count == 0
+    if (section == 2 && self.studyOnly && self.visibleStudy.count == 0) {
+        return YTKACELocalized(@"No saved study items match this view.");
+    }
+    return section == 0 && !self.studyOnly && self.catalog != nil && self.visible.count == 0 &&
+        self.settingsMatches.count == 0 && self.visibleStudy.count == 0
         ? YTKACELocalized(@"No items match this view.") : nil;
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     (void)tableView;
-    return self.settingsMatches.count == 0 ? 1 : 2;
+    return self.studyOnly || self.visibleStudy.count > 0 ? 3 : (self.settingsMatches.count == 0 ? 1 : 2);
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
+    if (section == 2) return (NSInteger)self.visibleStudy.count;
     return (NSInteger)(section == 0 ? self.visible.count : self.settingsMatches.count);
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"library-entry" forIndexPath:indexPath];
+    if (indexPath.section == 2) {
+        NSDictionary *record = self.visibleStudy[(NSUInteger)indexPath.row];
+        UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
+        BOOL insight = [record[@"kind"] isEqual:@"insight"];
+        NSString *kind = YTKACELocalized(insight ? @"Saved AI Insight" : @"Saved Transcript");
+        content.text = [record[@"title"] length] > 0 ? record[@"title"] : kind;
+        content.secondaryText = kind;
+        content.textProperties.numberOfLines = 0;
+        content.image = [UIImage systemImageNamed:insight ? @"sparkles" : @"text.bubble"];
+        cell.contentConfiguration = content;
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return cell;
+    }
     if (indexPath.section == 1) {
         NSDictionary *route = self.settingsMatches[(NSUInteger)indexPath.row];
         UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
@@ -250,6 +324,15 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section == 2) {
+        NSDictionary *record = self.visibleStudy[(NSUInteger)indexPath.row];
+        self.navigationItem.searchController.active = NO;
+        YTNextSavedStudyReader *reader = [[YTNextSavedStudyReader alloc] initWithStyle:UITableViewStyleInsetGrouped];
+        reader.title = YTKACELocalized([record[@"kind"] isEqual:@"insight"] ? @"Saved AI Insight" : @"Saved Transcript");
+        reader.rows = record[@"rows"];
+        [self.navigationController pushViewController:reader animated:YES];
+        return;
+    }
     if (indexPath.section == 1) {
         void (^open)(UIViewController *) = self.settingsMatches[(NSUInteger)indexPath.row][@"action"];
         self.navigationItem.searchController.active = NO;
@@ -294,6 +377,18 @@
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
     trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
     (void)tableView;
+    if (indexPath.section == 2) {
+        NSString *identifier = self.visibleStudy[(NSUInteger)indexPath.row][@"id"];
+        __weak YTNextPersonalLibrary *weakSelf = self;
+        UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+            title:YTKACELocalized(@"Delete") handler:^(__unused UIContextualAction *action, __unused UIView *view, void (^finish)(BOOL)) {
+                [weakSelf confirmStudyRemoval:identifier];
+                finish(YES);
+            }];
+        UISwipeActionsConfiguration *config = [UISwipeActionsConfiguration configurationWithActions:@[remove]];
+        config.performsFirstActionWithFullSwipe = NO;
+        return config;
+    }
     if (indexPath.section != 0) return nil;
     YTNextLibraryEntry *entry = self.visible[(NSUInteger)indexPath.row];
     NSDictionary *info = [self metadataForEntry:entry];
@@ -314,6 +409,26 @@
     UISwipeActionsConfiguration *actions = [UISwipeActionsConfiguration configurationWithActions:@[organize, toggle]];
     actions.performsFirstActionWithFullSwipe = NO;
     return actions;
+}
+
+- (void)confirmStudyRemoval:(NSString *)identifier {
+    UIAlertController *prompt = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Delete Saved Study Item?")
+        message:nil preferredStyle:UIAlertControllerStyleAlert];
+    __weak YTNextPersonalLibrary *weakSelf = self;
+    [prompt addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Delete") style:UIAlertActionStyleDestructive
+        handler:^(__unused UIAlertAction *action) {
+            YTNextPersonalLibrary *page = weakSelf;
+            if (page == nil) return;
+            dispatch_async(page.worker, ^{
+                BOOL removed = [YTNextLocalStudyLibrary() removeRecord:identifier error:nil];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (removed) [weakSelf loadCatalog];
+                    else YTKACEShowNotice(YTKACELocalized(@"Study Library unavailable."));
+                });
+            });
+        }]];
+    [prompt addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [[self libraryPresenter] presentViewController:prompt animated:YES completion:nil];
 }
 
 - (BOOL)saveEntry:(YTNextLibraryEntry *)entry favorite:(BOOL)favorite collection:(NSString *)collection tags:(NSArray *)tags {
@@ -359,4 +474,11 @@
 
 UIViewController *YTNextMakePersonalLibrary(void) {
     return [[YTNextPersonalLibrary alloc] initWithStyle:UITableViewStyleInsetGrouped];
+}
+
+
+UIViewController *YTNextMakeStudyLibrary(void) {
+    YTNextPersonalLibrary *page = [[YTNextPersonalLibrary alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    page.studyOnly = YES;
+    return page;
 }

@@ -193,6 +193,10 @@ jobs:
             -o "$fixture_dir/test-intelligence"
           "$fixture_dir/test-intelligence"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation -framework CoreFoundation Tests/test_study_library.m \
+            Tweak/Product/YTNextStudyLibrary.m -o "$fixture_dir/test-study-library"
+          "$fixture_dir/test-study-library"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework AVFoundation -framework Foundation Tests/test_now_playing_duration.m \
             Tweak/Features/Downloads/NowPlayingDurationObserver.m -o "$fixture_dir/test-now-playing-duration"
           "$fixture_dir/test-now-playing-duration"

@@ -8,6 +8,7 @@
 #import "../Downloads/DownloadLog.h"
 #import "../../Runtime/ModuleRegistry.h"
 #import "../../Product/YTNextBookmarkStore.h"
+#import "../../Product/YTNextStudyLibrary.h"
 #import "../../Product/YTNextTranscriptProcessing.h"
 #import "../../Settings/YTNextIntelligenceController.h"
 #import "PlayerTimeline.h"
@@ -590,6 +591,11 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
         image:[UIImage systemImageNamed:@"sparkles"] identifier:nil handler:^(__unused UIAction *selection) {
             [weakSelf openIntelligenceAtIndex:0];
         }]];
+    [actions addObject:[UIAction actionWithTitle:YTKACELocalized(@"Save Caption Track")
+        image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil handler:^(__unused UIAction *selection) {
+            YTNextTranscriptBrowser *browser = weakSelf;
+            if (browser != nil) [browser saveStudyKind:@"transcript" rows:browser.cues];
+        }]];
     self.title = YTKACELocalized(titles[self.mode]);
     self.navigationItem.searchController.searchBar.placeholder = YTKACELocalized(
         self.mode == YTNextTranscriptEvidence ? @"Enter a question or topic" : @"Search transcript");
@@ -669,8 +675,25 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
             return YES;
         }, ^(NSString *text, double time) {
             [weakSelf saveCue:@{@"text": text, @"start": @(time)}];
+        }, ^(NSArray *rows) {
+            [weakSelf saveStudyKind:@"insight" rows:rows];
         });
     [self.navigationController pushViewController:page animated:YES];
+}
+
+- (void)saveStudyKind:(NSString *)kind rows:(NSArray *)rows {
+    if (self.isCurrentVideo == nil || !self.isCurrentVideo() || self.videoID.length == 0) {
+        YTKACEShowNotice(YTKACELocalized(@"The current video has changed."));
+        return;
+    }
+    NSString *mediaID = self.videoID;
+    NSString *title = self.videoTitle ?: @"";
+    dispatch_async(self.queue, ^{
+        BOOL saved = [YTNextLocalStudyLibrary() saveKind:kind mediaID:mediaID title:title rows:rows error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTKACEShowNotice(YTKACELocalized(saved ? @"Saved to Study Library" : @"The study item could not be saved."));
+        });
+    });
 }
 
 - (void)saveCue:(NSDictionary *)cue {

@@ -60,6 +60,7 @@ static NSString *FailureMessage(NSError *error) {
 @property(nonatomic, copy) BOOL (^isCurrent)(void);
 @property(nonatomic, copy) BOOL (^seek)(double);
 @property(nonatomic, copy) void (^save)(NSString *, double);
+@property(nonatomic, copy) void (^saveStudy)(NSArray *);
 @property(nonatomic, strong, nullable) NSProgress *work;
 @property(nonatomic, strong, nullable) YTNextIntelligenceRequest *request;
 @property(nonatomic, strong, nullable) YTNextIntelligenceResponse *response;
@@ -278,6 +279,16 @@ static NSString *FailureMessage(NSError *error) {
             }]];
     }
     sheet.message = [quotes componentsJoinedByString:@"\n\n"];
+    [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save AI Result to Library")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            YTNextIntelligenceController *page = weakSelf;
+            NSDictionary *first = sources.firstObject;
+            if (page == nil || !page.isCurrent() || first == nil) return;
+            NSString *text = [NSString stringWithFormat:@"%@\n%@", YTKACELocalized(@"AI-Generated Result"), entry[@"text"]];
+            NSMutableArray *rows = [NSMutableArray arrayWithObject:@{@"text": text, @"start": first[@"start"]}];
+            [rows addObjectsFromArray:sources];
+            page.saveStudy(rows);
+        }]];
     [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save AI Result as Note") style:UIAlertActionStyleDefault
         handler:^(__unused UIAlertAction *action) {
             YTNextIntelligenceController *page = weakSelf;
@@ -292,7 +303,8 @@ static NSString *FailureMessage(NSError *error) {
 @end
 
 UIViewController *YTNextMakeIntelligenceController(NSArray *cues, NSUInteger startIndex,
-    id<YTNextIntelligenceProvider> provider, BOOL (^isCurrent)(void), BOOL (^seek)(double), void (^save)(NSString *, double)) {
+    id<YTNextIntelligenceProvider> provider, BOOL (^isCurrent)(void), BOOL (^seek)(double), void (^save)(NSString *, double),
+    void (^saveStudy)(NSArray *)) {
     YTNextIntelligenceController *page = [[YTNextIntelligenceController alloc] initWithStyle:UITableViewStyleInsetGrouped];
     page.cues = cues;
     page.startIndex = startIndex;
@@ -300,5 +312,6 @@ UIViewController *YTNextMakeIntelligenceController(NSArray *cues, NSUInteger sta
     page.isCurrent = isCurrent;
     page.seek = seek;
     page.save = save;
+    page.saveStudy = saveStudy;
     return page;
 }

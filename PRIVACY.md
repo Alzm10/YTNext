@@ -26,3 +26,6 @@ Study Excerpts, Study Cards and Find Caption Evidence process only the caption t
 ## Optional AI Intelligence
 
 OpenAI receives the approved caption excerpt and task at its Responses endpoint. The app does not add account, viewing history or media identifiers to the JSON. The key is typed into a secure field for each send and held for that request. The transport disables cookies, caches, redirects and stored URL credentials. OpenAI's handling and billing policies apply to confirmed requests. [Processing and consent](docs/TRANSCRIPT_PROCESSING.md)
+
+
+The separate Study Library stores explicitly saved caption tracks and AI insights with their source cues in a protected local file. The library can read and search these records offline. Deletion removes the selected item. The existing Library Backup does not yet include this separate file.
