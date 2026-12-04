@@ -1490,3 +1490,10 @@ Licensed under CC BY-NC-SA 4.0.";
 "Intelligence" = "Intelligence";
 "Local Transcript Tools" = "Local Transcript Tools";
 "Transcript Settings" = "Transcript Settings";
+
+"Chapters" = "Chapters";
+"Chapter %lu" = "Chapter %lu";
+"Chapters are unavailable for this item." = "Chapters are unavailable for this item.";
+"This chapter is no longer available." = "This chapter is no longer available.";
+"Previous Frame" = "Previous Frame";
+"Next Frame" = "Next Frame";

@@ -11,9 +11,12 @@
 #import "GlobalDownloadMiniPlayer.h"
 #import "DownloadLog.h"
 #import "LocalLoopRange.h"
+#import "LocalChapterMarkers.h"
+#import "LocalChapterList.h"
 #import "../SponsorBlock/SponsorPreferences.h"
 #import "../../Settings/YTKACESettingsPages.h"
 #import "../../UI/Assets.h"
+#import "../../UI/Notice.h"
 #import "../../UI/OverlayButtonHost.h"
 
 #import <AVFoundation/AVFoundation.h>
@@ -783,6 +786,59 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     }
     [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Close") style:UIAlertActionStyleCancel handler:nil]];
     [controller presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)presentChaptersFrom:(UIViewController *)controller {
+    AVPlayerItem *item = self.player.currentItem;
+    if (item == nil || !self.currentURL.isFileURL) return;
+    NSTimeInterval duration = CMTimeGetSeconds(item.duration);
+    if (!YTNextLocalChapterTimeIsValid(0, duration)) {
+        YTKACEShowNotice(YTKACELocalized(@"Chapters are unavailable for this item."));
+        return;
+    }
+    __weak UIViewController *weakController = controller;
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    [item.asset loadChapterMetadataGroupsWithTitleLocale:NSLocale.currentLocale containingItemsWithCommonKeys:@[]
+        completionHandler:^(NSArray<AVTimedMetadataGroup *> *groups, NSError *error) {
+            NSMutableArray *markers = [NSMutableArray array];
+            if (error == nil) {
+                for (NSUInteger index = 0; index < MIN(groups.count, 256); index++) {
+                    AVTimedMetadataGroup *group = groups[index];
+                    AVMetadataItem *title = [AVMetadataItem metadataItemsFromArray:group.items
+                        filteredByIdentifier:AVMetadataCommonIdentifierTitle].firstObject;
+                    [markers addObject:@{@"time": @(CMTimeGetSeconds(group.timeRange.start)),
+                        @"title": title.stringValue ?: @""}];
+                }
+            }
+            NSArray *chapters = YTNextLocalChapterMarkers(markers, duration);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                YTKACEDownloadPlaybackSession *session = weakSelf;
+                UIViewController *source = weakController;
+                if (item != session.player.currentItem || source.viewIfLoaded.window == nil) return;
+                if (chapters.count == 0) {
+                    YTKACEShowNotice(YTKACELocalized(@"Chapters are unavailable for this item."));
+                    return;
+                }
+                UIViewController *list = YTNextMakeLocalChapterList(chapters, ^BOOL(NSTimeInterval time) {
+                    YTKACEDownloadPlaybackSession *active = weakSelf;
+                    if (item != active.player.currentItem ||
+                        !YTNextLocalChapterTimeIsValid(time, CMTimeGetSeconds(item.duration))) return NO;
+                    [active seekToTime:time];
+                    return YES;
+                });
+                if (source.presentedViewController == nil) [source presentViewController:list animated:YES completion:nil];
+            });
+        }];
+}
+
+- (void)stepLocalFrame:(NSInteger)direction forItem:(AVPlayerItem *)item {
+    if (item == nil || item != self.player.currentItem || !self.currentURL.isFileURL ||
+        self.interrupted || self.player.rate != 0 || item.status != AVPlayerItemStatusReadyToPlay) return;
+    if ((direction == 1 && item.canStepForward) || (direction == -1 && item.canStepBackward)) {
+        [self clearLocalLoop];
+        [item stepByCount:direction];
+        [self notifyChange];
+    }
 }
 
 - (void)beginTrackingPosition {
@@ -2393,11 +2449,13 @@ static BOOL YTKACECanForceOrientation(void) {
         return [text hasPrefix:@"· "] ? [text substringFromIndex:2] : text;
     };
     __weak YTKACEDownloadPlayerController *weakSelf = self;
-    NSArray<NSDictionary *> *actions = @[
+    NSMutableArray<NSDictionary *> *actions = [NSMutableArray arrayWithArray:@[
         @{@"title": YTKACELocalized(@"Playback Speed"), @"subtitle": value(self.speedDetail),
           @"icon": icon(@"speedometer"), @"handler": ^{ [weakSelf selectSpeed]; }},
         @{@"title": YTKACELocalized(@"A–B Repeat"), @"icon": icon(@"repeat"),
           @"handler": ^{ [weakSelf.session presentLoopControlsFrom:weakSelf]; }},
+        @{@"title": YTKACELocalized(@"Chapters"), @"icon": icon(@"list.bullet"),
+          @"handler": ^{ [weakSelf.session presentChaptersFrom:weakSelf]; }},
         @{@"title": YTKACELocalized(@"Sleep Timer"), @"subtitle": value(self.sleepDetail),
           @"icon": icon(@"moon.zzz"), @"handler": ^{ [weakSelf selectSleepTimer]; }},
         @{@"title": YTKACELocalized(@"Gestures"), @"subtitle": value(self.gesturesDetail),
@@ -2406,7 +2464,14 @@ static BOOL YTKACECanForceOrientation(void) {
           @"icon": icon(@"forward.end"), @"handler": ^{ [weakSelf toggleAutoplay]; }},
         @{@"title": YTKACELocalized(@"Play Next"),
           @"icon": icon(@"text.line.first.and.arrowtriangle.forward"), @"handler": ^{ [weakSelf nextItem]; }}
-    ];
+    ]];
+    AVPlayerItem *item = self.session.player.currentItem;
+    if (self.session.player.rate == 0 && self.session.currentURL.isFileURL) {
+        if (item.canStepBackward) [actions addObject:@{@"title": YTKACELocalized(@"Previous Frame"),
+            @"icon": icon(@"backward.frame"), @"handler": ^{ [weakSelf.session stepLocalFrame:-1 forItem:item]; }}];
+        if (item.canStepForward) [actions addObject:@{@"title": YTKACELocalized(@"Next Frame"),
+            @"icon": icon(@"forward.frame"), @"handler": ^{ [weakSelf.session stepLocalFrame:1 forItem:item]; }}];
+    }
     YTKACEPresentNativeSheet(nil, nil, self.view, actions);
     [self scheduleControlsHide];
 }

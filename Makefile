@@ -58,6 +58,8 @@ YTKACE_FILES = \
 	Tweak/Features/Downloads/PlaybackArtworkLoader.m \
 	Tweak/Features/Downloads/NowPlayingDurationObserver.m \
 	Tweak/Features/Downloads/YTKACEDownloadPlayerController.mm \
+	Tweak/Features/Downloads/LocalChapterMarkers.m \
+	Tweak/Features/Downloads/LocalChapterList.m \
 	Tweak/Features/Downloads/YTKACEAudioPlayerController.mm \
 	Tweak/Features/Downloads/GlobalDownloadMiniPlayer.mm \
 	Tweak/Features/Appearance/OLEDHooks.mm \

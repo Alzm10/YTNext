@@ -48,6 +48,7 @@ extern NSNotificationName const YTKACELibraryFullPlayerWillHideNotification;
 - (void)skipSegment:(NSDictionary<NSString *, id> *)segment;
 - (void)seekToTime:(NSTimeInterval)seconds;
 - (void)presentLoopControlsFrom:(UIViewController *)controller;
+- (void)presentChaptersFrom:(UIViewController *)controller;
 
 @end
 

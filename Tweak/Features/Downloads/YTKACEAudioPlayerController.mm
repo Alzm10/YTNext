@@ -627,6 +627,7 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
     [rows addArrangedSubview:[self optionRow:@"speedometer"
         title:@"Playback Speed" detail:&speedDetail action:@selector(selectSpeed)]];
     [rows addArrangedSubview:[self optionRow:@"repeat" title:@"A–B Repeat" detail:NULL action:@selector(showLocalLoop)]];
+    [rows addArrangedSubview:[self optionRow:@"list.bullet" title:@"Chapters" detail:NULL action:@selector(showLocalChapters)]];
     [rows addArrangedSubview:[self optionRow:@"moon.zzz.fill"
         title:@"Sleep Timer" detail:&sleepDetail action:@selector(selectSleep)]];
     [rows addArrangedSubview:[self optionRow:@"forward.end.fill"
@@ -640,6 +641,8 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
         title:@"Close" detail:NULL action:@selector(hideOptions)]];
     [self.optionsCard addSubview:rows];
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    NSLayoutConstraint *preferredHeight = [self.optionsCard.heightAnchor constraintEqualToConstant:370.0];
+    preferredHeight.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
         [self.optionsView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
         [self.optionsView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
@@ -648,7 +651,8 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
         [self.optionsCard.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:7.0],
         [self.optionsCard.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-7.0],
         [self.optionsCard.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-7.0],
-        [self.optionsCard.heightAnchor constraintEqualToConstant:326.0],
+        [self.optionsCard.heightAnchor constraintLessThanOrEqualToAnchor:safe.heightAnchor constant:-14.0],
+        preferredHeight,
         [handle.topAnchor constraintEqualToAnchor:self.optionsCard.topAnchor constant:2.0],
         [handle.centerXAnchor constraintEqualToAnchor:self.optionsCard.centerXAnchor],
         [handle.heightAnchor constraintEqualToConstant:20.0],
@@ -749,6 +753,10 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
 
 - (void)showLocalLoop {
     [self.session presentLoopControlsFrom:self];
+}
+
+- (void)showLocalChapters {
+    [self.session presentChaptersFrom:self];
 }
 
 - (CGFloat)queueHeightForState:(NSInteger)state {
