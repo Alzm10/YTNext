@@ -11,6 +11,7 @@ YTKACE_FILES = \
 	Tweak/Product/YTNextViewingProfile.mm \
 	Tweak/Product/YTNextViewingProfileStore.m \
 	Tweak/Settings/YTNextViewingProfilesController.m \
+	Tweak/Settings/YTNextDataCenter.m \
 	Tweak/Product/YTNextHomeFilters.m \
 	Tweak/Product/YTNextBookmarkStore.m \
 	Tweak/Settings/YTNextHomeFilterController.m \

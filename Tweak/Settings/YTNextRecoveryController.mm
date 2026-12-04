@@ -1,4 +1,5 @@
 #import "../Product/YTNextHomeFilters.h"
+#import "YTNextDataCenter.h"
 #import "YTNextRecoveryController.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/ModuleRegistry.h"
@@ -108,6 +109,17 @@ static NSString *YTNextHealthReport(void) {
         [moduleRows addObject:@[module[@"name"], YTNextModuleDetail(module, YES)]];
     }
     NSNumber *startup = YTNextStartupWorkMilliseconds();
+    NSMutableArray *privacyRows = [@[
+        @[@"Available Local Storage", space],
+        @[@"Clean Shared Links", YTNextPrivacyFlag(@"YTKACE.Preference.Sharing.CleanLinks")],
+        @[@"Search History Suppression", YTNextPrivacyFlag(@"YTKACE.Preference.Privacy.SearchHistoryDisabled")],
+        @[@"Home Filters", [YTNextHomeFilterConfiguration()[@"enabled"] isEqual:@YES]
+            ? YTKACELocalized(@"Enabled") : YTKACELocalized(@"Paused")]
+    ] mutableCopy];
+    if (!YTNextStartupSafeMode()) {
+        [privacyRows addObject:@[@"Personal Library", @"Open bookmarks, study notes and saved media"]];
+        [privacyRows addObject:@[@"Privacy Center", @"Local data, service controls and sharing"]];
+    }
     self.sections = @[
         @[
             @[YTNextStartupSafeMode() ? @"Safe Mode Is Active" : @"Normal Launch",
@@ -130,13 +142,7 @@ static NSString *YTNextHealthReport(void) {
             @[@"Dependency Versions", [NSString stringWithFormat:@"FFmpeg %@ · DuoKit 98a79dc · EJS 0.8.0", @FFMPEG_VERSION]]
         ],
         [moduleRows copy],
-        @[
-            @[@"Available Local Storage", space],
-            @[@"Clean Shared Links", YTNextPrivacyFlag(@"YTKACE.Preference.Sharing.CleanLinks")],
-            @[@"Search History Suppression", YTNextPrivacyFlag(@"YTKACE.Preference.Privacy.SearchHistoryDisabled")],
-            @[@"Home Filters", [YTNextHomeFilterConfiguration()[@"enabled"] isEqual:@YES]
-                ? YTKACELocalized(@"Enabled") : YTKACELocalized(@"Paused")]
-        ],
+        [privacyRows copy],
         @[
             @[@"Verification Limits", @"Development build. Physical-device checks are pending. Module status covers managed modules."],
             @[@"Share Redacted Report", @"Includes versions, startup state and managed modules."]
@@ -180,6 +186,7 @@ static NSString *YTNextHealthReport(void) {
     content.secondaryTextProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
     BOOL action = (indexPath.section == YTNextHealthLaunch && indexPath.row == 2) ||
+                  (indexPath.section == YTNextHealthPrivacy && indexPath.row >= 4) ||
                   (indexPath.section == YTNextHealthDiagnostics && indexPath.row == 1);
     cell.selectionStyle = action ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     cell.accessoryView = nil;
@@ -225,6 +232,9 @@ static NSString *YTNextHealthReport(void) {
                 style:UIAlertActionStyleDefault handler:nil]];
             [self presentViewController:alert animated:YES completion:nil];
         }
+    } else if (indexPath.section == YTNextHealthPrivacy && indexPath.row >= 4 && !YTNextStartupSafeMode()) {
+        UIViewController *destination = indexPath.row == 4 ? YTNextMakePersonalLibrary() : YTNextMakePrivacyCenter();
+        [self.navigationController pushViewController:destination animated:YES];
     } else if (indexPath.section == YTNextHealthDiagnostics && indexPath.row == 1) {
         UIActivityViewController *share = [[UIActivityViewController alloc]
             initWithActivityItems:@[YTNextHealthReport()] applicationActivities:nil];
