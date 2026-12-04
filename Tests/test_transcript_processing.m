@@ -24,7 +24,7 @@ int main(void) {
         NSDictionary *excerpt = YTNextTranscriptStudyExcerpts(cues, @"  CAFE ", 8, progress).firstObject;
         assert([excerpt[@"text"] isEqual:cues[0][@"text"]]);
         assert([excerpt[@"start"] doubleValue] == 1.25);
-        assert(progress.completedUnitCount == cues.count);
+        assert(progress.completedUnitCount == (int64_t)cues.count);
         assert(YTNextTranscriptStudyExcerpts(cues, @"outside the transcript", 8, nil).count == 0);
         assert(YTNextTranscriptStudyExcerpts(@[cues[0], cues[0]], @"", 8, nil).count == 1);
         [progress cancel];
