@@ -10,6 +10,7 @@ typedef NS_ENUM(NSInteger, YTNextContentDecision) {
     YTNextContentBlockedTitle,
     YTNextContentBlockedKeyword,
     YTNextContentBlockedDuration,
+    YTNextContentMutedTopic,
 };
 
 @interface YTNextViewingProfile : NSObject

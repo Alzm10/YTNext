@@ -112,6 +112,23 @@ int main(void) {
         legacyRules[@"allowedChannels"] = @[];
         assert([profile profileWithContentRules:legacyRules error:nil] == nil);
         assert(!YTNextValidateHomeFilters(@{@"useProfileRules": @1}, nil));
+        assert(YTNextHomeMutedTopic() == nil);
+        assert(!YTNextSetHomeMutedTopic(@"café\nnotes"));
+        assert(!YTNextSetHomeMutedTopic(@"     "));
+        assert(YTNextSetHomeMutedTopic(@"  café notes  "));
+        assert([YTNextHomeMutedTopic() isEqual:@"café notes"]);
+        YTNextHomeFilterPolicy *mute = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:durationRules
+            viewingProfile:nil temporaryTopic:YTNextHomeMutedTopic() error:nil];
+        assert([mute decisionForTitle:@"CAFE NOTES and updates" channel:nil] == YTNextContentMutedTopic);
+        assert([mute decisionForTitle:@"CAFE NOTES and updates" channel:blocked] == YTNextContentAllowlistedChannel);
+        assert([mute decisionForTitle:nil channel:nil] == YTNextContentShow);
+        NSArray *topicCards = @[Video(@"Café notes", nil), Video(@"Visible", nil)];
+        NSUInteger mutedCount = 0;
+        assert([mute filterSections:topicCards browseID:@"FEwhat_to_watch" removed:&mutedCount].count == 1);
+        assert(mutedCount == 1);
+        assert([mute filterSections:topicCards browseID:@"FEsubscriptions" removed:&mutedCount] == topicCards);
+        assert(YTNextSetHomeMutedTopic(nil));
+        assert(YTNextHomeMutedTopic() == nil);
         assert(!YTNextHomeFiltersTemporarilyRevealed());
         YTNextSetHomeFiltersTemporarilyRevealed(YES);
         assert(YTNextHomeFiltersTemporarilyRevealed());

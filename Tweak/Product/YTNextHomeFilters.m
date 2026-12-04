@@ -158,10 +158,18 @@ static void InvalidRules(NSError **error) {
         userInfo:@{NSLocalizedDescriptionKey: @"A channel or phrase is invalid, duplicated, or exceeds its limit."}];
 }
 
+static NSString *CleanMutedTopic(NSString *phrase) {
+    if (![phrase isKindOfClass:NSString.class] || phrase.length > 100 ||
+        [phrase rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return nil;
+    NSString *clean = [phrase stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    return clean.length > 0 ? clean : nil;
+}
+
 @implementation YTNextHomeFilterPolicy {
     YTNextViewingProfile *_globalRules;
     YTNextViewingProfile *_viewingProfile;
     BOOL _canEnforceProfileAllowlist;
+    NSString *_mutedTopic;
     NSRegularExpression *_wholeWordMatcher;
     NSUInteger _minimumDuration;
     NSUInteger _maximumDuration;
@@ -179,6 +187,11 @@ static BOOL IsDurationLimit(id value) {
 
 - (instancetype)initWithConfiguration:(NSDictionary *)configuration
     viewingProfile:(YTNextViewingProfile *)viewingProfile error:(NSError **)error {
+    return [self initWithConfiguration:configuration viewingProfile:viewingProfile temporaryTopic:nil error:error];
+}
+
+- (instancetype)initWithConfiguration:(NSDictionary *)configuration viewingProfile:(YTNextViewingProfile *)viewingProfile
+    temporaryTopic:(NSString *)topic error:(NSError **)error {
     if (![configuration isKindOfClass:NSDictionary.class]) {
         InvalidRules(error);
         return nil;
@@ -228,6 +241,7 @@ static BOOL IsDurationLimit(id value) {
     self = [super init];
     if (self) {
         _globalRules = profile;
+        _mutedTopic = [CleanMutedTopic(topic) copy];
         _viewingProfile = [useProfile boolValue] ? viewingProfile : nil;
         NSArray<NSString *> *allowed = _viewingProfile.contentRules[@"allowedChannels"];
         _canEnforceProfileAllowlist = allowed.count != 0;
@@ -268,7 +282,7 @@ static BOOL IsDurationLimit(id value) {
         YTNextContentDecision decision = [self decisionForTitle:title channel:channel durationSeconds:duration];
         if (decision == YTNextContentBlockedChannel || decision == YTNextContentBlockedKeyword ||
             decision == YTNextContentBlockedDuration || decision == YTNextContentBlockedTitle ||
-            decision == YTNextContentOutsideAllowlist) [drop addIndex:index];
+            decision == YTNextContentOutsideAllowlist || decision == YTNextContentMutedTopic) [drop addIndex:index];
     }];
     if (drop.count == 0) return sections;
     if (removed != NULL) *removed = drop.count;
@@ -296,11 +310,19 @@ static BOOL IsDurationLimit(id value) {
         (duration < _minimumDuration || (_maximumDuration != 0 && duration > _maximumDuration))) {
         return YTNextContentBlockedDuration;
     }
-    if (_viewingProfile == nil) return YTNextContentShow;
-    decision = [_viewingProfile decisionForChannel:channelID title:boundedTitle];
-    // A renderer without canonical channel metadata cannot be excluded by an allowlist.
-    return decision == YTNextContentOutsideAllowlist && (channelID == nil || !_canEnforceProfileAllowlist)
-        ? YTNextContentShow : decision;
+    if (_viewingProfile != nil) {
+        decision = [_viewingProfile decisionForChannel:channelID title:boundedTitle];
+        // A renderer without canonical channel metadata cannot be excluded by an allowlist.
+        if (decision == YTNextContentOutsideAllowlist && (channelID == nil || !_canEnforceProfileAllowlist)) {
+            decision = YTNextContentShow;
+        }
+        if (decision != YTNextContentShow) return decision;
+    }
+    if (_mutedTopic != nil && boundedTitle.length > 0 && [boundedTitle rangeOfString:_mutedTopic
+        options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound) {
+        return YTNextContentMutedTopic;
+    }
+    return YTNextContentShow;
 }
 
 @end
@@ -324,6 +346,29 @@ BOOL YTNextValidateHomeFilters(NSDictionary *configuration, NSError **error) {
 
 static NSUInteger lastCount;
 static NSTimeInterval revealUntil;
+static NSString *mutedTopic;
+static NSTimeInterval muteUntil;
+
+NSString *YTNextHomeMutedTopic(void) {
+    @synchronized (YTNextHomeFilterPolicy.class) {
+        if (mutedTopic != nil && muteUntil <= NSProcessInfo.processInfo.systemUptime) {
+            mutedTopic = nil;
+            muteUntil = 0;
+        }
+        return mutedTopic;
+    }
+}
+
+BOOL YTNextSetHomeMutedTopic(NSString *phrase) {
+    NSString *clean = CleanMutedTopic(phrase);
+    if (phrase != nil && clean == nil) return NO;
+    @synchronized (YTNextHomeFilterPolicy.class) {
+        mutedTopic = [clean copy];
+        muteUntil = clean == nil ? 0 : NSProcessInfo.processInfo.systemUptime + 1800;
+        lastCount = 0;
+    }
+    return YES;
+}
 
 BOOL YTNextHomeFiltersTemporarilyRevealed(void) {
     @synchronized (YTNextHomeFilterPolicy.class) {
@@ -376,18 +421,21 @@ NSArray *YTNextApplyHomeFilters(id receiver, NSArray *sections) {
     NSString *browse = CurrentHomeBrowseID(receiver);
     if (![browse isEqual:@"FEwhat_to_watch"]) return sections;
     YTNextViewingProfile *profile = YTNextHomeFilterProfile(configuration);
-    if (profile == nil && (![channels isKindOfClass:NSArray.class] || [channels count] == 0) &&
+    NSString *topic = YTNextHomeMutedTopic();
+    if (profile == nil && topic == nil && (![channels isKindOfClass:NSArray.class] || [channels count] == 0) &&
         (![phrases isKindOfClass:NSArray.class] || [phrases count] == 0) && !durationRules) return sections;
     static NSDictionary *previous;
     static YTNextViewingProfile *previousProfile;
+    static NSString *previousTopic;
     static YTNextHomeFilterPolicy *cached;
     YTNextHomeFilterPolicy *policy;
     @synchronized (YTNextHomeFilterPolicy.class) {
-        if (![previous isEqual:configuration] || previousProfile != profile) {
+        if (![previous isEqual:configuration] || previousProfile != profile || previousTopic != topic) {
             previous = [configuration copy];
             previousProfile = profile;
+            previousTopic = topic;
             cached = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:configuration
-                viewingProfile:profile error:nil];
+                viewingProfile:profile temporaryTopic:topic error:nil];
         }
         policy = cached;
     }
@@ -397,7 +445,7 @@ NSArray *YTNextApplyHomeFilters(id receiver, NSArray *sections) {
     if (![configuration isEqual:YTNextHomeFilterConfiguration()] ||
         profile != YTNextHomeFilterProfile(configuration)) return sections;
     @synchronized (YTNextHomeFilterPolicy.class) {
-        if (revealUntil > NSProcessInfo.processInfo.systemUptime) return sections;
+        if (revealUntil > NSProcessInfo.processInfo.systemUptime || topic != YTNextHomeMutedTopic()) return sections;
         lastCount = removed;
     }
     return results;

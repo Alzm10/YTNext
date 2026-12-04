@@ -28,6 +28,11 @@ static NSNumber *MinutesToSeconds(NSString *value) {
     if (!YTNextValidateHomeFilters(self.configuration, nil)) self.configuration = @{};
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self.tableView reloadData];
+}
+
 - (NSString *)ruleKeyForSection:(NSInteger)section {
     return @[@"channels", @"phrases", @"allowedChannels"][(NSUInteger)section - 1];
 }
@@ -67,7 +72,7 @@ static NSNumber *MinutesToSeconds(NSString *value) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    return section == 0 ? 6 : (NSInteger)[self rulesForSection:section].count + 1;
+    return section == 0 ? 7 : (NSInteger)[self rulesForSection:section].count + 1;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -103,7 +108,7 @@ static NSNumber *MinutesToSeconds(NSString *value) {
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"home-filter"];
     if (cell == nil) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"home-filter"];
-    UIListContentConfiguration *content = [cell defaultContentConfiguration];
+    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     content.textProperties.numberOfLines = 0;
     cell.accessoryView = nil;
     cell.accessoryType = UITableViewCellAccessoryNone;
@@ -124,8 +129,14 @@ static NSNumber *MinutesToSeconds(NSString *value) {
         cell.accessoryView = toggle;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if (path.section == 0) {
-        content.text = YTKACELocalized(path.row == 4 ? @"Video Duration" : path.row == 2 ? @"Preview Rules" :
-            (YTNextHomeFiltersTemporarilyRevealed() ? @"End Temporary Reveal" : @"Reveal for 10 Minutes"));
+        if (path.row == 6) {
+            content.text = YTKACELocalized(@"Temporary Topic Mute");
+            content.secondaryText = YTNextHomeMutedTopic();
+            content.secondaryTextProperties.numberOfLines = 0;
+        } else {
+            content.text = YTKACELocalized(path.row == 4 ? @"Video Duration" : path.row == 2 ? @"Preview Rules" :
+                (YTNextHomeFiltersTemporarilyRevealed() ? @"End Temporary Reveal" : @"Reveal for 10 Minutes"));
+        }
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else {
         NSArray *rules = [self rulesForSection:path.section];
@@ -152,6 +163,8 @@ static NSNumber *MinutesToSeconds(NSString *value) {
             [self.tableView reloadData];
         } else if (path.row == 4) {
             [self editDuration];
+        } else if (path.row == 6) {
+            [self editTemporaryTopic];
         }
         return;
     }
@@ -190,6 +203,37 @@ static NSNumber *MinutesToSeconds(NSString *value) {
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+- (void)editTemporaryTopic {
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Temporary Topic Mute")
+        message:YTKACELocalized(@"Hide matching Home titles for 30 minutes while Home Filters are on. Refresh Home to apply.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    NSString *current = YTNextHomeMutedTopic();
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = current;
+        field.placeholder = YTKACELocalized(@"Keyword or phrase");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    __weak UIAlertController *weakEditor = editor;
+    __weak YTNextHomeFilterController *weakSelf = self;
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Mute for 30 Minutes")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            if (!YTNextSetHomeMutedTopic(weakEditor.textFields.firstObject.text ?: @"")) {
+                YTKACEShowNotice(YTKACELocalized(@"Enter a topic phrase from 1 to 100 characters."));
+                return;
+            }
+            [weakSelf.tableView reloadData];
+        }]];
+    if (current != nil) {
+        [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"End Topic Mute") style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *action) {
+                YTNextSetHomeMutedTopic(nil);
+                [weakSelf.tableView reloadData];
+            }]];
+    }
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
 - (void)editDuration {
     UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Video Duration")
         message:YTKACELocalized(@"Enter whole minutes from 1 to 1440. Leave either limit blank to clear it.")
@@ -226,7 +270,8 @@ static NSNumber *MinutesToSeconds(NSString *value) {
 }
 
 - (void)previewRules {
-    YTNextHomeFilterPolicy *policy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:self.configuration viewingProfile:YTNextHomeFilterProfile(self.configuration) error:nil];
+    YTNextHomeFilterPolicy *policy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:self.configuration viewingProfile:YTNextHomeFilterProfile(self.configuration)
+        temporaryTopic:YTNextHomeMutedTopic() error:nil];
     if (policy == nil) return;
     UIAlertController *preview = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Preview Rules")
         message:YTKACELocalized(@"Check a sample title, channel or duration against saved rules.")
@@ -271,6 +316,7 @@ static NSNumber *MinutesToSeconds(NSString *value) {
                 case YTNextContentAllowlistedChannel: result = @"Visible by channel exception."; break;
                 case YTNextContentBlockedChannel: result = @"Hidden by blocked channel."; break;
                 case YTNextContentOutsideAllowlist: result = @"Hidden by the profile channel allowlist."; break;
+                case YTNextContentMutedTopic: result = @"Hidden by the temporary topic mute."; break;
                 case YTNextContentBlockedTitle: result = @"Hidden by a profile title rule."; break;
                 case YTNextContentBlockedKeyword: result = @"Hidden by title phrase."; break;
                 case YTNextContentBlockedDuration: result = @"Hidden by the duration rule."; break;

@@ -1576,3 +1576,10 @@ Licensed under CC BY-NC-SA 4.0.";
 
 "Favorite Profile" = "Favorite Profile";
 "Remove Favorite Profile" = "Remove Favorite Profile";
+
+"Temporary Topic Mute" = "Temporary Topic Mute";
+"Hide matching Home titles for 30 minutes while Home Filters are on. Refresh Home to apply." = "Hide matching Home titles for 30 minutes while Home Filters are on. Refresh Home to apply.";
+"Mute for 30 Minutes" = "Mute for 30 Minutes";
+"Enter a topic phrase from 1 to 100 characters." = "Enter a topic phrase from 1 to 100 characters.";
+"End Topic Mute" = "End Topic Mute";
+"Hidden by the temporary topic mute." = "Hidden by the temporary topic mute.";
