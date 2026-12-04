@@ -168,6 +168,7 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, copy, readwrite, nullable) NSDictionary<NSString *, id> *promptedSegment;
 @property(nonatomic, strong) NSMutableSet<NSNumber *> *handledSegments;
 @property(nonatomic, strong, nullable) NSArray *remoteTargets;
+@property(nonatomic, assign) NSUInteger remoteCommandGeneration;
 @property(nonatomic, strong) YTNextNowPlayingDurationObserver *durationObserver;
 @property(nonatomic, strong) YTNextPlaybackArtworkLoader<UIImage *> *artworkLoader;
 @property(nonatomic, strong, nullable) UIImage *nowPlayingImage;
@@ -483,37 +484,42 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     MPRemoteCommandCenter *commands = MPRemoteCommandCenter.sharedCommandCenter;
     __weak YTKACEDownloadPlaybackSession *weakSelf = self;
     NSMutableArray *targets = [NSMutableArray array];
-    void (^add)(MPRemoteCommand *, void (^)(YTKACEDownloadPlaybackSession *)) =
-        ^(MPRemoteCommand *command, void (^action)(YTKACEDownloadPlaybackSession *)) {
-        id target = [command addTargetWithHandler:^MPRemoteCommandHandlerStatus(__unused MPRemoteCommandEvent *event) {
-            YTKACEDownloadPlaybackSession *strongSelf = weakSelf;
-            if (strongSelf == nil || strongSelf.currentURL == nil) {
-                return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
-            }
-            action(strongSelf);
+    NSUInteger generation = ++self.remoteCommandGeneration;
+    void (^registerCommand)(MPRemoteCommand *, BOOL, void (^)(YTKACEDownloadPlaybackSession *, MPRemoteCommandEvent *)) =
+        ^(MPRemoteCommand *command, BOOL requireCurrentItem,
+          void (^action)(YTKACEDownloadPlaybackSession *, MPRemoteCommandEvent *)) {
+        id target = [command addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *event) {
+            YTKACEDownloadPlaybackSession *session = weakSelf;
+            AVPlayerItem *item = session.player.currentItem;
+            if (item == nil) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
+            dispatch_block_t perform = ^{
+                YTKACEDownloadPlaybackSession *active = weakSelf;
+                if (active.currentURL == nil || active.remoteCommandGeneration != generation ||
+                    (requireCurrentItem && active.player.currentItem != item)) return;
+                action(active, event);
+            };
+            if (NSThread.isMainThread) perform();
+            else dispatch_async(dispatch_get_main_queue(), perform);
             return MPRemoteCommandHandlerStatusSuccess;
         }];
         [targets addObject:@[command, target]];
+    };
+    void (^add)(MPRemoteCommand *, void (^)(YTKACEDownloadPlaybackSession *)) =
+        ^(MPRemoteCommand *command, void (^action)(YTKACEDownloadPlaybackSession *)) {
+        registerCommand(command, NO, ^(YTKACEDownloadPlaybackSession *session, __unused MPRemoteCommandEvent *event) {
+            action(session);
+        });
     };
     add(commands.playCommand, ^(YTKACEDownloadPlaybackSession *session) { [session play]; });
     add(commands.pauseCommand, ^(YTKACEDownloadPlaybackSession *session) { [session pause]; });
     add(commands.togglePlayPauseCommand, ^(YTKACEDownloadPlaybackSession *session) { [session togglePlayback]; });
     add(commands.nextTrackCommand, ^(YTKACEDownloadPlaybackSession *session) { [session playNext]; });
     add(commands.previousTrackCommand, ^(YTKACEDownloadPlaybackSession *session) { [session playPrevious]; });
-    // The lock screen's scrubber and 15 second skips. Without these targets
-    // YouTube's own ones answer, which act on YouTube's player instead.
+    // Scrubbing and skip events target the local item that was active when the event arrived.
     void (^addEvent)(MPRemoteCommand *, void (^)(YTKACEDownloadPlaybackSession *, MPRemoteCommandEvent *)) =
         ^(MPRemoteCommand *command, void (^action)(YTKACEDownloadPlaybackSession *, MPRemoteCommandEvent *)) {
         command.enabled = YES;
-        id target = [command addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *event) {
-            YTKACEDownloadPlaybackSession *strongSelf = weakSelf;
-            if (strongSelf == nil || strongSelf.currentURL == nil) {
-                return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
-            }
-            action(strongSelf, event);
-            return MPRemoteCommandHandlerStatusSuccess;
-        }];
-        [targets addObject:@[command, target]];
+        registerCommand(command, YES, action);
     };
     addEvent(commands.changePlaybackPositionCommand, ^(YTKACEDownloadPlaybackSession *session, MPRemoteCommandEvent *event) {
         if (![event isKindOfClass:MPChangePlaybackPositionCommandEvent.class]) return;
@@ -540,6 +546,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 
 - (void)releaseRemoteCommands {
     if (self.remoteTargets == nil) return;
+    ++self.remoteCommandGeneration;
     for (NSArray *pair in self.remoteTargets) [(MPRemoteCommand *)pair[0] removeTarget:pair[1]];
     self.remoteTargets = nil;
     YTKACESetDownloadRemoteActive(NO);
