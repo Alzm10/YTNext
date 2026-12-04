@@ -888,9 +888,15 @@ referenceSizeForHeaderInSection:(NSInteger)section {
     [YTKACEDownloadPlaybackSession.sharedSession stop];
 }
 
+- (UIViewController *)libraryPresenter {
+    UISearchController *search = self.navigationItem.searchController;
+    return search.isActive && search.viewIfLoaded.window != nil ? search : self;
+}
+
 - (void)openMiniPlayer {
+    UIViewController *presenter = [self libraryPresenter];
     if (YTKACEDownloadPlaybackSession.sharedSession.currentURL == nil ||
-        self.presentedViewController != nil) {
+        presenter.presentedViewController != nil) {
         return;
     }
     BOOL audio = [YTKACEDownloadPlaybackSession.sharedSession.currentURL.path
@@ -911,7 +917,7 @@ referenceSizeForHeaderInSection:(NSInteger)section {
             [weakSelf updateMiniPlayer];
         };
     }
-    [self presentViewController:player animated:YES completion:nil];
+    [presenter presentViewController:player animated:YES completion:nil];
 }
 
 - (void)openSettings {
@@ -1082,7 +1088,7 @@ referenceSizeForHeaderInSection:(NSInteger)section {
             ((void (*)(id, SEL, id))objc_msgSend)(sheet, addAction, action);
         }
     }
-    if (YTKACEShowSheet(sheet, self)) return YES;
+    if (YTKACEShowSheet(sheet, [self libraryPresenter])) return YES;
     return NO;
 }
 
@@ -1467,7 +1473,7 @@ didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     AVPlayerViewController *playerController = [AVPlayerViewController new];
     playerController.player = [AVPlayer playerWithPlayerItem:item];
     playerController.modalPresentationStyle = UIModalPresentationFullScreen;
-    [self presentViewController:playerController animated:YES completion:^{
+    [[self libraryPresenter] presentViewController:playerController animated:YES completion:^{
         [playerController.player play];
     }];
 }
@@ -1578,7 +1584,7 @@ didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             ((void (*)(id, SEL, id))objc_msgSend)(sheet, addAction, action);
         }
     }
-    if (YTKACEShowSheet(sheet, self)) return YES;
+    if (YTKACEShowSheet(sheet, [self libraryPresenter])) return YES;
     return NO;
 }
 
@@ -1628,7 +1634,7 @@ didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         menu.popoverPresentationController.sourceView = sourceView;
         menu.popoverPresentationController.sourceRect = sourceView.bounds;
     }
-    [self presentViewController:menu animated:YES completion:nil];
+    [[self libraryPresenter] presentViewController:menu animated:YES completion:nil];
 }
 
 - (void)showInfoForURL:(NSURL *)url {
@@ -1684,7 +1690,7 @@ didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
         share.popoverPresentationController.sourceView = sourceView;
         share.popoverPresentationController.sourceRect = sourceView.bounds;
     }
-    [self presentViewController:share animated:YES completion:nil];
+    [[self libraryPresenter] presentViewController:share animated:YES completion:nil];
 }
 
 - (void)deleteURL:(NSURL *)url {
@@ -1725,7 +1731,7 @@ didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
             [self.metadataCache removeObjectForKey:url.path];
             [self reloadFiles];
         }]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [[self libraryPresenter] presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)confirmDeleteAll {
