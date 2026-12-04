@@ -151,7 +151,7 @@ jobs:
             -framework Foundation Tests/test_settings_organization.m -o "$fixture_dir/test-settings-organization"
           "$fixture_dir/test-settings-organization"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
-            -framework Foundation Tests/test_transcript_processing.m Tweak/Product/YTNextTranscriptProcessing.m \
+            -framework Foundation -framework CoreFoundation Tests/test_transcript_processing.m Tweak/Product/YTNextTranscriptProcessing.m \
             Tweak/Features/Playback/CaptionCues.m \
             -o "$fixture_dir/test-transcript-processing"
           "$fixture_dir/test-transcript-processing"

@@ -1428,3 +1428,11 @@ Licensed under CC BY-NC-SA 4.0.";
 "Leave speed empty to use the global setting. Supported speeds are 0.25× through 5×." = "Leave speed empty to use the global setting. Supported speeds are 0.25× through 5×.";
 "Profiles apply supported playback preferences. Speed applies to the next video. Family is a viewing preference." = "Profiles apply supported playback preferences. Speed applies to the next video. Family is a viewing preference.";
 "The saved profile data could not be loaded. Your saved data is preserved." = "The saved profile data could not be loaded. Your saved data is preserved.";
+
+"Study Excerpts" = "Study Excerpts";
+"Full Transcript" = "Full Transcript";
+"Finding local excerpts" = "Finding local excerpts";
+"No matching study excerpts" = "No matching study excerpts";
+"Save Excerpt as Note" = "Save Excerpt as Note";
+"This excerpt could not be saved as a note." = "This excerpt could not be saved as a note.";
+"Saved to Bookmark Manager" = "Saved to Bookmark Manager";

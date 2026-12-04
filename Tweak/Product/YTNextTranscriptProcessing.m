@@ -1,4 +1,6 @@
 #import "YTNextTranscriptProcessing.h"
+#import <CoreFoundation/CoreFoundation.h>
+#include <math.h>
 
 static const NSUInteger YTNextMaxTranscriptTextBytes = 256 * 1024;
 static const NSTimeInterval YTNextTranscriptConsentDuration = 300;
@@ -105,4 +107,55 @@ NSData *YTNextTranscriptProcessingPayload(YTNextTranscriptRequest *request,
     if (request == nil || provider == nil) return nil;
     if (provider.endpoint != nil && ![consent consumeForRequest:request provider:provider]) return nil;
     return request.payload;
+}
+
+NSArray<NSDictionary *> *YTNextTranscriptStudyExcerpts(NSArray<NSDictionary *> *cues,
+    NSString *query, NSUInteger limit, NSProgress *progress) {
+    NSString *term = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    const NSUInteger count = MIN(cues.count, 20000);
+    const NSUInteger slots = MIN(MIN(limit, 12), count);
+    if (slots == 0 || term.length > 256) return @[];
+    progress.totalUnitCount = (int64_t)count;
+    NSMutableArray<NSDictionary *> *results = [NSMutableArray arrayWithCapacity:slots];
+    NSMutableSet<NSString *> *chosen = [NSMutableSet setWithCapacity:slots];
+    for (NSUInteger slot = 0; slot < slots; slot++) {
+        @autoreleasepool {
+            NSDictionary *best = nil;
+            NSString *bestKey = nil;
+            NSUInteger bestScore = NSUIntegerMax;
+            NSUInteger end = count * (slot + 1) / slots;
+            for (NSUInteger index = count * slot / slots; index < end; index++) {
+                if (progress.isCancelled) return nil;
+                id cue = cues[index];
+                if (![cue isKindOfClass:NSDictionary.class]) continue;
+                id text = cue[@"text"];
+                id time = cue[@"start"];
+                if (![text isKindOfClass:NSString.class] || [text length] == 0 || [text length] > 640 ||
+                    ![time isKindOfClass:NSNumber.class] ||
+                    CFGetTypeID((__bridge CFTypeRef)time) == CFBooleanGetTypeID()) continue;
+                double start = [time doubleValue];
+                if (!isfinite(start) || start < 0 || start > 8640000.0 ||
+                    (term.length != 0 && ![text localizedStandardContainsString:term])) continue;
+                NSString *clean = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+                if (clean.length == 0) continue;
+                NSUInteger score = clean.length > 120 ? clean.length - 120 : 120 - clean.length;
+                if (score >= bestScore) continue;
+                NSString *folded = [clean.precomposedStringWithCanonicalMapping
+                    stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:nil];
+                if ([chosen containsObject:folded]) continue;
+                best = @{@"text": [text copy], @"start": [time copy]};
+                bestKey = folded;
+                bestScore = score;
+            }
+            progress.completedUnitCount = (int64_t)end;
+            if (best != nil) {
+                [chosen addObject:bestKey];
+                [results addObject:best];
+            }
+        }
+    }
+    if (progress.isCancelled) return nil;
+    return [results sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *left, NSDictionary *right) {
+        return [left[@"start"] compare:right[@"start"]];
+    }];
 }

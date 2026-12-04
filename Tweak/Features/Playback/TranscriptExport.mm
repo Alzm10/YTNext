@@ -7,6 +7,8 @@
 #import "../../UI/OverlayButtonHost.h"
 #import "../Downloads/DownloadLog.h"
 #import "../../Runtime/ModuleRegistry.h"
+#import "../../Product/YTNextBookmarkStore.h"
+#import "../../Product/YTNextTranscriptProcessing.h"
 #import "PlayerTimeline.h"
 
 #import <math.h>
@@ -518,8 +520,13 @@ static void YTKACEFetchTranscript(id track,
 @property(nonatomic, copy) NSArray<NSDictionary *> *cues;
 @property(nonatomic, copy) NSArray<NSDictionary *> *visibleCues;
 @property(nonatomic, copy) BOOL (^seek)(double);
+@property(nonatomic, copy) BOOL (^isCurrentVideo)(void);
+@property(nonatomic, copy) NSString *videoID;
+@property(nonatomic, copy) NSString *videoTitle;
 @property(nonatomic, strong) dispatch_queue_t queue;
 @property(nonatomic, copy) dispatch_block_t pendingSearch;
+@property(nonatomic, strong) NSProgress *excerptProgress;
+@property(nonatomic) BOOL showsExcerpts;
 @property(nonatomic) NSUInteger searchRevision;
 @end
 
@@ -539,31 +546,57 @@ static void YTKACEFetchTranscript(id track,
     self.definesPresentationContext = YES;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithTitle:YTKACELocalized(@"Study Excerpts") style:UIBarButtonItemStylePlain
+        target:self action:@selector(toggleStudyExcerpts)];
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 68;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"cue"];
 }
 
 - (void)close {
+    [self.excerptProgress cancel];
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)dealloc {
+    [_excerptProgress cancel];
     if (_pendingSearch != nil) dispatch_block_cancel(_pendingSearch);
+}
+
+- (void)toggleStudyExcerpts {
+    self.showsExcerpts = !self.showsExcerpts;
+    self.title = YTKACELocalized(self.showsExcerpts ? @"Study Excerpts" : @"Transcript");
+    self.navigationItem.leftBarButtonItem.title = YTKACELocalized(self.showsExcerpts ? @"Full Transcript" : @"Study Excerpts");
+    [self updateSearchResultsForSearchController:self.navigationItem.searchController];
 }
 
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
     NSString *query = searchController.searchBar.text ?: @"";
     NSArray *cues = self.cues;
     NSUInteger revision = ++self.searchRevision;
+    BOOL excerpts = self.showsExcerpts;
     if (self.pendingSearch != nil) dispatch_block_cancel(self.pendingSearch);
+    [self.excerptProgress cancel];
+    NSProgress *progress = excerpts ? [NSProgress progressWithTotalUnitCount:(int64_t)cues.count] : nil;
+    self.excerptProgress = progress;
+    if (excerpts) {
+        UIActivityIndicatorView *indicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+        indicator.accessibilityLabel = YTKACELocalized(@"Finding local excerpts");
+        [indicator startAnimating];
+        self.tableView.backgroundView = indicator;
+        self.visibleCues = @[];
+        [self.tableView reloadData];
+    }
     __weak YTNextTranscriptBrowser *weakSelf = self;
     dispatch_block_t search = dispatch_block_create((dispatch_block_flags_t)0, ^{
-        NSArray *matches = YTNextFilterCaptionCues(cues, query);
+        NSArray *matches = excerpts ? YTNextTranscriptStudyExcerpts(cues, query, 8, progress)
+            : YTNextFilterCaptionCues(cues, query);
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextTranscriptBrowser *browser = weakSelf;
-            if (browser == nil || browser.searchRevision != revision) return;
+            if (browser == nil || browser.searchRevision != revision || matches == nil) return;
             browser.pendingSearch = nil;
+            browser.excerptProgress = nil;
             browser.visibleCues = matches;
             if (matches.count == 0) {
                 UILabel *empty = [UILabel new];
@@ -572,7 +605,7 @@ static void YTKACEFetchTranscript(id track,
                 empty.textAlignment = NSTextAlignmentCenter;
                 empty.textColor = UIColor.secondaryLabelColor;
                 empty.numberOfLines = 0;
-                empty.text = YTKACELocalized(@"No matching transcript lines");
+                empty.text = YTKACELocalized(excerpts ? @"No matching study excerpts" : @"No matching transcript lines");
                 browser.tableView.backgroundView = empty;
             } else {
                 browser.tableView.backgroundView = nil;
@@ -582,6 +615,27 @@ static void YTKACEFetchTranscript(id track,
     });
     self.pendingSearch = search;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 120 * NSEC_PER_MSEC), self.queue, search);
+}
+
+- (void)saveCue:(NSDictionary *)cue {
+    if (self.isCurrentVideo == nil || !self.isCurrentVideo()) {
+        YTKACEShowNotice(YTKACELocalized(@"The current video has changed."));
+        return;
+    }
+    YTNextBookmark *bookmark = [YTNextBookmark bookmarkForMediaKey:[@"youtube:" stringByAppendingString:self.videoID]
+        title:self.videoTitle ?: @"" note:cue[@"text"] milliseconds:(uint64_t)llround([cue[@"start"] doubleValue] * 1000)];
+    if (bookmark == nil) {
+        YTKACEShowNotice(YTKACELocalized(@"This excerpt could not be saved as a note."));
+        return;
+    }
+    dispatch_async(self.queue, ^{
+        NSError *error = nil;
+        BOOL saved = [YTNextLocalBookmarkStore() saveBookmark:bookmark error:&error];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTKACEShowNotice(YTKACELocalized(saved ? @"Saved to Bookmark Manager" :
+                (error.localizedDescription ?: @"This excerpt could not be saved as a note.")));
+        });
+    });
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -625,6 +679,13 @@ static void YTKACEFetchTranscript(id track,
             UIPasteboard.generalPasteboard.string = cue[@"text"];
             YTKACEShowNotice(YTKACELocalized(@"Transcript line copied"));
         }]];
+    if (self.showsExcerpts && self.videoID != nil) {
+        __weak YTNextTranscriptBrowser *weakSelf = self;
+        [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save Excerpt as Note")
+            style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+                [weakSelf saveCue:cue];
+            }]];
+    }
     [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     UIViewController *presenter = self.navigationItem.searchController.isActive ? self.navigationItem.searchController : self;
     [presenter presentViewController:actions animated:YES completion:nil];
@@ -706,6 +767,17 @@ static void YTKACEFetchTranscript(id track,
                 if (presenter == nil || presenter.isBeingDismissed || presenter.presentedViewController != nil) return;
                 YTNextTranscriptBrowser *browser = [[YTNextTranscriptBrowser alloc] initWithStyle:UITableViewStyleInsetGrouped];
                 browser.cues = cues;
+                browser.videoID = videoID;
+                browser.videoTitle = YTNextPlayerBookmarkTitle(currentHost);
+                if (videoID != nil) {
+                    browser.isCurrentVideo = ^BOOL{
+                        UIView *activeOverlay = weakOverlay;
+                        id activeHost = weakHost;
+                        return activeOverlay.window != nil && activeOverlay == weakSelf.overlay &&
+                            activeHost != nil && activeHost == YTKACETranscriptPlayer(activeOverlay) &&
+                            [videoID isEqual:YTNextPlayerBookmarkID(activeHost)];
+                    };
+                }
                 if (videoID != nil && YTNextPlayerBookmarkSource(currentHost) != nil) {
                     browser.seek = ^BOOL(double seconds) {
                         UIView *activeOverlay = weakOverlay;

@@ -35,4 +35,9 @@ FOUNDATION_EXPORT NSData * _Nullable YTNextTranscriptProcessingPayload(
     YTNextTranscriptRequest *request, YTNextTranscriptProvider *provider,
     YTNextTranscriptConsent * _Nullable consent);
 
+// Returns verbatim source cues with original timestamps, in playback order.
+// nil means cancelled. An empty result means there were no eligible excerpts.
+FOUNDATION_EXPORT NSArray<NSDictionary *> * _Nullable YTNextTranscriptStudyExcerpts(
+    NSArray<NSDictionary *> *cues, NSString *query, NSUInteger limit, NSProgress * _Nullable progress);
+
 NS_ASSUME_NONNULL_END

@@ -1,4 +1,5 @@
 #import "CaptionCues.h"
+#import <CoreFoundation/CoreFoundation.h>
 
 #import <math.h>
 
@@ -27,7 +28,8 @@ NSArray<NSDictionary *> *YTKACEParseCaptionCues(NSData *data) {
         if (trimmed.length == 0) continue;
         NSNumber *startMs = event[@"tStartMs"];
         NSNumber *durationMs = event[@"dDurationMs"];
-        if (![startMs isKindOfClass:NSNumber.class]) continue;
+        if (![startMs isKindOfClass:NSNumber.class] ||
+            CFGetTypeID((__bridge CFTypeRef)startMs) == CFBooleanGetTypeID()) continue;
         const double start = startMs.doubleValue / 1000.0;
         const double duration = [durationMs isKindOfClass:NSNumber.class]
             ? durationMs.doubleValue / 1000.0 : 2.0;

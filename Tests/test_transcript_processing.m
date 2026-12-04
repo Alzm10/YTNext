@@ -9,7 +9,8 @@ int main(void) {
             @{@"tStartMs": @1250, @"dDurationMs": @2000, @"segs": @[@{@"utf8": @"  Café "}, @{@"utf8": @"notes"}]},
             @{@"tStartMs": @83000, @"segs": @[@{@"utf8": @"Another line"}]},
             @{@"tStartMs": @(-1), @"segs": @[@{@"utf8": @"Invalid time"}]},
-            @{@"tStartMs": @"1200", @"segs": @[@{@"utf8": @"Invalid type"}]}
+            @{@"tStartMs": @"1200", @"segs": @[@{@"utf8": @"Invalid type"}]},
+            @{@"tStartMs": @YES, @"segs": @[@{@"utf8": @"Boolean timestamp"}]}
         ]} options:0 error:nil];
         NSArray<NSDictionary *> *cues = YTKACEParseCaptionCues(captions);
         assert(cues.count == 2 && [cues[0][@"start"] doubleValue] == 1.25);
@@ -19,6 +20,15 @@ int main(void) {
         assert(YTNextFilterCaptionCues(cues, @"missing").count == 0);
         assert(YTKACEParseCaptionCues([NSMutableData dataWithLength:8 * 1024 * 1024 + 1]) == nil);
         assert(YTKACEParseCaptionCues([@"[]" dataUsingEncoding:NSUTF8StringEncoding]) == nil);
+        NSProgress *progress = [NSProgress progressWithTotalUnitCount:0];
+        NSDictionary *excerpt = YTNextTranscriptStudyExcerpts(cues, @"  CAFE ", 8, progress).firstObject;
+        assert([excerpt[@"text"] isEqual:cues[0][@"text"]]);
+        assert([excerpt[@"start"] doubleValue] == 1.25);
+        assert(progress.completedUnitCount == cues.count);
+        assert(YTNextTranscriptStudyExcerpts(cues, @"outside the transcript", 8, nil).count == 0);
+        assert(YTNextTranscriptStudyExcerpts(@[cues[0], cues[0]], @"", 8, nil).count == 1);
+        [progress cancel];
+        assert(YTNextTranscriptStudyExcerpts(cues, @"", 8, progress) == nil);
 
         NSUUID *identifier = NSUUID.UUID;
         for (NSString *address in @[@"http://provider.example", @"https://user@provider.example",
