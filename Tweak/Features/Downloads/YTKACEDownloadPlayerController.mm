@@ -1,6 +1,8 @@
 #import "YTKACEDownloadPlayerController.h"
 #import "../../YTKACE.h"
 #import "../../Product/YTNextLocalSpeedPresets.h"
+#import "../../Product/YTNextLocalSubtitleStyle.h"
+#import "../../Settings/YTNextSubtitleStudio.h"
 #import "../../Runtime/Localization.h"
 #import "../../Runtime/Preferences.h"
 #import "../../Runtime/Hooking.h"
@@ -1683,6 +1685,8 @@ static UIImage *YTKACEScrubberThumb(CGFloat diameter, UIColor *color) {
 @property(nonatomic, strong) NSTimer *hideTimer;
 @property(nonatomic, strong) id timeObserver;
 @property(nonatomic, strong) UILabel *subtitleLabel;
+@property(nonatomic, strong) NSLayoutConstraint *subtitleTop;
+@property(nonatomic, strong) NSLayoutConstraint *subtitleBottom;
 @property(nonatomic, copy) NSArray<YTKACESubtitleCue *> *subtitleCues;
 @property(nonatomic, copy) NSString *subtitleMediaPath;
 @property(nonatomic, copy) NSString *channelMediaPath;
@@ -1731,6 +1735,7 @@ static BOOL YTKACECanForceOrientation(void) {
         postNotificationName:YTKACELibraryFullPlayerWillShowNotification object:self];
     self.view.backgroundColor = UIColor.blackColor;
     [self buildPlayer];
+    [self refreshSubtitleStyle];
     [self buildOptions];
     [self observePlayback];
     [self refreshControls];
@@ -1997,9 +2002,6 @@ static BOOL YTKACECanForceOrientation(void) {
     [self.controlsView addSubview:self.slider];
 
     self.subtitleLabel = [UILabel new];
-    self.subtitleLabel.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.72];
-    self.subtitleLabel.textColor = UIColor.whiteColor;
-    self.subtitleLabel.font = [UIFont systemFontOfSize:19.0 weight:UIFontWeightSemibold];
     self.subtitleLabel.textAlignment = NSTextAlignmentCenter;
     self.subtitleLabel.numberOfLines = 3;
     self.subtitleLabel.layer.cornerRadius = 5.0;
@@ -2034,6 +2036,8 @@ static BOOL YTKACECanForceOrientation(void) {
     [self.view addSubview:self.skipButton];
 
     UILayoutGuide *safe = self.controlsView.safeAreaLayoutGuide;
+    self.subtitleTop = [self.subtitleLabel.topAnchor constraintEqualToAnchor:top.bottomAnchor constant:12];
+    self.subtitleBottom = [self.subtitleLabel.bottomAnchor constraintEqualToAnchor:self.slider.topAnchor constant:-48];
     self.seekIndicatorX = [self.seekIndicator.centerXAnchor
         constraintEqualToAnchor:self.view.leadingAnchor];
     [NSLayoutConstraint activateConstraints:@[
@@ -2071,8 +2075,6 @@ static BOOL YTKACECanForceOrientation(void) {
                                                                       constant:30.0],
         [self.subtitleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor
                                                                        constant:-30.0],
-        [self.subtitleLabel.bottomAnchor constraintEqualToAnchor:self.slider.topAnchor
-                                                         constant:-48.0],
         self.seekIndicatorX,
         [self.seekIndicator.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
         [self.seekIndicator.heightAnchor constraintEqualToConstant:44.0],
@@ -2178,6 +2180,20 @@ static BOOL YTKACECanForceOrientation(void) {
     return button;
 }
 
+- (void)refreshSubtitleStyle {
+    NSDictionary *style = YTNextLocalSubtitleStyle(YTKACEPreferenceObject(YTNextLocalSubtitleStyleKey));
+    YTNextApplyLocalSubtitleStyle(self.subtitleLabel, style);
+    BOOL atTop = [style[@"position"] boolValue];
+    self.subtitleTop.active = NO;
+    self.subtitleBottom.active = NO;
+    self.subtitleTop.active = atTop;
+    self.subtitleBottom.active = !atTop;
+}
+
+- (void)localSubtitlePreferenceChanged:(NSNotification *)notification {
+    if ([notification.userInfo[@"key"] isEqual:YTNextLocalSubtitleStyleKey]) [self refreshSubtitleStyle];
+}
+
 - (void)observePlayback {
     __weak YTKACEDownloadPlayerController *weakSelf = self;
     self.timeObserver = [self.session.player addPeriodicTimeObserverForInterval:
@@ -2185,6 +2201,8 @@ static BOOL YTKACECanForceOrientation(void) {
         usingBlock:^(__unused CMTime time) {
             [weakSelf refreshControls];
         }];
+    [NSNotificationCenter.defaultCenter addObserver:self
+        selector:@selector(localSubtitlePreferenceChanged:) name:YTKACEPreferencesDidChangeNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(playbackChanged:)
         name:YTKACEDownloadPlaybackDidChangeNotification object:self.session];

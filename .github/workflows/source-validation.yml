@@ -183,6 +183,10 @@ jobs:
             Tweak/Features/Downloads/LocalChapterMarkers.m -o "$fixture_dir/test-local-chapters"
           "$fixture_dir/test-local-chapters"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation -framework CoreFoundation Tests/test_local_subtitle_style.m \
+            Tweak/Product/YTNextLocalSubtitleStyle.m -o "$fixture_dir/test-local-subtitle-style"
+          "$fixture_dir/test-local-subtitle-style"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_player_timeline.m \
             Tweak/Features/Playback/PlayerTimeline.m Tweak/Runtime/ModuleRegistry.m \
             Tweak/Product/YTNextChannelPlayback.m \

@@ -10,6 +10,7 @@ YTKACE_FILES = \
 	Tweak/Entry.mm \
 	Tweak/Product/YTNextViewingProfile.mm \
 	Tweak/Product/YTNextLocalSpeedPresets.m \
+	Tweak/Product/YTNextLocalSubtitleStyle.m \
 	Tweak/Product/YTNextChannelPlayback.m \
 	Tweak/Product/YTNextViewingProfileStore.m \
 	Tweak/Product/YTNextTranscriptProcessing.m \
@@ -20,6 +21,7 @@ YTKACE_FILES = \
 	Tweak/Product/YTNextLibraryCatalog.m \
 	Tweak/Product/YTNextLibraryBackup.m \
 	Tweak/Settings/YTNextControlCenter.m \
+	Tweak/Settings/YTNextSubtitleStudio.m \
 	Tweak/Product/YTNextHomeFilters.m \
 	Tweak/Product/YTNextBookmarkStore.m \
 	Tweak/Settings/YTNextHomeFilterController.m \

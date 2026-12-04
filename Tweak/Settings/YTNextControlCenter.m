@@ -1,4 +1,5 @@
 #import "YTNextControlCenter.h"
+#import "YTNextSubtitleStudio.h"
 #import "YTKACERootOptionsController.h"
 #import "YTKACESettingsPages.h"
 #import "YTNextDataCenter.h"
@@ -160,7 +161,9 @@ static NSArray<NSDictionary *> *PlayerStudioSections(void) {
             CenterRow(@"Local Speed Presets", @"Choose the rates shown in your audio and video players.", @"speedometer",
                 ^(UIViewController *source) { PresentSpeedPresets(source); }),
             PageRow(@"media-library", @"Media Library", @"Play saved media and set an A–B repeat range in player options.", @"play.rectangle"),
-            PageRow(@"gestures", @"Playback Gestures", @"Set the seek, double-tap and screen-edge controls.", @"hand.draw")
+            PageRow(@"gestures", @"Playback Gestures", @"Set the seek, double-tap and screen-edge controls.", @"hand.draw"),
+            CenterRow(@"Subtitle Studio", @"Style sidecar subtitles for local video.", @"captions.bubble",
+                ^(UIViewController *source) { OpenCenterPage(source, YTNextMakeSubtitleStudio()); })
         ]},
         @{@"title": @"Viewing Preferences", @"rows": @[
             CenterRow(@"Per-Channel Speed", @"Set a starting speed for a verified channel.", @"speedometer",
