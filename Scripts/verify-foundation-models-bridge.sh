@@ -13,5 +13,5 @@ xcrun --sdk iphoneos swiftc -swift-version 5 -O -target arm64-apple-ios26.0 -sdk
 xcrun lipo "$output" -verify_arch arm64
 xcrun nm -gU "$output" > "$fixture_dir/symbols"
 xcrun otool -L "$output" > "$fixture_dir/dependencies"
-rg -F 'OBJC_CLASS_$_YTNextFoundationModelsBridge' "$fixture_dir/symbols"
-rg -F '/FoundationModels.framework/' "$fixture_dir/dependencies"
+grep -F 'OBJC_CLASS_$_YTNextFoundationModelsBridge' "$fixture_dir/symbols"
+grep -F '/FoundationModels.framework/' "$fixture_dir/dependencies"
