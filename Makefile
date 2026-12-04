@@ -9,10 +9,12 @@ LIBRARY_NAME = YTKACE
 YTKACE_FILES = \
 	Tweak/Entry.mm \
 	Tweak/Product/YTNextViewingProfile.mm \
+	Tweak/Product/YTNextLocalSpeedPresets.m \
 	Tweak/Product/YTNextViewingProfileStore.m \
 	Tweak/Product/YTNextTranscriptProcessing.m \
 	Tweak/Settings/YTNextViewingProfilesController.m \
 	Tweak/Settings/YTNextDataCenter.m \
+	Tweak/Settings/YTNextControlCenter.m \
 	Tweak/Product/YTNextHomeFilters.m \
 	Tweak/Product/YTNextBookmarkStore.m \
 	Tweak/Settings/YTNextHomeFilterController.m \

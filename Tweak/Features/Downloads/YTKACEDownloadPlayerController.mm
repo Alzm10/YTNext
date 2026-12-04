@@ -1,5 +1,6 @@
 #import "YTKACEDownloadPlayerController.h"
 #import "../../YTKACE.h"
+#import "../../Product/YTNextLocalSpeedPresets.h"
 #import "../../Runtime/Localization.h"
 #import "../../Runtime/Preferences.h"
 #import "../../Runtime/Hooking.h"
@@ -2434,19 +2435,20 @@ static BOOL YTKACECanForceOrientation(void) {
 }
 
 - (void)selectSpeed {
-    NSArray<NSNumber *> *speeds = @[@0.25, @0.5, @0.75, @1.0, @1.25, @1.5, @1.75,
-                                    @2.0, @2.5, @3.0, @4.0, @5.0];
+    AVPlayerItem *item = self.session.player.currentItem;
+    NSArray<NSNumber *> *speeds = YTNextLocalSpeedMenu(NSUserDefaults.standardUserDefaults, self.session.playbackRate);
     NSMutableArray<NSString *> *titles = [NSMutableArray array];
     NSUInteger selected = 0;
     for (NSUInteger index = 0; index < speeds.count; index++) {
         NSNumber *speed = speeds[index];
-        [titles addObject:[NSString stringWithFormat:@"%.2gx", speed.floatValue]];
-        if (fabs(speed.floatValue - self.session.playbackRate) < 0.01) {
+        [titles addObject:[NSString stringWithFormat:@"%gx", speed.doubleValue]];
+        if (fabs(speed.doubleValue - self.session.playbackRate) < 0.001) {
             selected = index;
         }
     }
     YTKACEPresentSelectionMenu(self, self.view, YTKACELocalized(@"Playback Speed"), titles,
         selected, ^(NSUInteger index) {
+            if (item == nil || item != self.session.player.currentItem || index >= speeds.count) return;
             self.session.playbackRate = speeds[index].floatValue;
             [self refreshControls];
         });

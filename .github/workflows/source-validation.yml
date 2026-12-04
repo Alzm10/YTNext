@@ -150,6 +150,10 @@ jobs:
             Tweak/Product/YTNextBookmarkStore.m -o "$fixture_dir/test-bookmarks"
           "$fixture_dir/test-bookmarks"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation -framework CoreFoundation Tests/test_local_speed_presets.m \
+            Tweak/Product/YTNextLocalSpeedPresets.m -o "$fixture_dir/test-local-speed-presets"
+          "$fixture_dir/test-local-speed-presets"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation Tests/test_settings_organization.m -o "$fixture_dir/test-settings-organization"
           "$fixture_dir/test-settings-organization"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \

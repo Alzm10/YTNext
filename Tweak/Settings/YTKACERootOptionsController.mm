@@ -4,6 +4,7 @@
 #import "YTKACESettingsPages.h"
 #import "YTKACESettingsSearch.h"
 #import "YTNextRecoveryController.h"
+#import "YTNextControlCenter.h"
 #import "../Runtime/StartupRecovery.h"
 #import "../Runtime/Preferences.h"
 #import "../Runtime/Localization.h"
@@ -725,14 +726,18 @@ UIViewController *YTKACEMakeDownloadLogController(void) {
 }
 
 - (void)closeSettings {
-    [self dismissViewControllerAnimated:YES completion:nil];
+    if (self.navigationController.viewControllers.firstObject != self) {
+        [self.navigationController popViewControllerAnimated:YES];
+    } else {
+        [self dismissViewControllerAnimated:YES completion:nil];
+    }
 }
 
 @end
 
 UINavigationController *YTKACEMakeSettingsNavigationController(void) {
     UIViewController *root = YTNextStartupSafeMode()
-        ? YTNextMakeRecoveryController(YES) : [YTKACERootOptionsController new];
+        ? YTNextMakeRecoveryController(YES) : YTNextMakeControlCenter();
     UINavigationController *navigation = [[UINavigationController alloc]
         initWithRootViewController:root];
     navigation.modalPresentationStyle = UIModalPresentationFullScreen;
