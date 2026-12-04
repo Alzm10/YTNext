@@ -1,4 +1,5 @@
 #import "../../YTKACE.h"
+#import "../../Product/YTNextViewingProfileStore.h"
 #import "../../Runtime/Hooking.h"
 #import "../../Runtime/Preferences.h"
 #import "../Downloads/DownloadLog.h"
@@ -240,6 +241,8 @@ static BOOL YTKACEAgeValue(id receiver, SEL selector) {
 
 NSInteger YTKACECaptionsMode(void) {
     if (!YTKACEMasterEnabled()) return 0;
+    NSNumber *override = YTNextViewingProfileStore.sharedStore.activeProfile.playback[@"captions"];
+    if (override != nil) return override.integerValue;
     id stored = [NSUserDefaults.standardUserDefaults objectForKey:@"YTKACE.Preference.Playback.CaptionsMode"];
     if ([stored respondsToSelector:@selector(integerValue)]) return MAX(0, MIN(2, [stored integerValue]));
     if (YTKACEFeatureEnabled(@"YTKACE.Preference.Playback.CaptionsDisabled")) return 2;

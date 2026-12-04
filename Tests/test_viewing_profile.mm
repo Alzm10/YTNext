@@ -1,4 +1,5 @@
 #import "../Tweak/Product/YTNextViewingProfile.h"
+#import "../Tweak/Product/YTNextViewingProfileStore.h"
 #include <cassert>
 #include <cstdio>
 
@@ -15,6 +16,43 @@ static YTNextViewingProfile *read(NSDictionary *value) {
     YTNextViewingProfile *profile = [YTNextViewingProfile profileWithJSON:data error:&error];
     assert((error == nil) == (profile != nil));
     return profile;
+}
+
+static void testPlaybackStore(YTNextViewingProfile *legacy) {
+    NSString *domain = [@"org.ytnext.profiles.fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:domain];
+    [defaults setDouble:1.5 forKey:@"YTKACE.Preference.Player.CustomRate"];
+    YTNextViewingProfileStore *store = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
+    assert(store.profiles.count == 9);
+    assert(store.activeProfile.playback.count == 0 && [store.activeProfile.name isEqual:@"Everyday"]);
+    YTNextViewingProfile *learning = store.profiles[1];
+    assert([store activateProfile:learning.identifier]);
+    assert([store.activeProfile.playback[@"captions"] isEqual:@1]);
+    assert([defaults doubleForKey:@"YTKACE.Preference.Player.CustomRate"] == 1.5);
+    assert(![store removeProfile:learning.identifier]);
+
+    YTNextViewingProfile *custom = [legacy profileWithIdentifier:NSUUID.UUID name:@"Fixture Custom"
+        playback:@{@"speed": @1.1, @"captions": @2, @"stopAutoplay": @NO} error:nil];
+    assert(custom != nil);
+    assert([custom decisionForChannel:nil title:@"word"] == YTNextContentBlockedKeyword);
+    assert([store saveProfile:custom]);
+    assert([store activateProfile:custom.identifier]);
+    YTNextViewingProfileStore *reopened = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
+    assert([reopened.activeProfile.identifier isEqual:custom.identifier]);
+    assert([reopened.activeProfile.playback isEqual:custom.playback]);
+    assert([reopened removeProfile:custom.identifier]);
+    assert([reopened.activeProfile.name isEqual:@"Everyday"]);
+    assert([legacy profileWithIdentifier:NSUUID.UUID name:@"Bad" playback:@{@"speed": @YES} error:nil] == nil);
+    assert([legacy profileWithIdentifier:NSUUID.UUID name:@"Bad" playback:@{@"captions": @1.5} error:nil] == nil);
+    assert([legacy profileWithIdentifier:NSUUID.UUID name:@"Bad" playback:@{@"stopAutoplay": @1} error:nil] == nil);
+
+    NSDictionary *future = @{@"schema": @99, @"unknown": @"preserve"};
+    [defaults setObject:future forKey:YTNextViewingProfileStateKey];
+    YTNextViewingProfileStore *unsupported = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
+    assert(!unsupported.canModify);
+    assert(![unsupported activateProfile:learning.identifier]);
+    assert([[defaults objectForKey:YTNextViewingProfileStateKey] isEqual:future]);
+    [defaults removePersistentDomainForName:domain];
 }
 
 int main() {
@@ -34,6 +72,7 @@ int main() {
         YTNextViewingProfile *copy = [YTNextViewingProfile profileWithJSON:data error:nil];
         assert([copy.identifier isEqual:profile.identifier]);
         assert([[copy JSONDataWithError:nil] isEqual:data]);
+        testPlaybackStore(profile);
 
         NSMutableDictionary *invalid = example();
         invalid[@"schema"] = @YES;

@@ -2,6 +2,7 @@
 #import "LocalContentRules.hpp"
 #import <CoreFoundation/CoreFoundation.h>
 #include <utility>
+#include <cmath>
 
 static NSString *const ProfileErrorDomain = @"YTNextViewingProfile";
 static const NSUInteger MaximumProfileBytes = 1024 * 1024;
@@ -42,6 +43,25 @@ static bool ExactKeys(NSDictionary *value, NSArray<NSString *> *keys) {
 static bool IsBoolean(id value) {
     return [value isKindOfClass:NSNumber.class] &&
         CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID();
+}
+
+static BOOL ValidPlayback(id value) {
+    if (![value isKindOfClass:NSDictionary.class] || [value count] > 3) return NO;
+    for (NSString *key in value) {
+        id number = value[key];
+        if (![number isKindOfClass:NSNumber.class]) return NO;
+        double raw = [number doubleValue];
+        if ([key isEqual:@"speed"]) {
+            if (IsBoolean(number) || !std::isfinite(raw) || raw < 0.25 || raw > 5.0) return NO;
+        } else if ([key isEqual:@"captions"]) {
+            if (IsBoolean(number) || raw != [number integerValue] || raw < 0 || raw > 2) return NO;
+        } else if ([key isEqual:@"stopAutoplay"]) {
+            if (!IsBoolean(number)) return NO;
+        } else {
+            return NO;
+        }
+    }
+    return YES;
 }
 
 static NSArray<NSString *> *ParseRules(id value, bool channel, std::vector<std::string> &output) {
@@ -94,6 +114,7 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
         _identifier = identifier;
         _name = [name copy];
         _record = [record copy];
+        _playback = [_record[@"playback"] copy] ?: @{};
         _filters = std::move(filters);
     }
     return self;
@@ -106,8 +127,11 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
     }
     id raw = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
     if (raw == nil) return nil;
-    if (!ExactKeys(raw, @[@"schema", @"id", @"name", @"rules"]) ||
-        ![raw[@"schema"] isEqual:@1] || IsBoolean(raw[@"schema"]) ||
+    id schema = [raw isKindOfClass:NSDictionary.class] ? raw[@"schema"] : nil;
+    BOOL legacy = [schema isEqual:@1] && !IsBoolean(schema);
+    BOOL current = [schema isEqual:@2] && ExactKeys(raw, @[@"schema", @"id", @"name", @"rules", @"playback"])
+        && ValidPlayback(raw[@"playback"]);
+    if ((!legacy && !current) || (legacy && !ExactKeys(raw, @[@"schema", @"id", @"name", @"rules"])) ||
         !ValidText(raw[@"id"], 36) || !ValidText(raw[@"name"], 80)) {
         ProfileError(error, @"The viewing profile version or fields are invalid.");
         return nil;
@@ -139,10 +163,26 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
             return nil;
         }
     }
-    NSDictionary *record = @{@"schema": @1, @"id": identifier.UUIDString, @"name": name,
+    NSMutableDictionary *record = [@{@"schema": schema, @"id": identifier.UUIDString, @"name": name,
         @"rules": @{@"allowlistOnly": @(filters.allowlistOnly), @"allowedChannels": allowed,
-            @"blockedChannels": blocked, @"blockedTitles": titles, @"keywords": keywords}};
+            @"blockedChannels": blocked, @"blockedTitles": titles, @"keywords": keywords}} mutableCopy];
+    if (current) record[@"playback"] = raw[@"playback"];
     return [[self alloc] initWithIdentifier:identifier name:name record:record filters:std::move(filters)];
+}
+
+- (instancetype)profileWithIdentifier:(NSUUID *)identifier name:(NSString *)name
+    playback:(NSDictionary<NSString *, NSNumber *> *)playback error:(NSError **)error {
+    if (!ValidPlayback(playback) || !ValidText(name, 80) || identifier == nil) {
+        ProfileError(error, @"The viewing profile preferences are invalid.");
+        return nil;
+    }
+    NSMutableDictionary *updated = [_record mutableCopy];
+    updated[@"schema"] = @2;
+    updated[@"id"] = identifier.UUIDString;
+    updated[@"name"] = name;
+    updated[@"playback"] = playback;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:updated options:0 error:error];
+    return data == nil ? nil : [YTNextViewingProfile profileWithJSON:data error:error];
 }
 
 - (NSData *)JSONDataWithError:(NSError **)error {

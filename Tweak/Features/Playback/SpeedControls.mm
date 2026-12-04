@@ -2,9 +2,11 @@
 #import "../../Runtime/Hooking.h"
 #import "../../Runtime/ModuleRegistry.h"
 #import "../../Runtime/Preferences.h"
+#import "../../Product/YTNextViewingProfileStore.h"
 #import "../../UI/Assets.h"
 #import "../../UI/OverlayButtonHost.h"
 #import "../Downloads/DownloadLog.h"
+#import "PlayerTimeline.h"
 
 #import <AVFoundation/AVFoundation.h>
 #import <math.h>
@@ -107,6 +109,7 @@ static id YTKACESpeedObject(id target, NSString *name) {
 }
 
 static void YTKACESavePlayedRate(float rate) {
+    if (YTNextViewingProfileStore.sharedStore.activeProfile.playback[@"speed"] != nil) return;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if ([defaults floatForKey:YTKACELastRateKey] != rate) {
         [defaults setFloat:rate forKey:YTKACELastRateKey];
@@ -221,7 +224,10 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
 @property(nonatomic, weak) UIButton *valueButton;
 @property(nonatomic, weak) id rateSource;
 - (BOOL)setRate:(double)rate;
+- (BOOL)applyRate:(double)rate toObject:(id)object depth:(NSUInteger)depth;
 @property(nonatomic, copy) NSString *primedVideo;
+@property(nonatomic, weak) id primedProfileSource;
+@property(nonatomic, weak) id primedSource;
 @property(nonatomic, assign) double observedRate;
 @property(nonatomic, readonly) double currentRate;
 - (void)decrease;
@@ -316,10 +322,33 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
 }
 
 - (BOOL)primeStartRateForSource:(id)source {
+    YTNextViewingProfile *profile = YTNextViewingProfileStore.sharedStore.activeProfile;
+    NSNumber *profileRate = profile.playback[@"speed"];
+    if (profileRate != nil && !YTKACESourceUsesShortsRate(source)) {
+        NSString *verifiedID = YTNextPlayerBookmarkID(source);
+        if (verifiedID == nil) return NO;
+        id delegate = self.eventsDelegate;
+        if (self.overlay.window == nil || delegate == nil ||
+            (delegate != source && ![verifiedID isEqual:YTNextPlayerBookmarkID(delegate)])) return NO;
+        BOOL samePlayerVideo = self.primedSource == source && [self.primedVideo isEqual:verifiedID];
+        if (samePlayerVideo) return NO;
+        self.primedSource = source;
+        self.primedProfileSource = source;
+        self.primedVideo = verifiedID;
+        double rate = profileRate.doubleValue;
+        if (fabs([self rateFromObject:source depth:0] - rate) < 0.01 ||
+            ![verifiedID isEqual:YTNextPlayerBookmarkID(source)] ||
+            ![self applyRate:rate toObject:source depth:0]) return NO;
+        self.observedRate = rate;
+        YTKACESetSpeedTitle(self.valueButton, YTKACESpeedText(rate));
+        return YES;
+    }
     NSString *identifier = [self identifierForSource:source];
     if (identifier.length == 0) return NO;
     if ([self.primedVideo isEqualToString:identifier]) return NO;
     self.primedVideo = identifier;
+    self.primedSource = source;
+    self.primedProfileSource = nil;
 
     const double target = YTKACESourceUsesShortsRate(source)
         ? YTKACEShortsRate() : YTKACEStartPlaybackRate();
@@ -338,14 +367,17 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
         ![key isEqualToString:YTKACEShortsRateKey]) {
         return;
     }
-    self.primedVideo = nil;
     id source = self.rateSource;
+    if (YTNextViewingProfileStore.sharedStore.activeProfile.playback[@"speed"] != nil &&
+        !YTKACESourceUsesShortsRate(source)) return;
+    self.primedVideo = nil;
     if ([self rateFromObject:source depth:0] >= 0.25) {
         [self primeStartRateForSource:source];
     }
 }
 
 - (void)playbackTimeChanged:(NSNotification *)notification {
+    if (!NSThread.isMainThread) return;
     self.rateSource = notification.object;
     if ([self primeStartRateForSource:notification.object]) {
         return;
@@ -361,7 +393,7 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
         return;
     }
     self.observedRate = rate;
-    if (!YTKACESourceUsesShortsRate(notification.object)) {
+    if (self.primedProfileSource != notification.object && !YTKACESourceUsesShortsRate(notification.object)) {
         YTKACESavePlayedRate((float)rate);
     }
     YTKACESetSpeedTitle(self.valueButton, YTKACESpeedText(rate));

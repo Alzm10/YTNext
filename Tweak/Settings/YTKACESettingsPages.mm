@@ -1,5 +1,6 @@
 #import "YTNextHomeFilterController.h"
 #import "YTNextBookmarkManager.h"
+#import "YTNextViewingProfilesController.h"
 #import "../Features/Playback/VideoBookmarks.h"
 #import "YTKACESettingsPages.h"
 #import "YTNextRecoveryController.h"
@@ -2626,6 +2627,7 @@ NSArray<NSDictionary *> *YTKACESettingsMenu(void) {
             @{@"id": @"feed", @"title": @"Home & Feed", @"detail": @"Home redesign, shelves, mixes, and posts", @"symbol": @"house"}
         ]},
         @{@"header": @"PLAYBACK", @"rows": @[
+            @{@"id": @"viewing-profiles", @"title": @"Viewing Profiles", @"detail": @"Switch playback preferences for different sessions", @"symbol": @"person.crop.rectangle"},
             @{@"id": @"player", @"title": @"Player Studio", @"detail": @"Buttons, speed, background audio, and controls", @"symbol": @"play.rectangle"},
             @{@"id": @"quality", @"title": @"Video Quality", @"detail": @"Default quality on Wi-Fi and mobile data", @"symbol": @"sparkles.tv"},
             @{@"id": @"captions", @"title": @"Captions", @"detail": @"Captions on or off, language, and transcript", @"symbol": @"captions.bubble"},
@@ -2719,6 +2721,7 @@ UIViewController *YTKACEMakeSettingsPage(NSString *pageID) {
     }
     if ([pageID isEqualToString:@"home-filters"]) return YTNextMakeHomeFilterController();
     if ([pageID isEqualToString:@"bookmarks-manager"]) return YTNextMakeBookmarkManager();
+    if ([pageID isEqualToString:@"viewing-profiles"]) return YTNextMakeViewingProfilesController();
     if ([pageID isEqualToString:@"system-health"]) return YTNextMakeRecoveryController(NO);
     if ([pageID isEqualToString:@"media-library"]) {
         YTKACEDownloadsController *controller = [YTKACEDownloadsController new];

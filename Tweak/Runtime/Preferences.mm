@@ -1,6 +1,7 @@
 #import "Preferences.h"
 #import "Localization.h"
 #import "../Features/Downloads/SABRDownloader.h"
+#import "../Product/YTNextViewingProfileStore.h"
 
 #import <UIKit/UIKit.h>
 
@@ -267,6 +268,10 @@ BOOL YTKACEMasterEnabled(void) {
 BOOL YTKACEFeatureEnabled(NSString *key) {
     if (!YTKACEMasterEnabled() || key.length == 0) {
         return NO;
+    }
+    if ([key isEqualToString:@"YTKACE.Preference.Playback.AutoplayDisabled"]) {
+        NSNumber *override = YTNextViewingProfileStore.sharedStore.activeProfile.playback[@"stopAutoplay"];
+        if (override != nil) return override.boolValue;
     }
     return [YTKACEDefaults() boolForKey:key];
 }

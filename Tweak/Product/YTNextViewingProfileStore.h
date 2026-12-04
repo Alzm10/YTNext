@@ -1,0 +1,21 @@
+#import "YTNextViewingProfile.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+FOUNDATION_EXPORT NSString *const YTNextViewingProfileStateKey;
+
+@interface YTNextViewingProfileStore : NSObject
+@property (nonatomic, readonly, copy) NSArray<YTNextViewingProfile *> *profiles;
+@property (nonatomic, readonly) YTNextViewingProfile *activeProfile;
+@property (nonatomic, readonly) BOOL canModify;
+
++ (instancetype)sharedStore;
+- (instancetype)initWithDefaults:(NSUserDefaults *)defaults NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+- (BOOL)activateProfile:(NSUUID *)identifier;
+- (BOOL)saveProfile:(YTNextViewingProfile *)profile;
+- (BOOL)removeProfile:(NSUUID *)identifier;
+- (BOOL)isBuiltIn:(NSUUID *)identifier;
+@end
+
+NS_ASSUME_NONNULL_END

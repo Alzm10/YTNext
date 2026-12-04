@@ -141,7 +141,7 @@ jobs:
           "$fixture_dir/test-modules"
           xcrun --sdk macosx clang++ -std=c++17 -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_viewing_profile.mm \
-            Tweak/Product/YTNextViewingProfile.mm -o "$fixture_dir/test-profiles"
+            Tweak/Product/YTNextViewingProfile.mm Tweak/Product/YTNextViewingProfileStore.m -o "$fixture_dir/test-profiles"
           "$fixture_dir/test-profiles"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_bookmark_store.m \
