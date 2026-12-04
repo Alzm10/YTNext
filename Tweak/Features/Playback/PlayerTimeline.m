@@ -65,12 +65,20 @@ static double BookmarkDuration(id player) {
     return NAN;
 }
 
-BOOL YTNextPlayerBookmarkPosition(id player, uint64_t *milliseconds) {
+BOOL YTNextPlayerReadTimeline(id player, double *position, double *total) {
     double duration = BookmarkDuration(player);
     double current = NumberResult(player, @"currentVideoMediaTime");
     if (!isfinite(current)) current = NumberResult(player, @"mediaTime");
     if (!isfinite(duration) || !isfinite(current) || current < 0.0 || current > duration
         || current > 9007199254740.0) return NO;
+    if (position != NULL) *position = current;
+    if (total != NULL) *total = duration;
+    return YES;
+}
+
+BOOL YTNextPlayerBookmarkPosition(id player, uint64_t *milliseconds) {
+    double current;
+    if (!YTNextPlayerReadTimeline(player, &current, NULL)) return NO;
     if (milliseconds != NULL) *milliseconds = (uint64_t)llround(current * 1000.0);
     return YES;
 }

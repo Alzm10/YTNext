@@ -1392,3 +1392,13 @@ Licensed under CC BY-NC-SA 4.0.";
 "Copy Line" = "Copy Line";
 "Transcript line copied" = "Transcript line copied";
 "Browse Transcript" = "Browse Transcript";
+
+"Startup Work" = "Startup Work";
+"Switches apply after you close and reopen the app. The status describes this launch." = "Switches apply after you close and reopen the app. The status describes this launch.";
+"Custom Sleep Timer" = "Custom Sleep Timer";
+"Enter a whole number from 1 to 720 minutes." = "Enter a whole number from 1 to 720 minutes.";
+"Start Timer" = "Start Timer";
+"Pause and Show Notice" = "Pause and Show Notice";
+"Pause Quietly" = "Pause Quietly";
+"End of video is unavailable for this player." = "End of video is unavailable for this player.";
+"Sleep timer ended. Playback could not be paused." = "Sleep timer ended. Playback could not be paused.";

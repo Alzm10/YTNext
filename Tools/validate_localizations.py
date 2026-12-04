@@ -43,6 +43,15 @@ YTNEXT_KEYS = {
     "Bookmark Backups",
     "Import Bookmarks",
     "Export Bookmarks",
+    "Startup Work",
+    "Switches apply after you close and reopen the app. The status describes this launch.",
+    "Custom Sleep Timer",
+    "Enter a whole number from 1 to 720 minutes.",
+    "Start Timer",
+    "Pause and Show Notice",
+    "Pause Quietly",
+    "End of video is unavailable for this player.",
+    "Sleep timer ended. Playback could not be paused.",
 }
 
 

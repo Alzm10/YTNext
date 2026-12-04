@@ -53,6 +53,9 @@ int main(void) {
         player.currentVideoDuration = 90.0f;
         player.currentVideoMediaTime = 7.125;
         uint64_t milliseconds = 0;
+        double current = -1.0, duration = -1.0;
+        assert(YTNextPlayerReadTimeline(player, &current, &duration));
+        assert(current == 7.125 && duration == 90);
         assert(YTNextPlayerBookmarkPosition(player, &milliseconds) && milliseconds == 7125);
         assert([YTNextPlayerBookmarkID(player) isEqualToString:player.currentVideoID]);
         assert(YTNextPlayerBookmarkSource(player) == player);
@@ -74,6 +77,8 @@ int main(void) {
         assert(YTNextPlayerBookmarkID(player) == nil);
         player.currentVideoDuration = 0.0f;
         assert(!YTNextPlayerBookmarkPosition(player, &milliseconds));
+        assert(!YTNextPlayerReadTimeline(player, &current, &duration));
+        assert(current == 7.125 && duration == 90);
 
         IncompatibleTimeline *incompatible = [IncompatibleTimeline new];
         assert(YTNextPlayerBookmarkID(incompatible) == nil);

@@ -1,19 +1,31 @@
 #import "../../YTKACE.h"
 #import "../../Runtime/Hooking.h"
 #import "../../Runtime/Localization.h"
+#import "../../Runtime/ModuleRegistry.h"
 #import "../../Runtime/Preferences.h"
 #import "../../UI/Assets.h"
+#import "../../UI/Notice.h"
 #import "../../UI/OverlayButtonHost.h"
+#import "PlayerTimeline.h"
 
 #import <AVFoundation/AVFoundation.h>
+#import <mach/mach_time.h>
 #import <math.h>
+#import <objc/runtime.h>
 #import <objc/message.h>
 
-static double YTKACEPlayerDouble(id receiver, NSString *name) {
-    SEL selector = NSSelectorFromString(name);
-    if (![receiver respondsToSelector:selector]) return 0.0;
-    double value = ((double (*)(id, SEL))objc_msgSend)(receiver, selector);
-    return isfinite(value) ? value : 0.0;
+static NSString *const YTNextSleepTimerQuietKey = @"YTKACE.Preference.Player.SleepTimerQuiet";
+
+static NSTimeInterval YTNextSleepTimerClock(void) {
+    static mach_timebase_info_data_t timebase;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ mach_timebase_info(&timebase); });
+    return (double)mach_continuous_time() * timebase.numer / timebase.denom / NSEC_PER_SEC;
+}
+
+static BOOL YTNextSleepTimerMethod(id receiver, NSString *selector, const char *types) {
+    return receiver != nil &&
+        YTNextMethodMatches(NSStringFromClass(object_getClass(receiver)), selector, NO, types);
 }
 
 static NSString *YTKACEPadUnit(void) {
@@ -32,35 +44,8 @@ static NSString *YTKACEPaddedTitle(NSString *title) {
 static NSString *YTKACESelectedRowTitle;
 static const NSInteger YTKACECheckmarkTag = 0x5943484B;
 
-static void YTKACEShowSleepTimerEndedAlert(void) {
-    Class alertClass = NSClassFromString(@"YTAlertView");
-    if (alertClass == Nil) return;
-    id alert = [[alertClass alloc] init];
-    SEL show = NSSelectorFromString(@"show");
-    SEL setTitle = NSSelectorFromString(@"setTitle:");
-    SEL setMessage = NSSelectorFromString(@"setMessage:");
-    SEL addTitle = NSSelectorFromString(
-        @"addTitle:iconImage:withStyle:automationIdentifier:action:");
-    if (![alert respondsToSelector:show] ||
-        ![alert respondsToSelector:setMessage]) {
-        return;
-    }
-    if ([alert respondsToSelector:setTitle]) {
-        ((void (*)(id, SEL, id))objc_msgSend)(
-            alert, setTitle, YTKACELocalized(@"Sleep timer"));
-    }
-    ((void (*)(id, SEL, id))objc_msgSend)(
-        alert, setMessage,
-        YTKACELocalized(@"Sleep timer ended. Playback has been paused."));
-    if ([alert respondsToSelector:addTitle]) {
-        ((void (*)(id, SEL, id, id, int, id, dispatch_block_t))objc_msgSend)(
-            alert, addTitle, YTKACELocalized(@"OK"), nil, 0, nil, ^{});
-    }
-    ((void (*)(id, SEL))objc_msgSend)(alert, show);
-}
-
 static NSString *YTKACEClockText(double seconds) {
-    NSInteger total = (NSInteger)round(seconds);
+    NSInteger total = (NSInteger)ceil(seconds);
     if (total < 0) total = 0;
     if (total >= 3600) {
         return [NSString stringWithFormat:@"%ld:%02ld:%02ld",
@@ -76,8 +61,10 @@ static NSString *YTKACEClockText(double seconds) {
 @property(nonatomic, weak) UIButton *button;
 @property(nonatomic, weak) id playerController;
 @property(nonatomic, weak) id statusBarController;
-@property(nonatomic, assign) BOOL stopAtEndOfVideo;
-@property(nonatomic, assign) NSTimeInterval remaining;
+@property(nonatomic, copy) NSString *endVideoID;
+@property(nonatomic, weak) id endVideoPlayer;
+@property(nonatomic) NSTimeInterval deadline;
+@property(nonatomic) NSInteger selectedMinutes;
 @property(nonatomic, strong) NSTimer *tick;
 - (BOOL)isActive;
 - (NSString *)statusText;
@@ -105,74 +92,94 @@ static NSString *YTKACEClockText(double seconds) {
                selector:@selector(playbackTimeChanged:)
                    name:@"YTKACEPlaybackTimeDidChange"
                  object:nil];
-        [NSNotificationCenter.defaultCenter
-            addObserver:self
-               selector:@selector(videoDidEnd:)
-                   name:AVPlayerItemDidPlayToEndTimeNotification
-                 object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(applicationDidBecomeActive:)
+            name:UIApplicationDidBecomeActiveNotification object:nil];
     }
     return self;
 }
 
 - (BOOL)isActive {
-    return self.remaining > 0.0 || self.stopAtEndOfVideo;
+    return self.deadline > 0.0 || self.endVideoID != nil;
 }
 
 - (double)videoTimeRemaining {
-    id controller = self.playerController;
-    double total = YTKACEPlayerDouble(controller, @"currentVideoTotalMediaTime");
-    double current = YTKACEPlayerDouble(controller, @"currentVideoMediaTime");
-    return total > 0.0 ? total - current : 0.0;
+    double current, duration;
+    id player = self.endVideoID != nil ? self.endVideoPlayer : self.playerController;
+    if (!YTNextPlayerReadTimeline(player, &current, &duration) || duration > 9007199254740.0) return NAN;
+    return duration - current;
 }
 
 - (NSString *)statusText {
-    if (self.stopAtEndOfVideo) {
+    if (self.endVideoID != nil) {
         double left = [self videoTimeRemaining];
-        return left > 0.0
-            ? YTKACEClockText(left)
-            : YTKACELocalized(@"End of video");
+        return isfinite(left) ? YTKACEClockText(left) : YTKACELocalized(@"End of video");
     }
-    if (self.remaining <= 0.0) return nil;
-    return YTKACEClockText(self.remaining);
+    if (self.deadline <= 0.0) return nil;
+    return YTKACEClockText(MAX(0.0, self.deadline - YTNextSleepTimerClock()));
 }
 
 - (void)refreshStatusBar {
     id controller = self.statusBarController;
-    if (controller == nil) return;
-    SEL update = NSSelectorFromString(@"updateWithSleepTimerActiveStatus:");
-    if ([controller respondsToSelector:update]) {
-        ((void (*)(id, SEL, BOOL))objc_msgSend)(controller, update, [self isActive]);
+    NSString *activeTypes = [NSString stringWithFormat:@"v@:%s", @encode(BOOL)];
+    if (YTNextSleepTimerMethod(controller, @"updateWithSleepTimerActiveStatus:", activeTypes.UTF8String)) {
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(controller,
+            NSSelectorFromString(@"updateWithSleepTimerActiveStatus:"), [self isActive]);
     }
-    SEL latest = NSSelectorFromString(@"updateSleepTimerSlimStatusBarLatestText");
-    if ([controller respondsToSelector:latest]) {
-        ((void (*)(id, SEL))objc_msgSend)(controller, latest);
+    if (YTNextSleepTimerMethod(controller, @"updateSleepTimerSlimStatusBarLatestText", "v@:")) {
+        ((void (*)(id, SEL))objc_msgSend)(controller,
+            NSSelectorFromString(@"updateSleepTimerSlimStatusBarLatestText"));
     }
 }
 
 - (void)playbackTimeChanged:(NSNotification *)notification {
+    // Hosts can publish a tick during loading while the timeline is unavailable.
+    if (!NSThread.isMainThread) return;
     self.playerController = notification.object;
-    if (!self.stopAtEndOfVideo) return;
-    if ([self videoTimeRemaining] <= 0.75) {
+    if (self.endVideoID == nil) return;
+    if (self.endVideoPlayer == nil) {
+        [self cancelTimer];
+        return;
+    }
+    if (notification.object != self.endVideoPlayer) return;
+    NSString *currentVideo = YTNextPlayerBookmarkID(self.endVideoPlayer);
+    if (currentVideo == nil) return;
+    if (![self.endVideoID isEqualToString:currentVideo]) {
+        [self cancelTimer];
+        return;
+    }
+    double remaining = [self videoTimeRemaining];
+    if (isfinite(remaining) && remaining <= 0.75) {
         [self finish];
         return;
     }
+    [self updateButton];
     [self refreshStatusBar];
 }
 
-- (void)tickFired {
-    if (self.remaining <= 0.0) return;
-    self.remaining -= 1.0;
-    if (self.remaining <= 0.0) {
+- (void)checkCountdown {
+    if (self.deadline <= 0.0) return;
+    if (YTNextSleepTimerClock() >= self.deadline) {
         [self finish];
         return;
     }
+    [self updateButton];
     [self refreshStatusBar];
+}
+
+- (void)applicationDidBecomeActive:(NSNotification *)notification {
+    (void)notification;
+    [self checkCountdown];
+}
+
+- (void)timerFired:(NSTimer *)timer {
+    if (timer == self.tick) [self checkCountdown];
 }
 
 - (void)updateButton {
-    self.button.tintColor = [self isActive]
-        ? YTKACEAccentColor()
-        : UIColor.whiteColor;
+    self.button.tintColor = [self isActive] ? YTKACEAccentColor() : UIColor.whiteColor;
+    self.button.accessibilityLabel = YTKACELocalized(@"Sleep Timer");
+    self.button.accessibilityValue = self.endVideoID != nil ? YTKACELocalized(@"End of video") :
+        [self statusText] ?: YTKACELocalized(@"Off");
 }
 
 - (AVPlayer *)playerInLayer:(CALayer *)layer {
@@ -187,64 +194,107 @@ static NSString *YTKACEClockText(double seconds) {
     return nil;
 }
 
-- (void)pausePlayback {
-    id controller = self.playerController;
-    SEL pause = NSSelectorFromString(@"pause");
-    if ([controller respondsToSelector:pause]) {
-        ((void (*)(id, SEL))objc_msgSend)(controller, pause);
-        return;
+- (BOOL)pausePlayback {
+    id controller = self.endVideoID != nil ? self.endVideoPlayer : self.playerController;
+    if (YTNextSleepTimerMethod(controller, @"pause", "v@:")) {
+        ((void (*)(id, SEL))objc_msgSend)(controller, NSSelectorFromString(@"pause"));
+        return YES;
     }
+    if (self.endVideoID != nil) return NO;
     UIView *root = self.overlay;
-    while (root.superview != nil) root = root.superview;
-    [[self playerInLayer:root.layer] pause];
+    // Restrict the fallback to the current player overlay subtree.
+    AVPlayer *player = [self playerInLayer:root.superview.layer];
+    if (player == nil) return NO;
+    [player pause];
+    return YES;
 }
 
 - (void)finish {
-    [self pausePlayback];
+    BOOL paused = [self pausePlayback];
     [self cancelTimer];
-    YTKACEShowSleepTimerEndedAlert();
+    if (!paused) {
+        YTKACEShowNotice(YTKACELocalized(@"Sleep timer ended. Playback could not be paused."));
+    } else if (![YTKACEPreferenceObject(YTNextSleepTimerQuietKey) boolValue]) {
+        YTKACEShowNotice(YTKACELocalized(@"Sleep timer ended. Playback has been paused."));
+    }
 }
 
 - (void)cancelTimer {
-    self.remaining = 0.0;
+    self.deadline = 0.0;
+    self.selectedMinutes = 0;
     [self.tick invalidate];
     self.tick = nil;
-    self.stopAtEndOfVideo = NO;
+    self.endVideoID = nil;
+    self.endVideoPlayer = nil;
     [self updateButton];
     [self refreshStatusBar];
 }
 
-- (void)videoDidEnd:(NSNotification *)notification {
-    (void)notification;
-    if (!self.stopAtEndOfVideo) return;
-    [self finish];
-}
-
-- (void)startForSeconds:(NSTimeInterval)seconds {
+- (void)startForMinutes:(NSInteger)minutes {
+    if (minutes < 1 || minutes > 720) return;
     [self cancelTimer];
-    self.remaining = seconds;
-    self.tick = [NSTimer scheduledTimerWithTimeInterval:1.0
-                                                 target:self
-                                               selector:@selector(tickFired)
-                                               userInfo:nil
-                                                repeats:YES];
+    self.selectedMinutes = minutes;
+    self.deadline = YTNextSleepTimerClock() + minutes * 60.0;
+    self.tick = [NSTimer timerWithTimeInterval:1.0 target:self selector:@selector(timerFired:)
+                                    userInfo:nil repeats:YES];
+    self.tick.tolerance = 0.15;
+    [NSRunLoop.mainRunLoop addTimer:self.tick forMode:NSRunLoopCommonModes];
     [self updateButton];
     [self refreshStatusBar];
 }
 
 - (void)startForEndOfVideo {
+    id player = self.playerController;
+    NSString *videoID = YTNextPlayerBookmarkID(player);
+    if (videoID == nil || !YTNextPlayerReadTimeline(player, NULL, NULL) ||
+        !YTNextSleepTimerMethod(player, @"pause", "v@:")) {
+        YTKACEShowNotice(YTKACELocalized(@"End of video is unavailable for this player."));
+        return;
+    }
     [self cancelTimer];
-    self.stopAtEndOfVideo = YES;
+    self.endVideoID = videoID;
+    self.endVideoPlayer = player;
     [self updateButton];
     [self refreshStatusBar];
+}
+
+- (void)presentCustomTimer {
+    UIViewController *presenter = self.overlay.window.rootViewController;
+    while (presenter.presentedViewController != nil && !presenter.presentedViewController.isBeingDismissed) {
+        presenter = presenter.presentedViewController;
+    }
+    if (presenter == nil || presenter.isBeingDismissed) return;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Custom Sleep Timer")
+        message:YTKACELocalized(@"Enter a whole number from 1 to 720 minutes.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.keyboardType = UIKeyboardTypeNumberPad;
+        field.placeholder = YTKACELocalized(@"Minutes");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    __weak UIAlertController *weakAlert = alert;
+    __weak YTKACESleepTimerCoordinator *weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Start Timer")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            NSString *text = weakAlert.textFields.firstObject.text ?: @"";
+            NSScanner *scanner = [NSScanner scannerWithString:text];
+            NSInteger minutes = 0;
+            if (text.length > 8 || ![scanner scanInteger:&minutes] || !scanner.isAtEnd ||
+                minutes < 1 || minutes > 720) {
+                YTKACEShowNotice(YTKACELocalized(@"Enter a whole number from 1 to 720 minutes."));
+                return;
+            }
+            [weakSelf startForMinutes:minutes];
+        }]];
+    [presenter presentViewController:alert animated:YES completion:nil];
 }
 
 - (NSArray<NSDictionary *> *)optionEntries {
     NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
     __weak YTKACESleepTimerCoordinator *weakSelf = self;
     YTKACESelectedRowTitle = nil;
-    NSInteger activeMinutes = self.stopAtEndOfVideo
-        ? -1 : (NSInteger)ceil(self.remaining / 60.0);
+    NSInteger activeMinutes = self.selectedMinutes;
     NSMutableDictionary *off = [@{
         @"title": YTKACEPaddedTitle(YTKACELocalized(@"Off")),
         @"selected": @(![self isActive]),
@@ -260,18 +310,23 @@ static NSString *YTKACEClockText(double seconds) {
         NSMutableDictionary *entry = [@{
             @"title": YTKACEPaddedTitle(title),
             @"selected": @(activeMinutes == count),
-            @"handler": [^{ [weakSelf startForSeconds:count * 60.0]; } copy]
+            @"handler": [^{ [weakSelf startForMinutes:count]; } copy]
         } mutableCopy];
         [entries addObject:entry];
     }
     NSMutableDictionary *endOfVideo = [@{
         @"title": YTKACEPaddedTitle(YTKACELocalized(@"End of video")),
-        @"selected": @(self.stopAtEndOfVideo),
+        @"selected": @(self.endVideoID != nil),
         @"handler": [^{ [weakSelf startForEndOfVideo]; } copy]
     } mutableCopy];
     double left = [self videoTimeRemaining];
     if (left > 0.0) endOfVideo[@"subtitle"] = YTKACEClockText(left);
     [entries addObject:endOfVideo];
+    [entries addObject:@{@"title": YTKACELocalized(@"Custom Sleep Timer"),
+        @"handler": ^{ [weakSelf presentCustomTimer]; }}];
+    BOOL quiet = [YTKACEPreferenceObject(YTNextSleepTimerQuietKey) boolValue];
+    [entries addObject:@{@"title": YTKACELocalized(quiet ? @"Pause and Show Notice" : @"Pause Quietly"),
+        @"handler": ^{ YTKACESetPreference(YTNextSleepTimerQuietKey, !quiet); }}];
     for (NSDictionary *entry in entries) {
         if ([entry[@"selected"] boolValue]) {
             YTKACESelectedRowTitle = entry[@"title"];
@@ -282,7 +337,7 @@ static NSString *YTKACEClockText(double seconds) {
 }
 
 - (void)presentSleepTimer {
-    YTKACEPresentNativeSheet(YTKACELocalized(@"Sleep Timer"), nil,
+    YTKACEPresentNativeSheet(YTKACELocalized(@"Sleep Timer"), [self statusText],
                              self.button, [self optionEntries]);
 }
 
@@ -347,15 +402,19 @@ static id YTKACESleepStatusText(id receiver, SEL selector) {
 }
 
 void YTKACEInstallSleepTimerHooks(void) {
-    YTKACEInstallInstanceHook(@"YTSlimStatusBarControllerImpl",
+    NSString *boolTypes = [NSString stringWithFormat:@"%s@:", @encode(BOOL)];
+    if (YTNextMethodMatches(@"YTSlimStatusBarControllerImpl", @"shouldShowSleepTimerActiveStatus",
+            NO, boolTypes.UTF8String)) YTKACEInstallInstanceHook(@"YTSlimStatusBarControllerImpl",
                               @"shouldShowSleepTimerActiveStatus",
                               (IMP)YTKACEShouldShowSleepStatus,
                               &OriginalShouldShowSleepStatus);
-    YTKACEInstallInstanceHook(@"YTWatchSleepTimerController",
+    if (YTNextMethodMatches(@"YTWatchSleepTimerController", @"sleepTimerStatusText",
+            NO, "@@:")) YTKACEInstallInstanceHook(@"YTWatchSleepTimerController",
                               @"sleepTimerStatusText",
                               (IMP)YTKACESleepStatusText,
                               &OriginalSleepStatusText);
-    YTKACEInstallInstanceHook(@"YTSubtitledDialogActionButton",
+    if (YTNextMethodMatches(@"YTSubtitledDialogActionButton", @"layoutSubviews",
+            NO, "v@:")) YTKACEInstallInstanceHook(@"YTSubtitledDialogActionButton",
                               @"layoutSubviews",
                               (IMP)YTKACESubtitledRowLayout,
                               &OriginalSubtitledLayout);

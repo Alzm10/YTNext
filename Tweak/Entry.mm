@@ -24,6 +24,7 @@ static NSString *const YTNextOLEDModuleID = @"appearance.oled";
 static NSString *const YTNextHapticsModuleID = @"interface.haptics";
 static NSString *const YTNextTranscriptModuleID = @"player.transcript";
 static NSString *const YTNextBookmarksModuleID = @"player.bookmarks";
+static NSString *const YTNextSleepTimerModuleID = @"player.sleep-timer";
 
 static YTNextMethodRequirement *YTNextHookRequirement(NSString *className, NSString *selector,
                                                      NSString *types) {
@@ -75,6 +76,14 @@ static YTNextModuleRegistry *YTNextRegisterStartupModules(BOOL safeMode) {
     bookmarks.preferenceKey = @"YTKACE.Preference.Module.BookmarksEnabled";
     bookmarks.deferredCapabilities = @[@"active-video", @"playback-position", @"timestamp-seek"];
     [registry registerModule:bookmarks];
+    YTNextModule *sleepTimer = [[YTNextModule alloc] initWithIdentifier:YTNextSleepTimerModuleID
+        initialize:^{ YTKACEInstallSleepTimerHooks(); return YES; }];
+    sleepTimer.displayName = @"Sleep Timer";
+    sleepTimer.version = @"2";
+    sleepTimer.minimumOS = (NSOperatingSystemVersion){15, 0, 0};
+    sleepTimer.preferenceKey = @"YTKACE.Preference.Module.SleepTimerEnabled";
+    sleepTimer.deferredCapabilities = @[@"overlay", @"active-video", @"timeline", @"pause-playback"];
+    [registry registerModule:sleepTimer];
     return registry;
 }
 
@@ -102,7 +111,7 @@ static void YTKACEInstallModules(YTNextModuleRegistry *registry) {
     YTKACEInstallAirPlayCaptionHooks();
     [registry initializeModule:YTNextTranscriptModuleID];
     [registry initializeModule:YTNextBookmarksModuleID];
-    YTKACEInstallSleepTimerHooks();
+    [registry initializeModule:YTNextSleepTimerModuleID];
     YTKACEInstallPiPHooks();
     YTKACEInstallPlaybackFixHooks();
     YTKACEInstallDownloadHooks();
@@ -149,7 +158,7 @@ static void YTNextCompleteStartup(void) {
     if (safeMode) {
         [registry initializeModule:YTNextRecoveryModuleID];
         for (NSString *identifier in @[YTNextHapticsModuleID, YTNextOLEDModuleID,
-            YTNextTranscriptModuleID, YTNextBookmarksModuleID]) {
+            YTNextTranscriptModuleID, YTNextBookmarksModuleID, YTNextSleepTimerModuleID]) {
             [registry initializeModule:identifier];
         }
     } else {
