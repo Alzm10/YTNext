@@ -1502,3 +1502,15 @@ Licensed under CC BY-NC-SA 4.0.";
 "Apply imported profile rules after global Home rules." = "Apply imported profile rules after global Home rules.";
 "Hidden by the profile channel allowlist." = "Hidden by the profile channel allowlist.";
 "Hidden by a profile title rule." = "Hidden by a profile title rule.";
+
+"Home rules" = "Home rules";
+"Edit Home Rules" = "Edit Home Rules";
+"Allowed Channels" = "Allowed Channels";
+"Exact Blocked Titles" = "Exact Blocked Titles";
+"Blocked Keywords" = "Blocked Keywords";
+"To apply these rules, enable Use Active Profile Rules in Home Filters." = "To apply these rules, enable Use Active Profile Rules in Home Filters.";
+"Stop Restricting to Allowed Channels" = "Stop Restricting to Allowed Channels";
+"Show Only Allowed Channels" = "Show Only Allowed Channels";
+"Add at least one allowed channel first." = "Add at least one allowed channel first.";
+"One canonical channel ID or channel link per line." = "One canonical channel ID or channel link per line.";
+"Enter one rule per line." = "Enter one rule per line.";

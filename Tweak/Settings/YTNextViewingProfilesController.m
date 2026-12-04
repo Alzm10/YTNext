@@ -1,5 +1,6 @@
 #import "YTNextViewingProfilesController.h"
 #import "../Product/YTNextViewingProfileStore.h"
+#import "../Product/YTNextHomeFilters.h"
 #import "../Runtime/Localization.h"
 #import "../UI/Notice.h"
 
@@ -24,6 +25,7 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
     if (playback[@"stopAutoplay"]) {
         [parts addObject:YTKACELocalized([playback[@"stopAutoplay"] boolValue] ? @"Stop autoplay" : @"Use YouTube autoplay")];
     }
+    if (profile.hasContentRules) [parts addObject:YTKACELocalized(@"Home rules")];
     return parts.count > 0 ? [parts componentsJoinedByString:@" · "] : YTKACELocalized(@"Use global preferences");
 }
 
@@ -124,6 +126,11 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
                 [weakSelf editProfile:profile duplicate:builtin];
             }]];
         if (!builtin) {
+            [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Edit Home Rules")
+                style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+                    [weakSelf editContentRules:profile];
+                }]];
+
             [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Caption Preference")
                 style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
                     [weakSelf editPreference:@"captions" profile:profile title:@"Caption Preference"
@@ -148,6 +155,111 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
         }]];
     [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:actions animated:YES completion:nil];
+}
+
+- (void)editContentRules:(YTNextViewingProfile *)profile {
+    UIAlertController *groups = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Edit Home Rules")
+        message:YTKACELocalized(@"To apply these rules, enable Use Active Profile Rules in Home Filters.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    NSArray *keys = @[@"allowedChannels", @"blockedChannels", @"blockedTitles", @"keywords"];
+    NSArray *labels = @[@"Allowed Channels", @"Blocked Channels", @"Exact Blocked Titles", @"Blocked Keywords"];
+    __weak YTNextViewingProfilesController *weakSelf = self;
+    [labels enumerateObjectsUsingBlock:^(NSString *label, NSUInteger index, __unused BOOL *stop) {
+        [groups addAction:[UIAlertAction actionWithTitle:YTKACELocalized(label) style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *action) {
+                [weakSelf editContentList:keys[index] label:label profile:profile channels:index < 2];
+            }]];
+    }];
+    BOOL exclusive = [profile.contentRules[@"allowlistOnly"] boolValue];
+    [groups addAction:[UIAlertAction actionWithTitle:YTKACELocalized(exclusive ? @"Stop Restricting to Allowed Channels"
+        : @"Show Only Allowed Channels") style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            NSMutableDictionary *rules = [profile.contentRules mutableCopy];
+            rules[@"allowlistOnly"] = @(!exclusive);
+            if (!exclusive && [rules[@"allowedChannels"] count] == 0) {
+                YTKACEShowNotice(YTKACELocalized(@"Add at least one allowed channel first."));
+                return;
+            }
+            [weakSelf saveContentRules:rules profile:profile];
+        }]];
+    [groups addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:groups animated:YES completion:nil];
+}
+
+- (void)editContentList:(NSString *)key label:(NSString *)label profile:(YTNextViewingProfile *)profile channels:(BOOL)channels {
+    // Existing imported entries can contain commas. A multiline editor preserves their boundaries.
+    UIViewController *editor = [UIViewController new];
+    editor.title = YTKACELocalized(label);
+    editor.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    UITextView *field = [UITextView new];
+    field.translatesAutoresizingMaskIntoConstraints = NO;
+    field.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    field.adjustsFontForContentSizeCategory = YES;
+    field.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
+    field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    field.autocorrectionType = UITextAutocorrectionTypeNo;
+    field.accessibilityLabel = editor.title;
+    UILabel *instruction = [UILabel new];
+    instruction.translatesAutoresizingMaskIntoConstraints = NO;
+    instruction.adjustsFontForContentSizeCategory = YES;
+    instruction.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    instruction.textColor = UIColor.secondaryLabelColor;
+    instruction.numberOfLines = 0;
+    instruction.text = YTKACELocalized(channels ?
+        @"One canonical channel ID or channel link per line." : @"Enter one rule per line.");
+    field.text = [profile.contentRules[key] componentsJoinedByString:@"\n"];
+    [editor.view addSubview:instruction];
+    [editor.view addSubview:field];
+    UILayoutGuide *safe = editor.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [instruction.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8],
+        [instruction.leadingAnchor constraintEqualToAnchor:field.leadingAnchor],
+        [instruction.trailingAnchor constraintEqualToAnchor:field.trailingAnchor],
+        [field.topAnchor constraintEqualToAnchor:instruction.bottomAnchor constant:8],
+        [field.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [field.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [field.bottomAnchor constraintEqualToAnchor:editor.view.keyboardLayoutGuide.topAnchor constant:-8],
+    ]];
+    __weak UITextView *weakField = field;
+    __weak UIViewController *weakEditor = editor;
+    __weak YTNextViewingProfilesController *weakSelf = self;
+    UIAction *save = [UIAction actionWithTitle:YTKACELocalized(@"Save") image:nil identifier:nil
+        handler:^(__unused UIAction *action) {
+            NSString *input = weakField.text;
+            if (input.length > 32768) {
+                YTKACEShowNotice(YTKACELocalized(@"Could Not Save Profile"));
+                return;
+            }
+            NSMutableArray *entries = [NSMutableArray array];
+            for (NSString *line in [input componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+                NSString *value = [line stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+                if (value.length == 0) continue;
+                if (channels) value = YTNextChannelIdentifier(value);
+                if (value == nil || entries.count >= 500) {
+                    YTKACEShowNotice(YTKACELocalized(channels ? @"Use a channel ID or a YouTube /channel/ link." :
+                        @"Could Not Save Profile"));
+                    return;
+                }
+                [entries addObject:value];
+            }
+            NSMutableDictionary *rules = [profile.contentRules mutableCopy];
+            rules[key] = entries;
+            if ([key isEqual:@"allowedChannels"] && entries.count == 0) rules[@"allowlistOnly"] = @NO;
+            if ([weakSelf saveContentRules:rules profile:profile]) {
+                [weakEditor.navigationController popViewControllerAnimated:YES];
+            }
+        }];
+    editor.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithPrimaryAction:save menu:nil];
+    [self.navigationController pushViewController:editor animated:YES];
+}
+
+- (BOOL)saveContentRules:(NSDictionary *)rules profile:(YTNextViewingProfile *)profile {
+    YTNextViewingProfile *updated = [profile profileWithContentRules:rules error:nil];
+    if (updated == nil || ![self.store saveProfile:updated]) {
+        YTKACEShowNotice(YTKACELocalized(@"Could Not Save Profile"));
+        return NO;
+    }
+    [self refresh];
+    return YES;
 }
 
 - (void)editPreference:(NSString *)key profile:(YTNextViewingProfile *)profile title:(NSString *)title

@@ -100,6 +100,17 @@ int main(void) {
         YTNextHomeFilterPolicy *optedOut = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:@{}
             viewingProfile:profile error:nil];
         assert([optedOut decisionForTitle:@"Regular title" channel:blocked] == YTNextContentShow);
+        NSMutableDictionary *legacyRules = [profile.contentRules mutableCopy];
+        legacyRules[@"allowedChannels"] = @[@"@LegacyHandle"];
+        YTNextViewingProfile *legacyProfile = [profile profileWithContentRules:legacyRules error:nil];
+        assert([legacyProfile.identifier isEqual:profile.identifier]);
+        assert([legacyProfile.playback isEqual:profile.playback]);
+        YTNextHomeFilterPolicy *legacyPolicy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:@{@"useProfileRules": @YES}
+            viewingProfile:legacyProfile error:nil];
+        assert([legacyPolicy decisionForTitle:@"Regular title" channel:profileAllowed] == YTNextContentShow);
+        assert([legacyPolicy decisionForTitle:@"Regular title" channel:blocked] == YTNextContentBlockedChannel);
+        legacyRules[@"allowedChannels"] = @[];
+        assert([profile profileWithContentRules:legacyRules error:nil] == nil);
         assert(!YTNextValidateHomeFilters(@{@"useProfileRules": @1}, nil));
         assert(!YTNextHomeFiltersTemporarilyRevealed());
         YTNextSetHomeFiltersTemporarilyRevealed(YES);

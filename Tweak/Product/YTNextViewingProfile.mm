@@ -114,6 +114,7 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
         _identifier = identifier;
         _name = [name copy];
         _record = [record copy];
+        _contentRules = [_record[@"rules"] copy];
         _playback = [_record[@"playback"] copy] ?: @{};
         _filters = std::move(filters);
     }
@@ -181,6 +182,17 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
     updated[@"id"] = identifier.UUIDString;
     updated[@"name"] = name;
     updated[@"playback"] = playback;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:updated options:0 error:error];
+    return data == nil ? nil : [YTNextViewingProfile profileWithJSON:data error:error];
+}
+
+- (instancetype)profileWithContentRules:(NSDictionary<NSString *, id> *)rules error:(NSError **)error {
+    NSMutableDictionary *updated = [_record mutableCopy];
+    updated[@"rules"] = rules;
+    if (![NSJSONSerialization isValidJSONObject:updated]) {
+        ProfileError(error, @"The viewing profile rules are invalid.");
+        return nil;
+    }
     NSData *data = [NSJSONSerialization dataWithJSONObject:updated options:0 error:error];
     return data == nil ? nil : [YTNextViewingProfile profileWithJSON:data error:error];
 }

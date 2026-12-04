@@ -161,6 +161,7 @@ static void InvalidRules(NSError **error) {
 @implementation YTNextHomeFilterPolicy {
     YTNextViewingProfile *_globalRules;
     YTNextViewingProfile *_viewingProfile;
+    BOOL _canEnforceProfileAllowlist;
     NSRegularExpression *_wholeWordMatcher;
     NSUInteger _minimumDuration;
     NSUInteger _maximumDuration;
@@ -228,6 +229,14 @@ static BOOL IsDurationLimit(id value) {
     if (self) {
         _globalRules = profile;
         _viewingProfile = [useProfile boolValue] ? viewingProfile : nil;
+        NSArray<NSString *> *allowed = _viewingProfile.contentRules[@"allowedChannels"];
+        _canEnforceProfileAllowlist = allowed.count != 0;
+        for (NSString *entry in allowed) {
+            if (![entry isEqual:YTNextChannelIdentifier(entry)]) {
+                _canEnforceProfileAllowlist = NO;
+                break;
+            }
+        }
         _minimumDuration = [minimum unsignedIntegerValue];
         _maximumDuration = [maximum unsignedIntegerValue];
         if ([whole boolValue] && phrases.count != 0) {
@@ -290,7 +299,8 @@ static BOOL IsDurationLimit(id value) {
     if (_viewingProfile == nil) return YTNextContentShow;
     decision = [_viewingProfile decisionForChannel:channelID title:boundedTitle];
     // A renderer without canonical channel metadata cannot be excluded by an allowlist.
-    return channelID == nil && decision == YTNextContentOutsideAllowlist ? YTNextContentShow : decision;
+    return decision == YTNextContentOutsideAllowlist && (channelID == nil || !_canEnforceProfileAllowlist)
+        ? YTNextContentShow : decision;
 }
 
 @end
