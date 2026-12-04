@@ -55,6 +55,8 @@ YTNEXT_KEYS = {
     "Import Viewing Profile",
     "Export Viewing Profile",
     "Use Profile",
+    "Use for 30 Minutes",
+    "End Temporary Profile",
     "Edit Profile",
     "Duplicate Profile",
     "Delete Profile",

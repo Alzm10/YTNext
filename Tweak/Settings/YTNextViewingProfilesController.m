@@ -104,6 +104,17 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
         message:ProfileDetail(profile) preferredStyle:UIAlertControllerStyleAlert];
     __weak YTNextViewingProfilesController *weakSelf = self;
     if (self.store.canModify) {
+        [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Use for 30 Minutes")
+            style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+                if ([weakSelf.store activateTemporaryProfile:profile.identifier duration:30 * 60]) [weakSelf refresh];
+            }]];
+        if (self.store.hasTemporaryProfile && [self.store.activeProfile.identifier isEqual:profile.identifier]) {
+            [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"End Temporary Profile")
+                style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+                    [weakSelf.store endTemporaryProfile];
+                    [weakSelf refresh];
+                }]];
+        }
         [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Use Profile") style:UIAlertActionStyleDefault
             handler:^(__unused UIAlertAction *action) {
                 if ([weakSelf.store activateProfile:profile.identifier]) [weakSelf refresh];

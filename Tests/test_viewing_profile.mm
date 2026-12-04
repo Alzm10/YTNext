@@ -28,6 +28,14 @@ static void testPlaybackStore(YTNextViewingProfile *legacy) {
     YTNextViewingProfile *learning = store.profiles[1];
     assert([store activateProfile:learning.identifier]);
     assert([store.activeProfile.playback[@"captions"] isEqual:@1]);
+    assert(![store activateTemporaryProfile:NSUUID.UUID duration:1800]);
+    assert(![store activateTemporaryProfile:store.profiles.firstObject.identifier duration:0]);
+    assert([store activateTemporaryProfile:store.profiles.firstObject.identifier duration:1800]);
+    assert(store.hasTemporaryProfile && [store.activeProfile.name isEqual:@"Everyday"]);
+    YTNextViewingProfileStore *persisted = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
+    assert(!persisted.hasTemporaryProfile && [persisted.activeProfile.identifier isEqual:learning.identifier]);
+    [store endTemporaryProfile];
+    assert(!store.hasTemporaryProfile && [store.activeProfile.identifier isEqual:learning.identifier]);
     assert([defaults doubleForKey:@"YTKACE.Preference.Player.CustomRate"] == 1.5);
     assert(![store removeProfile:learning.identifier]);
 

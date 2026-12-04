@@ -1,5 +1,6 @@
 #import "YTNextViewingProfileStore.h"
 #import <CoreFoundation/CoreFoundation.h>
+#include <math.h>
 
 NSString *const YTNextViewingProfileStateKey = @"YTKACE.Preference.ViewingProfiles";
 static const NSUInteger MaximumCustomProfiles = 16;
@@ -39,6 +40,8 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
     NSUserDefaults *_defaults;
     NSArray<YTNextViewingProfile *> *_customProfiles;
     YTNextViewingProfile *_activeProfile;
+    YTNextViewingProfile *_temporaryProfile;
+    NSTimeInterval _temporaryDeadline;
     BOOL _canModify;
 }
 
@@ -93,10 +96,26 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
 }
 
 - (YTNextViewingProfile *)activeProfile {
-    @synchronized (self) { return _activeProfile; }
+    @synchronized (self) {
+        [self expireTemporaryProfile];
+        return _temporaryProfile ?: _activeProfile;
+    }
 }
 
 - (BOOL)canModify { return _canModify; }
+
+- (void)expireTemporaryProfile {
+    if (_temporaryProfile != nil && NSProcessInfo.processInfo.systemUptime >= _temporaryDeadline) {
+        _temporaryProfile = nil;
+    }
+}
+
+- (BOOL)hasTemporaryProfile {
+    @synchronized (self) {
+        [self expireTemporaryProfile];
+        return _temporaryProfile != nil;
+    }
+}
 
 - (BOOL)isBuiltIn:(NSUUID *)identifier {
     for (YTNextViewingProfile *profile in BuiltInProfiles()) {
@@ -125,12 +144,31 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
     @synchronized (self) {
         for (YTNextViewingProfile *profile in self.profiles) {
             if ([profile.identifier isEqual:identifier]) {
-                return _canModify && (profile == _activeProfile ||
+                BOOL applied = _canModify && (profile == _activeProfile ||
                     [self commitProfiles:_customProfiles active:profile]);
+                if (applied) _temporaryProfile = nil;
+                return applied;
             }
         }
         return NO;
     }
+}
+
+- (BOOL)activateTemporaryProfile:(NSUUID *)identifier duration:(NSTimeInterval)seconds {
+    if (!_canModify || !isfinite(seconds) || seconds <= 0.0 || seconds > 4 * 60 * 60) return NO;
+    @synchronized (self) {
+        for (YTNextViewingProfile *profile in self.profiles) {
+            if (![profile.identifier isEqual:identifier]) continue;
+            _temporaryDeadline = NSProcessInfo.processInfo.systemUptime + seconds;
+            _temporaryProfile = profile;
+            return YES;
+        }
+        return NO;
+    }
+}
+
+- (void)endTemporaryProfile {
+    @synchronized (self) { _temporaryProfile = nil; }
 }
 
 - (BOOL)saveProfile:(YTNextViewingProfile *)profile {
@@ -143,8 +181,10 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         }];
         if (existing == NSNotFound) [profiles addObject:profile];
         else profiles[existing] = profile;
-        return [self commitProfiles:profiles active:[_activeProfile.identifier isEqual:profile.identifier]
+        BOOL saved = [self commitProfiles:profiles active:[_activeProfile.identifier isEqual:profile.identifier]
             ? profile : _activeProfile];
+        if (saved && [_temporaryProfile.identifier isEqual:profile.identifier]) _temporaryProfile = profile;
+        return saved;
     }
 }
 
@@ -154,8 +194,10 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         for (YTNextViewingProfile *profile in _customProfiles) {
             if (![profile.identifier isEqual:identifier]) continue;
             [profiles removeObject:profile];
-            return [self commitProfiles:profiles active:[_activeProfile.identifier isEqual:identifier]
+            BOOL removed = [self commitProfiles:profiles active:[_activeProfile.identifier isEqual:identifier]
                 ? BuiltInProfiles().firstObject : _activeProfile];
+            if (removed && [_temporaryProfile.identifier isEqual:identifier]) _temporaryProfile = nil;
+            return removed;
         }
         return NO;
     }
