@@ -5,6 +5,7 @@
 #import "YTNextDataCenter.h"
 #import "YTNextLibraryBackupController.h"
 #import "../Product/YTNextLocalSpeedPresets.h"
+#import "../Product/YTNextLocalGestureSettings.h"
 #import "../Product/YTNextChannelPlayback.h"
 #import "../Product/YTNextHomeFilters.h"
 #import "../Runtime/Localization.h"
@@ -155,12 +156,65 @@ static void PresentChannelSpeed(UIViewController *source) {
     [source presentViewController:editor animated:YES completion:nil];
 }
 
+static void PresentLocalGestureChoice(UIViewController *source, NSString *key, NSString *title,
+    NSArray<NSString *> *options) {
+    NSDictionary *settings = YTNextLocalGestureSettings(YTKACEPreferenceObject(YTNextLocalGestureSettingsKey));
+    NSUInteger selected = [settings[key] unsignedIntegerValue];
+    NSString *message = [key isEqual:@"tripleTap"] ?
+        YTKACELocalized(@"Triple tap takes priority over double tap, which can slightly delay the double-tap action.") : nil;
+    UIAlertController *choices = [UIAlertController alertControllerWithTitle:YTKACELocalized(title)
+        message:message preferredStyle:UIAlertControllerStyleAlert];
+    [options enumerateObjectsUsingBlock:^(NSString *option, NSUInteger index, __unused BOOL *stop) {
+        UIAlertAction *action = [UIAlertAction actionWithTitle:YTKACELocalized(option) style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *entry) {
+                NSMutableDictionary *next = [YTNextLocalGestureSettings(
+                    YTKACEPreferenceObject(YTNextLocalGestureSettingsKey)) mutableCopy];
+                if ([next[key] isEqual:@(index)]) return;
+                next[key] = @(index);
+                YTKACESetPreferenceObject(YTNextLocalGestureSettingsKey, YTNextLocalGestureSettings(next));
+            }];
+        [choices addAction:action];
+        if (selected == index) choices.preferredAction = action;
+    }];
+    [choices addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [source presentViewController:choices animated:YES completion:nil];
+}
+
+static UIViewController *MakeLocalGestureStudio(void) {
+    NSArray *actions = @[@"Off", @"Directional Seek and Play/Pause", @"Play or Pause", @"Playback Speed",
+        @"Captions", @"Player Options"];
+    YTNextCenterList *page = [[YTNextCenterList alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    page.title = YTKACELocalized(@"Local Gesture Studio");
+    page.sections = @[@{@"title": @"Local Video", @"rows": @[
+        CenterRow(@"Double Tap", @"Choose what happens after two taps.", @"hand.tap",
+            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"doubleTap", @"Double Tap", actions); }),
+        CenterRow(@"Triple Tap", @"Three taps can take priority over two taps.", @"hand.tap",
+            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"tripleTap", @"Triple Tap", actions); }),
+        CenterRow(@"Long Press", @"Choose what happens when you hold on the video.", @"hand.point.up",
+            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"longPress", @"Long Press", actions); }),
+        CenterRow(@"Seek Interval", @"Choose how far directional taps seek.", @"gobackward",
+            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"seekInterval", @"Seek Interval",
+                @[@"5 Seconds", @"10 Seconds", @"15 Seconds", @"30 Seconds"]); }),
+        CenterRow(@"Swipe Sensitivity", @"Adjust swipe movement when player gestures are on.", @"slider.horizontal.3",
+            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"sensitivity", @"Swipe Sensitivity",
+                @[@"Low", @"Standard", @"High"]); }),
+        CenterRow(@"Reset Gestures", @"Restore the default tap and swipe behavior.", @"arrow.counterclockwise",
+            ^(__unused UIViewController *source) {
+                YTKACESetPreferenceObject(YTNextLocalGestureSettingsKey, nil);
+                YTKACEShowNotice(YTKACELocalized(@"Local gestures reset."));
+            })
+    ]}];
+    return page;
+}
+
 static NSArray<NSDictionary *> *PlayerStudioSections(void) {
     return @[
         @{@"title": @"Local Playback", @"rows": @[
             CenterRow(@"Local Speed Presets", @"Choose the rates shown in your audio and video players.", @"speedometer",
                 ^(UIViewController *source) { PresentSpeedPresets(source); }),
             PageRow(@"media-library", @"Media Library", @"Play saved media and set an A–B repeat range in player options.", @"play.rectangle"),
+            CenterRow(@"Local Gesture Studio", @"Assign video taps, touch and hold, and swipe sensitivity.", @"hand.tap",
+                ^(UIViewController *source) { OpenCenterPage(source, MakeLocalGestureStudio()); }),
             PageRow(@"gestures", @"Playback Gestures", @"Set the seek, double-tap and screen-edge controls.", @"hand.draw"),
             CenterRow(@"Subtitle Studio", @"Style sidecar subtitles for local video.", @"captions.bubble",
                 ^(UIViewController *source) { OpenCenterPage(source, YTNextMakeSubtitleStudio()); })

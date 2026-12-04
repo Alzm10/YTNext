@@ -1,6 +1,7 @@
 #import "YTKACEDownloadPlayerController.h"
 #import "../../YTKACE.h"
 #import "../../Product/YTNextLocalSpeedPresets.h"
+#import "../../Product/YTNextLocalGestureSettings.h"
 #import "../../Product/YTNextLocalSubtitleStyle.h"
 #import "../../Settings/YTNextSubtitleStudio.h"
 #import "../../Runtime/Localization.h"
@@ -1718,6 +1719,10 @@ static UIImage *YTKACEScrubberThumb(CGFloat diameter, UIColor *color) {
 @property(nonatomic, weak) AVPlayerItem *scrubbingItem;
 @property(nonatomic, assign) BOOL aspectFill;
 @property(nonatomic, assign) CGPoint panStart;
+@property(nonatomic, copy) NSDictionary<NSString *, NSNumber *> *localGestures;
+@property(nonatomic, strong) UITapGestureRecognizer *localDoubleTap;
+@property(nonatomic, strong) UITapGestureRecognizer *localTripleTap;
+@property(nonatomic, strong) UILongPressGestureRecognizer *localLongPress;
 @property(nonatomic, strong) UILabel *seekIndicator;
 @property(nonatomic, strong) NSLayoutConstraint *seekIndicatorX;
 @property(nonatomic, assign) NSInteger seekTotal;
@@ -1875,16 +1880,25 @@ static BOOL YTKACECanForceOrientation(void) {
 }
 
 - (void)addPlayerGesturesToView:(UIView *)view {
-    UITapGestureRecognizer *doubleTap = [[UITapGestureRecognizer alloc]
-        initWithTarget:self action:@selector(handleDoubleTap:)];
-    doubleTap.numberOfTapsRequired = 2;
-    doubleTap.delegate = self;
-    [view addGestureRecognizer:doubleTap];
+    self.localTripleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleLocalTap:)];
+    self.localTripleTap.numberOfTapsRequired = 3;
+    self.localTripleTap.delegate = self;
+    [view addGestureRecognizer:self.localTripleTap];
+    self.localDoubleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleLocalTap:)];
+    self.localDoubleTap.numberOfTapsRequired = 2;
+    self.localDoubleTap.delegate = self;
+    [self.localDoubleTap requireGestureRecognizerToFail:self.localTripleTap];
+    [view addGestureRecognizer:self.localDoubleTap];
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc]
         initWithTarget:self action:@selector(toggleControls)];
     tap.delegate = self;
-    [tap requireGestureRecognizerToFail:doubleTap];
+    [tap requireGestureRecognizerToFail:self.localDoubleTap];
+    [tap requireGestureRecognizerToFail:self.localTripleTap];
     [view addGestureRecognizer:tap];
+    self.localLongPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLocalLongPress:)];
+    self.localLongPress.delegate = self;
+    [view addGestureRecognizer:self.localLongPress];
+    [self refreshLocalGestures];
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc]
         initWithTarget:self action:@selector(handlePan:)];
     pan.delegate = self;
@@ -2210,8 +2224,17 @@ static BOOL YTKACECanForceOrientation(void) {
     self.subtitleBottom.active = !atTop;
 }
 
-- (void)localSubtitlePreferenceChanged:(NSNotification *)notification {
-    if ([notification.userInfo[@"key"] isEqual:YTNextLocalSubtitleStyleKey]) [self refreshSubtitleStyle];
+- (void)refreshLocalGestures {
+    self.localGestures = YTNextLocalGestureSettings(YTKACEPreferenceObject(YTNextLocalGestureSettingsKey));
+    self.localDoubleTap.enabled = self.localGestures[@"doubleTap"].unsignedIntegerValue != YTNextLocalGestureOff;
+    self.localTripleTap.enabled = self.localGestures[@"tripleTap"].unsignedIntegerValue != YTNextLocalGestureOff;
+    self.localLongPress.enabled = self.localGestures[@"longPress"].unsignedIntegerValue != YTNextLocalGestureOff;
+}
+
+- (void)localPlayerPreferenceChanged:(NSNotification *)notification {
+    NSString *key = notification.userInfo[@"key"];
+    if ([key isEqual:YTNextLocalSubtitleStyleKey]) [self refreshSubtitleStyle];
+    if ([key isEqual:YTNextLocalGestureSettingsKey]) [self refreshLocalGestures];
 }
 
 - (void)observePlayback {
@@ -2222,7 +2245,7 @@ static BOOL YTKACECanForceOrientation(void) {
             [weakSelf refreshControls];
         }];
     [NSNotificationCenter.defaultCenter addObserver:self
-        selector:@selector(localSubtitlePreferenceChanged:) name:YTKACEPreferencesDidChangeNotification object:nil];
+        selector:@selector(localPlayerPreferenceChanged:) name:YTKACEPreferencesDidChangeNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(playbackChanged:)
         name:YTKACEDownloadPlaybackDidChangeNotification object:self.session];
@@ -2314,18 +2337,40 @@ static BOOL YTKACECanForceOrientation(void) {
 - (void)previousItem { [self.session playPrevious]; [self scheduleControlsHide]; }
 - (void)nextItem { [self.session playNext]; [self hideOptions]; [self scheduleControlsHide]; }
 
-- (void)handleDoubleTap:(UITapGestureRecognizer *)gesture {
-    if (!self.optionsView.hidden) return;
+- (void)handleLocalTap:(UITapGestureRecognizer *)gesture {
+    NSString *key = gesture == self.localTripleTap ? @"tripleTap" : @"doubleTap";
+    [self performLocalGesture:(YTNextLocalGestureAction)self.localGestures[key].unsignedIntegerValue at:[gesture locationInView:self.view]];
+}
+
+- (void)handleLocalLongPress:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state == UIGestureRecognizerStateBegan) {
+        [self performLocalGesture:(YTNextLocalGestureAction)self.localGestures[@"longPress"].unsignedIntegerValue
+            at:[gesture locationInView:self.view]];
+    }
+}
+
+- (void)performLocalGesture:(YTNextLocalGestureAction)action at:(CGPoint)location {
+    if (!self.optionsView.hidden || self.session.player.currentItem == nil) return;
+    switch (action) {
+        case YTNextLocalGestureDirectionalSeek: break;
+        case YTNextLocalGesturePlayPause: [self togglePlayback]; return;
+        case YTNextLocalGestureSpeedMenu: [self selectSpeed]; return;
+        case YTNextLocalGestureCaptions: [self toggleSubtitles]; return;
+        case YTNextLocalGesturePlayerOptions: [self showOptions]; return;
+        case YTNextLocalGestureOff: return;
+    }
     CGFloat width = CGRectGetWidth(self.view.bounds);
-    CGFloat x = [gesture locationInView:self.view].x;
+    CGFloat x = location.x;
     NSInteger direction = x < width / 3.0 ? -1 : (x > width * 2.0 / 3.0 ? 1 : 0);
     if (direction == 0) {
         [self togglePlayback];
         return;
     }
     if (self.seekTotal != 0 && (self.seekTotal > 0) != (direction > 0)) self.seekTotal = 0;
-    self.seekTotal += direction * 10;
-    [self.session seekBy:direction * 10.0];
+    const NSInteger intervals[] = {5, 10, 15, 30};
+    NSInteger seconds = direction * intervals[self.localGestures[@"seekInterval"].unsignedIntegerValue];
+    self.seekTotal += seconds;
+    [self.session seekBy:(NSTimeInterval)seconds];
     self.seekIndicator.text = direction > 0
         ? [NSString stringWithFormat:@"+%lds  »", (long)self.seekTotal]
         : [NSString stringWithFormat:@"«  %lds", (long)self.seekTotal];
@@ -2690,7 +2735,12 @@ static BOOL YTKACECanForceOrientation(void) {
     if (gestureRecognizer.view == self.optionsView) {
         return ![touch.view isDescendantOfView:self.optionsCard];
     }
-    return ![touch.view isKindOfClass:UIControl.class];
+    for (UIView *view = touch.view; view != nil && view != gestureRecognizer.view; view = view.superview) {
+        if ([view isKindOfClass:UIControl.class]) return NO;
+    }
+    if (UIAccessibilityIsVoiceOverRunning() &&
+        (gestureRecognizer == self.localTripleTap || gestureRecognizer == self.localLongPress)) return NO;
+    return YES;
 }
 
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
@@ -2745,8 +2795,10 @@ static BOOL YTKACECanForceOrientation(void) {
         return;
     }
     if (gesture.state == UIGestureRecognizerStateChanged) {
-        CGFloat dx = translation.x - self.panStart.x;
-        CGFloat dy = translation.y - self.panStart.y;
+        const CGFloat multipliers[] = {0.65, 1.0, 1.5};
+        CGFloat multiplier = multipliers[self.localGestures[@"sensitivity"].unsignedIntegerValue];
+        CGFloat dx = (translation.x - self.panStart.x) * multiplier;
+        CGFloat dy = (translation.y - self.panStart.y) * multiplier;
         if (fabs(dx) > fabs(dy) && fabs(dx) > 24.0) {
             [self.session seekBy:dx / 18.0];
             self.panStart = translation;
