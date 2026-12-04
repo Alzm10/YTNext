@@ -92,8 +92,17 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
         }
     }
     if (subtitleURL == nil) return @[];
-    NSString *contents = [NSString stringWithContentsOfURL:subtitleURL
-                                                   encoding:NSUTF8StringEncoding error:nil];
+    NSNumber *regular = nil;
+    NSNumber *symbolicLink = nil;
+    [subtitleURL getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil];
+    [subtitleURL getResourceValue:&symbolicLink forKey:NSURLIsSymbolicLinkKey error:nil];
+    if (!regular.boolValue || symbolicLink.boolValue) return @[];
+    const NSUInteger maximumBytes = 4 * 1024 * 1024;
+    NSFileHandle *file = [NSFileHandle fileHandleForReadingFromURL:subtitleURL error:nil];
+    NSData *data = [file readDataUpToLength:maximumBytes + 1 error:nil];
+    [file closeFile];
+    if (data.length == 0 || data.length > maximumBytes) return @[];
+    NSString *contents = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     if (contents.length == 0) return @[];
     contents = [[contents stringByReplacingOccurrencesOfString:@"\r\n" withString:@"\n"]
         stringByReplacingOccurrencesOfString:@"\r" withString:@"\n"];
@@ -134,9 +143,16 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
         cue.start = YTKACESubtitleTime(times[0]);
         cue.end = YTKACESubtitleTime(endValue);
         cue.text = [textLines componentsJoinedByString:@"\n"];
-        if (cue.end > cue.start) [cues addObject:cue];
+        if (isfinite(cue.start) && isfinite(cue.end) && cue.start >= 0 && cue.end > cue.start) {
+            [cues addObject:cue];
+            if (cues.count == 20000) break;
+        }
     }
-    return cues;
+    return [cues sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(
+        YTKACESubtitleCue *left, YTKACESubtitleCue *right) {
+        if (left.start == right.start) return NSOrderedSame;
+        return left.start < right.start ? NSOrderedAscending : NSOrderedDescending;
+    }];
 }
 
 @interface YTKACEDownloadPlaybackSession ()
@@ -1688,7 +1704,9 @@ static UIImage *YTKACEScrubberThumb(CGFloat diameter, UIColor *color) {
 @property(nonatomic, strong) NSLayoutConstraint *subtitleTop;
 @property(nonatomic, strong) NSLayoutConstraint *subtitleBottom;
 @property(nonatomic, copy) NSArray<YTKACESubtitleCue *> *subtitleCues;
-@property(nonatomic, copy) NSString *subtitleMediaPath;
+@property(nonatomic, weak) AVPlayerItem *subtitleItem;
+@property(nonatomic, strong) dispatch_queue_t subtitleQueue;
+@property(nonatomic, copy) dispatch_block_t pendingSubtitleRead;
 @property(nonatomic, copy) NSString *channelMediaPath;
 @property(nonatomic, strong) AVMediaSelectionGroup *captionGroup;
 @property(nonatomic, copy) NSArray *captionChoices;
@@ -1734,6 +1752,7 @@ static BOOL YTKACECanForceOrientation(void) {
     [NSNotificationCenter.defaultCenter
         postNotificationName:YTKACELibraryFullPlayerWillShowNotification object:self];
     self.view.backgroundColor = UIColor.blackColor;
+    self.subtitleQueue = dispatch_queue_create("org.ytnext.local-sidecar", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
     [self buildPlayer];
     [self refreshSubtitleStyle];
     [self buildOptions];
@@ -1768,6 +1787,7 @@ static BOOL YTKACECanForceOrientation(void) {
 }
 
 - (void)dealloc {
+    if (self.pendingSubtitleRead != nil) dispatch_block_cancel(self.pendingSubtitleRead);
     [self.hideTimer invalidate];
     [self.seekIndicatorTimer invalidate];
     [NSNotificationCenter.defaultCenter removeObserver:self];
@@ -2239,15 +2259,18 @@ static BOOL YTKACECanForceOrientation(void) {
         self.channelLabel.text = currentURL == nil ? nil : YTKACEStoredChannelName(currentURL);
         self.channelLabel.hidden = self.channelLabel.text.length == 0;
     }
-    if (![self.subtitleMediaPath isEqualToString:currentURL.path]) {
-        self.subtitleMediaPath = currentURL.path;
-        self.subtitleCues = currentURL == nil ? @[] : YTKACEReadSubtitles(currentURL);
+    AVPlayerItem *currentItem = self.session.player.currentItem;
+    if (self.subtitleItem != currentItem || (currentItem == nil && self.captionChoices.count != 0)) {
+        self.subtitleItem = currentItem;
+        if (self.pendingSubtitleRead != nil) dispatch_block_cancel(self.pendingSubtitleRead);
+        self.pendingSubtitleRead = nil;
+        self.subtitleCues = @[];
         self.subtitlesEnabled = NO;
         self.captionGroup = nil;
         self.captionChoices = @[];
         self.captionTitles = @[];
         self.captionIndex = 0;
-        if (currentURL != nil) [self loadCaptionsForURL:currentURL];
+        if (currentURL != nil && currentItem != nil) [self loadCaptionsForURL:currentURL];
     }
     NSTimeInterval elapsed = CMTimeGetSeconds(self.session.player.currentTime);
     NSTimeInterval duration = CMTimeGetSeconds(self.session.player.currentItem.duration);
@@ -2274,15 +2297,17 @@ static BOOL YTKACECanForceOrientation(void) {
     self.gesturesDetail.text = self.session.gesturesEnabled ? YTKACELocalized(@"· On") : YTKACELocalized(@"· Off");
     self.autoplayDetail.text = self.session.autoplayEnabled ? YTKACELocalized(@"· On") : YTKACELocalized(@"· Off");
     YTKACESubtitleCue *activeCue = nil;
-    for (YTKACESubtitleCue *cue in self.subtitleCues) {
-        if (elapsed >= cue.start && elapsed <= cue.end) {
-            activeCue = cue;
-            break;
+    if (self.subtitlesEnabled && isfinite(elapsed)) {
+        for (YTKACESubtitleCue *cue in self.subtitleCues) {
+            if (elapsed >= cue.start && elapsed <= cue.end) {
+                activeCue = cue;
+                break;
+            }
+            if (cue.start > elapsed) break;
         }
-        if (cue.start > elapsed) break;
     }
-    self.subtitleLabel.text = activeCue.text;
-    self.subtitleLabel.hidden = activeCue == nil || !self.subtitlesEnabled;
+    if (self.subtitleLabel.text != activeCue.text) self.subtitleLabel.text = activeCue.text;
+    self.subtitleLabel.hidden = activeCue == nil;
 }
 
 - (void)togglePlayback { [self.session togglePlayback]; [self scheduleControlsHide]; }
@@ -2323,47 +2348,55 @@ static BOOL YTKACECanForceOrientation(void) {
     AVAsset *asset = item.asset;
     NSString *key = @"availableMediaCharacteristicsWithMediaSelectionOptions";
     __weak YTKACEDownloadPlayerController *weakSelf = self;
-    [asset loadValuesAsynchronouslyForKeys:@[key] completionHandler:^{
-        dispatch_async(dispatch_get_main_queue(), ^{
-            YTKACEDownloadPlayerController *strongSelf = weakSelf;
-            if (strongSelf == nil || ![strongSelf.session.currentURL isEqual:URL]) return;
-            AVMediaSelectionGroup *group =
-                [asset mediaSelectionGroupForMediaCharacteristic:AVMediaCharacteristicLegible];
-            NSMutableArray *choices = [NSMutableArray arrayWithObject:NSNull.null];
-            NSMutableArray<NSString *> *titles =
-                [NSMutableArray arrayWithObject:YTKACELocalized(@"Off")];
-            NSUInteger preferred = 0;
-            if (strongSelf.subtitleCues.count != 0) {
-                [choices addObject:@"file"];
-                [titles addObject:YTKACELocalized(@"Captions")];
-                preferred = 1;
-            }
-            NSUInteger fileTracks = [asset tracksWithMediaType:AVMediaTypeSubtitle].count +
-                [asset tracksWithMediaType:AVMediaTypeText].count;
-            for (AVMediaSelectionOption *option in group.options) {
-                if ([option hasMediaCharacteristic:AVMediaCharacteristicContainsOnlyForcedSubtitles]) {
-                    continue;
+    dispatch_block_t read = dispatch_block_create((dispatch_block_flags_t)0, ^{
+        NSArray<YTKACESubtitleCue *> *cues = URL.isFileURL ? YTKACEReadSubtitles(URL) : @[];
+        [asset loadValuesAsynchronouslyForKeys:@[key, @"tracks"] completionHandler:^{
+            AVMediaSelectionGroup *group = [asset statusOfValueForKey:key error:nil] == AVKeyValueStatusLoaded
+                ? [asset mediaSelectionGroupForMediaCharacteristic:AVMediaCharacteristicLegible] : nil;
+            NSUInteger fileTracks = [asset statusOfValueForKey:@"tracks" error:nil] == AVKeyValueStatusLoaded
+                ? [asset tracksWithMediaType:AVMediaTypeSubtitle].count + [asset tracksWithMediaType:AVMediaTypeText].count : 0;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                YTKACEDownloadPlayerController *strongSelf = weakSelf;
+                if (strongSelf == nil || item != strongSelf.session.player.currentItem ||
+                    strongSelf.subtitleItem != item || ![strongSelf.session.currentURL isEqual:URL]) return;
+                strongSelf.pendingSubtitleRead = nil;
+                strongSelf.subtitleCues = cues;
+                NSMutableArray *choices = [NSMutableArray arrayWithObject:NSNull.null];
+                NSMutableArray<NSString *> *titles =
+                    [NSMutableArray arrayWithObject:YTKACELocalized(@"Off")];
+                NSUInteger preferred = 0;
+                if (strongSelf.subtitleCues.count != 0) {
+                    [choices addObject:@"file"];
+                    [titles addObject:YTKACELocalized(@"Captions")];
+                    preferred = 1;
                 }
-                if (preferred == 0 && fileTracks != 0) preferred = choices.count;
-                [choices addObject:option];
-                NSString *name = option.displayName;
-                if (name.length == 0 && option.extendedLanguageTag.length != 0) {
-                    name = [NSLocale.currentLocale
-                        localizedStringForLanguageCode:option.extendedLanguageTag];
+                for (AVMediaSelectionOption *option in group.options) {
+                    if ([option hasMediaCharacteristic:AVMediaCharacteristicContainsOnlyForcedSubtitles]) {
+                        continue;
+                    }
+                    if (preferred == 0 && fileTracks != 0) preferred = choices.count;
+                    [choices addObject:option];
+                    NSString *name = option.displayName;
+                    if (name.length == 0 && option.extendedLanguageTag.length != 0) {
+                        name = [NSLocale.currentLocale
+                            localizedStringForLanguageCode:option.extendedLanguageTag];
+                    }
+                    [titles addObject:name.length != 0 ? name : YTKACELocalized(@"Captions")];
                 }
-                [titles addObject:name.length != 0 ? name : YTKACELocalized(@"Captions")];
-            }
-            YTKACEDownloadLog(@"subs", @"player captions file=%lu tracks=%lu [%@]",
-                (unsigned long)strongSelf.subtitleCues.count, (unsigned long)fileTracks,
-                [titles componentsJoinedByString:@", "]);
-            strongSelf.captionGroup = group;
-            strongSelf.captionChoices = choices;
-            strongSelf.captionTitles = titles;
-            BOOL hidden = [NSUserDefaults.standardUserDefaults
-                boolForKey:@"YTKACE.Preference.Downloads.SubtitlesHidden"];
-            [strongSelf selectCaptionIndex:hidden ? 0 : preferred];
-        });
-    }];
+                YTKACEDownloadLog(@"subs", @"player captions file=%lu tracks=%lu [%@]",
+                    (unsigned long)strongSelf.subtitleCues.count, (unsigned long)fileTracks,
+                    [titles componentsJoinedByString:@", "]);
+                strongSelf.captionGroup = group;
+                strongSelf.captionChoices = choices;
+                strongSelf.captionTitles = titles;
+                BOOL hidden = [NSUserDefaults.standardUserDefaults
+                    boolForKey:@"YTKACE.Preference.Downloads.SubtitlesHidden"];
+                [strongSelf selectCaptionIndex:hidden ? 0 : preferred];
+            });
+        }];
+    });
+    self.pendingSubtitleRead = read;
+    dispatch_async(self.subtitleQueue, read);
 }
 
 - (void)selectCaptionIndex:(NSUInteger)index {
