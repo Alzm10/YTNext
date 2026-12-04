@@ -22,7 +22,6 @@ NSNumber *YTNextValidatedChannelSpeed(id value) {
 
 NSDictionary<NSString *, NSNumber *> *YTNextValidatedChannelSpeeds(id value) {
     if (value == nil) return @{};
-    if (value == nil) return @{};
     if (![value isKindOfClass:NSDictionary.class] || [value count] > 200) return nil;
     NSMutableDictionary *speeds = [NSMutableDictionary dictionary];
     for (id key in value) {

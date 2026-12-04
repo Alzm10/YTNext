@@ -10,6 +10,7 @@
 @property(nonatomic, strong, nullable) YTNextLibraryBackup *preview;
 @property(nonatomic, strong, nullable) NSURL *exportDirectory;
 @property(nonatomic) BOOL busy;
+@property(nonatomic, strong, nullable) NSProgress *restoreProgress;
 @end
 
 @implementation YTNextLibraryBackupController
@@ -33,8 +34,7 @@
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    (void)section;
-    return 2;
+    return section == 0 ? 2 : 3;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -46,7 +46,7 @@
     (void)tableView;
     if (self.busy) return YTKACELocalized(@"Working…");
     return section == 0 ? YTKACELocalized(@"Includes bookmarks, notes, collections, tags and favorites.")
-        : YTKACELocalized(@"Each merge can run separately. Existing items keep their current details.");
+        : YTKACELocalized(@"Restore both sections together or select one. Existing records win conflicts.");
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -55,6 +55,9 @@
     if (indexPath.section == 0) {
         content.text = YTKACELocalized(indexPath.row == 0 ? @"Export Library Backup" : @"Open Library Backup");
     } else if (indexPath.row == 0) {
+        content.text = YTKACELocalized(@"Restore Bookmarks and Organization Together");
+        content.secondaryText = YTKACELocalized(@"A recoverable snapshot protects both sections.");
+    } else if (indexPath.row == 1) {
         content.text = YTKACELocalized(@"Merge Bookmarks and Notes");
         content.secondaryText = [NSString localizedStringWithFormat:YTKACELocalized(@"%lu bookmarks"),
             (unsigned long)self.preview.bookmarkCount];
@@ -74,7 +77,7 @@
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (self.busy) return;
     if (indexPath.section == 1) {
-        [self mergeBookmarks:indexPath.row == 0];
+        [self restoreBookmarks:indexPath.row != 2 organization:indexPath.row != 1];
     } else if (indexPath.row == 1) {
         UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
             initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
@@ -164,21 +167,43 @@
     });
 }
 
-- (void)mergeBookmarks:(BOOL)bookmarks {
+- (void)cancelRestore {
+    [self.restoreProgress cancel];
+    self.navigationItem.rightBarButtonItem.enabled = NO;
+}
+
+- (void)restoreBookmarks:(BOOL)bookmarks organization:(BOOL)organization {
     YTNextLibraryBackup *backup = self.preview;
-    if (backup == nil) return;
+    YTNextBookmarkStore *store = YTNextLocalBookmarkStore();
+    if (backup == nil || store == nil) return;
     [self updateBusy:YES];
+    NSProgress *progress = [NSProgress progressWithTotalUnitCount:1];
+    self.restoreProgress = progress;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancelRestore)];
     __weak YTNextLibraryBackupController *weakSelf = self;
     dispatch_async(self.worker, ^{
-        NSNumber *added = bookmarks
-            ? [YTNextLocalBookmarkStore() mergeBackupData:backup.bookmarkData error:nil][@"imported"]
-            : YTNextMergeLibraryOrganization(NSUserDefaults.standardUserDefaults, backup.organization);
+        NSError *error = nil;
+        NSDictionary *counts = YTNextRestoreLibrarySections(backup, store, NSUserDefaults.standardUserDefaults,
+            bookmarks, organization, progress, &error);
         dispatch_async(dispatch_get_main_queue(), ^{
-            [weakSelf updateBusy:NO];
-            if (weakSelf.viewIfLoaded.window == nil) return;
-            NSString *message = added != nil ? [NSString localizedStringWithFormat:
-                YTKACELocalized(@"Merged %lu new items."), (unsigned long)added.unsignedIntegerValue]
-                : YTKACELocalized(@"Library backup could not be merged.");
+            YTNextLibraryBackupController *page = weakSelf;
+            page.restoreProgress = nil;
+            page.navigationItem.rightBarButtonItem = nil;
+            [page updateBusy:NO];
+            if (page.viewIfLoaded.window == nil) return;
+            NSString *message;
+            if (counts != nil) {
+                message = [NSString localizedStringWithFormat:
+                    YTKACELocalized(@"Merged %lu bookmarks and %lu organization entries. Skipped %lu duplicates or unmatched entries."),
+                    (unsigned long)[counts[@"bookmarks"] unsignedIntegerValue],
+                    (unsigned long)[counts[@"organization"] unsignedIntegerValue],
+                    (unsigned long)([counts[@"omitted"] unsignedIntegerValue] + [counts[@"duplicateBookmarks"] unsignedIntegerValue])];
+            } else if (progress.isCancelled && error == nil) {
+                message = YTKACELocalized(@"Restore cancelled.");
+            } else {
+                message = YTKACELocalized(error.localizedDescription ?: @"Library backup could not be merged.");
+            }
             YTKACEShowNotice(message);
         });
     });

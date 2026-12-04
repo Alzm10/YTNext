@@ -15,8 +15,20 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+@interface YTNextBookmarkMergePlan : NSObject
+@property(nonatomic, readonly, copy) NSData *snapshot;
+@property(nonatomic, readonly, copy) NSDictionary<NSString *, NSString *> *destinationIdentifiers;
+@property(nonatomic, readonly, copy) NSDictionary<NSString *, NSNumber *> *counts;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+FOUNDATION_EXPORT YTNextBookmarkMergePlan *_Nullable YTNextPlanBookmarkMerge(
+    NSData *current, NSData *incoming, BOOL addNew, NSError **error);
+
 // Methods perform a synchronous local read or atomic write. UI callers can use a worker queue.
 @interface YTNextBookmarkStore : NSObject
+@property(nonatomic, readonly, copy) NSURL *restoreJournalURL;
+- (BOOL)replaceWithTrustedBackupSnapshot:(NSData *)data error:(NSError **)error;
 - (instancetype)initWithFileURL:(NSURL *)fileURL NS_DESIGNATED_INITIALIZER;
 - (BOOL)saveBookmark:(YTNextBookmark *)bookmark error:(NSError **)error;
 - (BOOL)updateBookmark:(YTNextBookmark *)bookmark error:(NSError **)error;

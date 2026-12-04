@@ -2,6 +2,7 @@
 #import "YTKACE.h"
 #import "Features/Downloads/SABRDownloader.h"
 #import "Features/Downloads/BackupRestoreTransaction.h"
+#import "Product/YTNextLibraryBackup.h"
 #import "Features/Downloads/DownloadLog.h"
 #import "Features/SponsorBlock/DeArrow.h"
 #import "Runtime/Preferences.h"
@@ -194,7 +195,10 @@ static void YTKACEEntryPoint(void) {
     @autoreleasepool {
         YTNextBeginStartup();
         NSURL *workspace = YTNextRestoreWorkspace();
-        if (!YTNextRestoreIsPending(workspace)) {
+        YTNextBookmarkStore *bookmarkStore = YTNextLocalBookmarkStore();
+        BOOL libraryPending = YTNextLibraryRestorePending(bookmarkStore);
+        BOOL mediaPending = YTNextRestoreIsPending(workspace);
+        if (!mediaPending && !libraryPending) {
             YTNextCompleteStartup();
             return;
         }
@@ -206,9 +210,14 @@ static void YTKACEEntryPoint(void) {
             NSError *error = nil;
             NSURL *library = [YTKACEStorageRootURL() URLByAppendingPathComponent:@"Downloads"
                                                                     isDirectory:YES];
-            BOOL restored = YTNextFinishPendingRestore(workspace, library,
-                NSBundle.mainBundle.bundleIdentifier, allowQueuedRestore, &notice, &error);
-            BOOL pending = YTNextRestoreIsPending(workspace);
+            BOOL libraryRestored = !libraryPending || YTNextRecoverLibraryRestore(bookmarkStore,
+                NSUserDefaults.standardUserDefaults, &error);
+            BOOL restored = libraryRestored && (!mediaPending || YTNextFinishPendingRestore(workspace, library,
+                NSBundle.mainBundle.bundleIdentifier, allowQueuedRestore, &notice, &error));
+            if (libraryRestored && libraryPending && notice == nil) {
+                notice = @"An interrupted library restore was rolled back.";
+            }
+            BOOL pending = YTNextRestoreIsPending(workspace) || YTNextLibraryRestorePending(bookmarkStore);
             dispatch_async(dispatch_get_main_queue(), ^{
                 BOOL blocked = !restored && pending;
                 YTNextSetRestoreStartupState(blocked, restored && !pending);

@@ -1,5 +1,7 @@
 #import "YTNextLibraryCatalog.h"
 #import <CoreFoundation/CoreFoundation.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <math.h>
 
 NSString *const YTNextLibraryMetadataKey = @"YTKACE.Preference.Library.Metadata";
@@ -130,11 +132,18 @@ NSDictionary *YTNextValidateLibraryOrganization(id records) {
 }
 
 NSDictionary *YTNextLibraryMetadataEntries(NSUserDefaults *defaults) {
+    if (defaults == NSUserDefaults.standardUserDefaults) {
+        NSURL *journal = YTNextLocalBookmarkStore().restoreJournalURL;
+        struct stat status;
+        if (journal != nil && (lstat(journal.fileSystemRepresentation, &status) == 0 || errno != ENOENT)) return nil;
+    }
     id saved = [defaults objectForKey:YTNextLibraryMetadataKey];
     if (saved == nil) return @{};
-    if (![saved isKindOfClass:NSDictionary.class] || ![saved[@"schema"] isEqual:@1] ||
-        ![saved[@"items"] isKindOfClass:NSDictionary.class] || [saved[@"items"] count] > MaximumMetadataEntries) return nil;
-    return saved[@"items"];
+    if (![saved isKindOfClass:NSDictionary.class] || [saved count] != 2) return nil;
+    id schema = saved[@"schema"];
+    if (![schema isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)schema) == CFBooleanGetTypeID() ||
+        ![schema isEqual:@1]) return nil;
+    return YTNextValidateLibraryOrganization(saved[@"items"]);
 }
 
 BOOL YTNextSetLibraryMetadata(NSUserDefaults *defaults, NSString *identifier, BOOL favorite,
@@ -161,7 +170,7 @@ NSNumber *YTNextMergeLibraryOrganization(NSUserDefaults *defaults, NSDictionary 
     NSDictionary *incoming = YTNextValidateLibraryOrganization(records);
     if (incoming == nil) return nil;
     @synchronized (YTNextLibraryEntry.class) {
-        NSDictionary *old = YTNextValidateLibraryOrganization(YTNextLibraryMetadataEntries(defaults));
+        NSDictionary *old = YTNextLibraryMetadataEntries(defaults);
         if (old == nil) return nil;
         NSMutableDictionary *updated = [old mutableCopy];
         for (NSString *key in incoming) if (updated[key] == nil) updated[key] = incoming[key];

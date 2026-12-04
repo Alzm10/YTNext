@@ -84,6 +84,22 @@ static BOOL BookmarkInteger(id number, uint64_t maximum) {
 
 @end
 
+@interface YTNextBookmarkMergePlan ()
+- (instancetype)initWithSnapshot:(NSData *)snapshot destinations:(NSDictionary *)destinations counts:(NSDictionary *)counts;
+@end
+
+@implementation YTNextBookmarkMergePlan
+- (instancetype)initWithSnapshot:(NSData *)snapshot destinations:(NSDictionary *)destinations counts:(NSDictionary *)counts {
+    self = [super init];
+    if (self != nil) {
+        _snapshot = [snapshot copy];
+        _destinationIdentifiers = [destinations copy];
+        _counts = [counts copy];
+    }
+    return self;
+}
+@end
+
 @implementation YTNextBookmarkStore {
     NSURL *_fileURL;
 }
@@ -92,6 +108,10 @@ static BOOL BookmarkInteger(id number, uint64_t maximum) {
     self = [super init];
     if (self) _fileURL = [fileURL copy];
     return self;
+}
+
+- (NSURL *)restoreJournalURL {
+    return [_fileURL URLByAppendingPathExtension:@"restore"];
 }
 
 static NSData *ReadBookmarkFile(NSURL *url, BOOL allowMissing, NSError **error) {
@@ -176,7 +196,47 @@ static NSDictionary *DecodeBookmarkBackup(NSData *data, NSError **error) {
     return DecodeBookmarks(data, error);
 }
 
+YTNextBookmarkMergePlan *YTNextPlanBookmarkMerge(NSData *current, NSData *incoming, BOOL addNew, NSError **error) {
+    NSDictionary<NSString *, YTNextBookmark *> *source = DecodeBookmarkBackup(incoming, error);
+    if (source == nil) return nil;
+    NSMutableDictionary<NSString *, YTNextBookmark *> *target = [DecodeBookmarkBackup(current, error) mutableCopy];
+    if (target == nil) return nil;
+    NSMutableDictionary<NSArray *, NSString *> *positions = [NSMutableDictionary dictionary];
+    for (NSString *key in [target.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        NSArray *position = BookmarkPositionKey(target[key]);
+        if (positions[position] == nil) positions[position] = key;
+    }
+    NSMutableDictionary<NSString *, NSString *> *destinations = [NSMutableDictionary dictionary];
+    NSUInteger imported = 0;
+    for (NSString *key in [source.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        YTNextBookmark *bookmark = source[key];
+        NSArray *position = BookmarkPositionKey(bookmark);
+        YTNextBookmark *existing = target[key];
+        if (existing != nil && ![BookmarkPositionKey(existing) isEqual:position]) {
+            BookmarkError(error, @"The backup reuses a bookmark ID for another position.");
+            return nil;
+        }
+        NSString *destination = existing != nil ? key : positions[position];
+        if (destination == nil && addNew) {
+            target[key] = bookmark;
+            positions[position] = key;
+            destination = key;
+            imported++;
+        }
+        if (destination != nil) destinations[key] = destination;
+    }
+    NSData *snapshot = imported == 0 ? current : EncodeBookmarks(target, error);
+    if (snapshot == nil) return nil;
+    return [[YTNextBookmarkMergePlan alloc] initWithSnapshot:snapshot destinations:destinations
+        counts:@{@"imported": @(imported), @"skipped": @(source.count - imported)}];
+}
+
 - (NSMutableDictionary<NSString *, YTNextBookmark *> *)readBookmarks:(NSError **)error {
+    struct stat restore;
+    if (lstat(self.restoreJournalURL.fileSystemRepresentation, &restore) == 0 || errno != ENOENT) {
+        BookmarkError(error, @"The library is waiting for restore recovery.");
+        return nil;
+    }
     NSData *data = ReadBookmarkFile(_fileURL, YES, error);
     if (data == nil) return nil;
     return data.length == 0 ? [NSMutableDictionary dictionary] : DecodeBookmarks(data, error);
@@ -242,35 +302,21 @@ static NSDictionary *DecodeBookmarkBackup(NSData *data, NSError **error) {
     return data == nil ? nil : [self mergeBackupData:data error:error];
 }
 
-- (NSDictionary<NSString *, NSNumber *> *)mergeBackupData:(NSData *)data error:(NSError **)error {
-    NSDictionary *incoming = DecodeBookmarkBackup(data, error);
-    if (incoming == nil) return nil;
+- (BOOL)replaceWithTrustedBackupSnapshot:(NSData *)data error:(NSError **)error {
     @synchronized (YTNextBookmarkStore.class) {
-        NSMutableDictionary *bookmarks = [self readBookmarks:error];
-        if (bookmarks == nil) return nil;
-        NSMutableSet *positions = [NSMutableSet setWithCapacity:bookmarks.count];
-        for (YTNextBookmark *bookmark in bookmarks.objectEnumerator) {
-            [positions addObject:BookmarkPositionKey(bookmark)];
-        }
-        NSUInteger imported = 0;
-        for (NSString *key in [incoming.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
-            YTNextBookmark *bookmark = incoming[key];
-            NSArray *position = BookmarkPositionKey(bookmark);
-            YTNextBookmark *existing = bookmarks[key];
-            if (existing != nil) {
-                if (![BookmarkPositionKey(existing) isEqual:position]) {
-                    BookmarkError(error, @"The backup reuses a bookmark ID for another position.");
-                    return nil;
-                }
-                continue;
-            }
-            if ([positions containsObject:position]) continue;
-            bookmarks[key] = bookmark;
-            [positions addObject:position];
-            imported++;
-        }
-        if (imported != 0 && ![self writeBookmarks:bookmarks error:error]) return nil;
-        return @{@"imported": @(imported), @"skipped": @(incoming.count - imported)};
+        NSDictionary *bookmarks = DecodeBookmarkBackup(data, error);
+        return bookmarks != nil && [self writeBookmarks:bookmarks error:error];
+    }
+}
+
+- (NSDictionary<NSString *, NSNumber *> *)mergeBackupData:(NSData *)data error:(NSError **)error {
+    @synchronized (YTNextBookmarkStore.class) {
+        NSData *current = [self backupDataWithError:error];
+        if (current == nil) return nil;
+        YTNextBookmarkMergePlan *plan = YTNextPlanBookmarkMerge(current, data, YES, error);
+        if (plan == nil || ([plan.counts[@"imported"] unsignedIntegerValue] != 0 &&
+            ![self replaceWithTrustedBackupSnapshot:plan.snapshot error:error])) return nil;
+        return plan.counts;
     }
 }
 
