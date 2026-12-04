@@ -248,7 +248,12 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
                 [weakEditor.navigationController popViewControllerAnimated:YES];
             }
         }];
-    editor.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithPrimaryAction:save menu:nil];
+    UIButton *saveButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [saveButton setTitle:save.title forState:UIControlStateNormal];
+    [saveButton addAction:save forControlEvents:UIControlEventTouchUpInside];
+    [saveButton.widthAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
+    [saveButton.heightAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
+    editor.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:saveButton];
     [self.navigationController pushViewController:editor animated:YES];
 }
 
