@@ -1,5 +1,18 @@
 # Feature matrix
 
+## 2.0 preview
+
+| Capability | Current scope | Verification remaining |
+| --- | --- | --- |
+| Module management | Recovery, OLED, haptics, transcript, timestamp bookmarks and sleep timer. Next-launch overrides for optional modules. | Host launch, Safe Mode, isolation and wider installer coverage. |
+| Smart Viewing Profiles | Nine presets, editable custom profiles, import/export and playback-only overrides. | Device tests of caption, autoplay, speed and Shorts precedence. Scheduling and channel overrides are open. |
+| Content Control | Existing Home rule engine with previews and temporary reveal. | Expiry, Home refresh and unsupported renderer behavior on device. |
+| Study Excerpts | Bounded local caption selections, search, copy, verified seek and explicit timestamp-note saving. | Device transcript UI. Model integrations remain open. |
+| Personal Library | A System Health destination for searchable bookmark notes and saved media filename search. | Unified indexing, collections and migration remain open. |
+| Privacy and recovery | Service controls, existing ZIP and bookmark exports, Safe Mode, redacted startup timing and attribution. | Device recovery and backups. Selective unified restoration remains open. |
+
+See the [2.0 validation record](docs/YTNEXT_2_0_VALIDATION.md) for the exact evidence level.
+
 Statuses describe source at the YTKACE v1.2.0 baseline unless a YTNext milestone is named. “Implemented but unverified” means the code path exists and needs end-to-end verification. “Requires authorization or licensing review” takes precedence over implementation status. The [baseline inventory](docs/audit/baseline-inventory.json) lists the individual files and startup entries behind these groups.
 
 | Area | Actual baseline behavior | Status |

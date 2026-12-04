@@ -1,5 +1,13 @@
 # Known issues
 
+## 2.0 preview verification gaps
+
+- Some private player interfaces and the descendant overlay can be unavailable while the host loads. Profile speed, end-of-video timer and excerpt seeks require compatibility checks before changing the player.
+- Sleep timer countdowns catch up on resumption. Exact expiration behavior during iOS suspension and host playback behavior at the end of a video require a physical-device test.
+- Study Excerpts provides source text and timestamps using the open caption track. Host caption availability and content quality vary.
+- The tracked FFmpeg 8.1.2 archives support source smoke builds. Release-equivalent work uses the qualified source rebuild and the open applicability review.
+- Device follow-up includes [upstream #301](https://github.com/itzzace/ytkace/issues/301) on light-mode back navigation, [#305](https://github.com/itzzace/ytkace/issues/305) on fullscreen actions, and [#270](https://github.com/itzzace/ytkace/issues/270) on seek feedback.
+
 All twelve named reports are open upstream in the audit snapshot. Source applicability below is distinct from observing the reported behavior on a device.
 
 | Issue | Baseline source assessment | Reproduction to verify |

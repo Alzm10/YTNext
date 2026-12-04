@@ -11,3 +11,10 @@ The launch state and source-only tools contain no credentials. Review dependency
 See [the audit](CODE_AUDIT.md), [the privacy inventory](PRIVACY.md) and [release gates](RELEASE_PROCESS.md).
 
 The 8.1.2 archive review identifies linked, potentially reachable local media components and disabled components. The [FFmpeg applicability review](docs/FFMPEG_REVIEW.md) records the evidence and open patch checks. Treat the linked media parser as an unresolved release blocker.
+
+## 2.0 trust boundaries
+
+- A profile import is treated as a bounded JSON record. Playback fields permit only speed, captions and autoplay with typed values. Imports allocate a new ID and require an explicit selection before use. An unsupported saved profile schema is preserved and playback falls back to the global preferences.
+- Study excerpts are verbatim strings chosen from the selected caption track. Their original times must pass numeric and range checks. The text can be displayed or saved locally by user action. It receives no credentials or authority to invoke application behavior.
+- The source workflow checks tracked paths and Mach-O headers for private packages, signing files and unexpected binaries. Four FFmpeg archives are permitted and covered by the component lock. The existing tracked-source secret and advisory checks continue.
+- Storage and compatibility gates still include hardware playback and FFmpeg applicability, in-place SideStore identity and rollback, entitlement limits, and interrupted restore under low storage.

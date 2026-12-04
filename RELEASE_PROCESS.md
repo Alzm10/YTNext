@@ -1,5 +1,9 @@
 # Release process
 
+## 2.0 development branch
+
+Work from the latest validated `feature/ytnext-2.0` revision. Record its source SHA, the RC1 pin, the host identity, native and owned-fixture evidence, and reviewed 8.1.4 archive hashes. Prefer the isolated [qualification build](BUILD.md) for source verification. The [2.0 acceptance checklist](docs/YTNEXT_2_0_VALIDATION.md) defines the device upgrade and rollback gates. Source workflow artifacts exclude host binaries and signing data.
+
 Only the owner can approve public publication or consequential production changes. Start a release candidate from a passing `develop` revision and record the commit, upstream base, dependency versions and build identity.
 
 - Resolve authorization and licensing for modules, artwork and binary dependencies.

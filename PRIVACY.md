@@ -17,3 +17,7 @@ YTNext is a local-first project. It adds no mandatory account or developer telem
 Service terms and attribution are listed in [Third-Party Notices](THIRD_PARTY_NOTICES.md). Future AI providers must be opt-in, with clear disclosure and per-export consent, and API credentials in Keychain.
 
 System Health builds a shareable report on demand from a fixed set of fields. It includes versions, launch state, managed module outcomes, whether local capacity could be checked and selected privacy preference states. Precise free storage is displayed only in the local UI. The report omits account and viewing data, identifiers, private paths, raw logs and backup contents. Sharing requires the user to open the iOS share sheet. The launch-state record stays in app support and is excluded from backup. First-launch onboarding keeps Cast discovery off until the user requests it.
+
+## 2.0 preview data
+
+Study Excerpts processes only the caption track the user is already browsing. It creates no network request of its own. The caption browser can still request the selected track from its existing host endpoint. An excerpt is stored only if the user saves it to Bookmark Manager. That note then follows existing bookmark storage, deletion and JSON export. Viewing profiles are local settings and can be exported on request. Privacy Center exposes existing SponsorBlock, DeArrow and Return YouTube Dislike controls and opens the local backup and redacted diagnostics screens. This data inventory covers the enhancement.

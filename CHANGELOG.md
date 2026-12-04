@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — 2.0 Ultimate Edition Preview
+
+- Managed module capability diagnostics, restart-based recovery controls, startup work timing and revision attribution.
+- Custom sleep countdowns, quiet completion and end-of-video identity checks.
+- Nine viewing profile presets, editable custom copies, bounded import/export and reversible permanent and temporary preferences.
+- Home filter preview decisions and temporary reveal.
+- Local Study Excerpts from open captions, with timestamp navigation and explicit bookmark saving.
+- Personal Library links, local media filename search, consolidated privacy controls and a source artifact check.
+
 ## Unreleased
 
 - Add opt-in Home filters with channel IDs, title phrases, whole-word matching, a pause switch, and a last-update count.

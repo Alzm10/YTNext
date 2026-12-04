@@ -14,3 +14,9 @@ The provider chooser should show the destination and a preview of the text befor
 This stage provides the payload and consent model and an owned offline fixture. Transport, the Keychain adapter, in-app confirmation and host transcript access require separate integration and device reviews.
 
 [Apple Keychain accessibility guidance](https://developer.apple.com/documentation/security/restricting-keychain-item-accessibility)
+
+## YTNext 2.0 local excerpts and model feasibility
+
+With an opened caption track, Study Excerpts chooses a bounded set of original cues and times. It runs off the main thread, can be cancelled, and has no provider transport. One explicitly saved excerpt becomes an ordinary timestamp bookmark note, with duplicate protection and the existing backup format.
+
+Apple documents a local `SystemLanguageModel` with runtime availability and locale checks. The on-device model path needs a Swift bridge qualified in both the pinned build and the authorized SideStore host. Test model presence on eligible hardware, bound the input against the supported context, and use structured output with application-side validation of every cue reference. Validate model and ABI availability before enabling a generative feature. The extractive path is available on the lower deployment target. [Apple developer documentation](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel)

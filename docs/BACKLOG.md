@@ -1,5 +1,9 @@
 # Implementation backlog
 
+## Active 2.0 work
+
+The [2.0 ledger](YTNEXT_2_0_PROGRESS.md) owns the current phase status. Release order is native compatibility and backup recovery, device validation for the new preview controls, progressively wider library and intelligence integration, then a pinned SideStore candidate. Keep legacy backup and bookmarks behavior available throughout the migration. The 1.0 work items below preserve earlier evidence.
+
 | ID | Priority | Scope | Dependencies | Acceptance and test |
 | --- | --- | --- | --- | --- |
 | F-01 | P0 | Pin and audit the baseline | Upstream source | Inventory matches commit; named issues mapped and testing gaps recorded |

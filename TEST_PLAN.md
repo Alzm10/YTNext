@@ -1,5 +1,9 @@
 # Test plan
 
+## 2.0 preview additions
+
+Use the [2.0 validation checklist](docs/YTNEXT_2_0_VALIDATION.md) for device runs. Fixtures cover alternate and incompatible selectors, dependencies and restart-only state, metadata and timing snapshots, strict timeline reads, legacy and current profile records, persisted activation and future-schema preservation, Home rule explanations and reveal state, and transcript excerpt source references and cancellation. Verify CI compiles each language with its proper standard before linking Foundation fixtures. For performance comparisons use [the baseline protocol](PERFORMANCE_BASELINE.md).
+
 Record revision, environment, command, expected outcome and actual outcome. Use separate labels for source compilation, unit tests, integration tests, simulator execution and physical-device checks.
 
 ## Portable baseline

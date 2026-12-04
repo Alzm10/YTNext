@@ -1,5 +1,9 @@
 # Compatibility
 
+## 2.0 preview target
+
+The planned test target is YouTube for iOS 21.47.6 with SideStore bundle ID `org.ytnext.beta1`, host minimum iOS 17.0 and the six RC1 extensions. RC1 metadata is verified. The 2.0 branch has source and owned-fixture checks, with SideStore continuity, active player compatibility, VoiceOver, and coexistence pending on the target iPhone. The host-specific adapter checks only known interfaces and leaves incompatible content surfaces intact. See [2.0 validation](docs/YTNEXT_2_0_VALIDATION.md).
+
 | Environment | Source evidence | YTNext verification |
 | --- | --- | --- |
 | arm64 iOS 15.0+ | Deployment target of the inherited enhancement dylib | Native source build pending |
