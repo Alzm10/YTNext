@@ -3,6 +3,7 @@
 
 #import <UIKit/UIKit.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import <os/signpost.h>
 
 static NSString *const YTNextLaunchStateVersion = @"version";
 static NSURL *YTNextLaunchStateURL;
@@ -16,6 +17,8 @@ static id YTNextBackgroundObserver;
 static NSTimeInterval YTNextStartupStarted;
 static NSNumber *YTNextStartupElapsed;
 static BOOL YTNextReachedLifecycleCheckpoint;
+static os_log_t YTNextStartupLog;
+static os_signpost_id_t YTNextStartupSignpost;
 
 static BOOL YTNextWriteLaunchState(YTNextStartupState state) {
     if (YTNextLaunchStateURL == nil) return NO;
@@ -80,6 +83,9 @@ static void YTNextReachLifecycleCheckpoint(void) {
 void YTNextMarkStartupWorkComplete(void) {
     // Keep launch-state transitions on the main queue, including when loaded by a worker.
     NSTimeInterval elapsed = MAX(0, NSProcessInfo.processInfo.systemUptime - YTNextStartupStarted);
+    if (YTNextStartupSignpost != OS_SIGNPOST_ID_INVALID) {
+        os_signpost_interval_end(YTNextStartupLog, YTNextStartupSignpost, "Enhancement startup");
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         if (YTNextStartupElapsed == nil) YTNextStartupElapsed = @(elapsed * 1000);
         YTNextFinishStartup();
@@ -95,6 +101,12 @@ void YTNextBeginStartup(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         YTNextStartupStarted = NSProcessInfo.processInfo.systemUptime;
+        YTNextStartupLog = os_log_create("org.ytnext", "Startup");
+        YTNextStartupSignpost = OS_SIGNPOST_ID_INVALID;
+        if (os_signpost_enabled(YTNextStartupLog)) {
+            YTNextStartupSignpost = os_signpost_id_generate(YTNextStartupLog);
+            os_signpost_interval_begin(YTNextStartupLog, YTNextStartupSignpost, "Enhancement startup");
+        }
         NSFileManager *files = NSFileManager.defaultManager;
         NSURL *support = [files URLsForDirectory:NSApplicationSupportDirectory
                                        inDomains:NSUserDomainMask].firstObject;

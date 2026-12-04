@@ -99,9 +99,9 @@ jobs:
             trap 'rm -rf "$baseline"' EXIT
             git archive 2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4 | tar -xf - -C "$baseline"
             cp Tools/compile_ios_sources.py "$baseline/Tools/"
-            python3 "$baseline/Tools/compile_ios_sources.py"
+            YTNEXT_SOURCE_REVISION=2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4 python3 "$baseline/Tools/compile_ios_sources.py"
           else
-            python3 Tools/compile_ios_sources.py
+            YTNEXT_SOURCE_REVISION="$(git rev-parse HEAD)" python3 Tools/compile_ios_sources.py
           fi
       - name: Verify the pinned Theos Makefile build
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
@@ -139,9 +139,11 @@ jobs:
             -framework Foundation Tests/test_module_registry.m Tweak/Runtime/ModuleRegistry.m \
             -o "$fixture_dir/test-modules"
           "$fixture_dir/test-modules"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror -c \
+            Tweak/Product/YTNextViewingProfileStore.m -o "$fixture_dir/profile-store.o"
           xcrun --sdk macosx clang++ -std=c++17 -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_viewing_profile.mm \
-            Tweak/Product/YTNextViewingProfile.mm Tweak/Product/YTNextViewingProfileStore.m -o "$fixture_dir/test-profiles"
+            Tweak/Product/YTNextViewingProfile.mm "$fixture_dir/profile-store.o" -o "$fixture_dir/test-profiles"
           "$fixture_dir/test-profiles"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_bookmark_store.m \

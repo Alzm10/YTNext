@@ -4,6 +4,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 python3 -m unittest discover -s Tests -v
 python3 Tools/audit_provenance.py
+python3 Tools/verify_tracked_artifacts.py
 python3 Tools/validate_localizations.py
 python3 Tools/supply_chain.py verify
 fixture_dir="$(mktemp -d)"

@@ -66,7 +66,7 @@ for name, members in candidate_scope["archive_members"].items():
     print(f"{name}: {len(new - old)} members added, {len(old - new)} removed")
 PY
 
-python3 "$relink_source/Tools/compile_ios_sources.py"
+YTNEXT_SOURCE_REVISION="$(git -C "$ROOT" rev-parse HEAD)" python3 "$relink_source/Tools/compile_ios_sources.py"
 rm -rf "$source/Vendor/FFmpeg"
 cp -R "$relink_source/Vendor/FFmpeg" "$source/Vendor/"
 bash "$source/Scripts/verify-theos-build.sh" "$source"

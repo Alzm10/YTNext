@@ -103,12 +103,16 @@ def main() -> int:
     print(f"iPhoneOS SDK {xcrun('--show-sdk-version')} ({sdk_build}) at {sdk}", flush=True)
     if f"Build version {XCODE_BUILD}" not in xcode_version.splitlines() or sdk_build != SDK_BUILD:
         parser.error(f"select Xcode build {XCODE_BUILD} with iPhoneOS SDK build {SDK_BUILD}")
+    revision = os.environ.get("YTNEXT_SOURCE_REVISION", "unrecorded")
+    if revision != "unrecorded" and not re.fullmatch(r"[a-f0-9]{40}", revision):
+        parser.error("YTNEXT_SOURCE_REVISION must be a full lowercase Git commit SHA")
     print(subprocess.check_output([clang, "--version"], text=True).splitlines()[0], flush=True)
     common = [
         clang, "-target", f"arm64-apple-ios{minimum}", "-isysroot", sdk,
         "-fobjc-arc", "-fblocks", "-Wall", "-Wextra", "-Werror=return-type", "-Werror=format",
         "-Wno-module-import-in-extern-c", "-DYTKACE_COMBINED_SABR=1",
         f'-DYTKACE_VERSION_STRING="{version}"',
+        f'-DYTNEXT_SOURCE_REVISION="{revision}"',
         f"-I{ROOT / 'Vendor/FFmpeg/include'}", f"-I{ROOT / 'Vendor/DuoKit'}",
     ]
     with tempfile.TemporaryDirectory(prefix="ytnext-ios-sources-") as temp:

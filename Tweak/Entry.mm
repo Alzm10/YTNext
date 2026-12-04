@@ -15,9 +15,13 @@
 #ifndef YTKACE_COMBINED_SABR
 #define YTKACE_COMBINED_SABR 0
 #endif
+#ifndef YTNEXT_SOURCE_REVISION
+#define YTNEXT_SOURCE_REVISION "unrecorded"
+#endif
 
 NSString * const YTKACEVersion = @YTKACE_VERSION_STRING;
 NSString * const YTNextDisplayVersion = @"2.0 Ultimate Edition Preview";
+NSString * const YTNextSourceRevision = @YTNEXT_SOURCE_REVISION;
 
 static NSString *const YTNextRecoveryModuleID = @"settings.recovery";
 static NSString *const YTNextOLEDModuleID = @"appearance.oled";

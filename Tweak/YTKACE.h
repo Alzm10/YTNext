@@ -12,6 +12,7 @@ void YTKACERouteSpeedMenuItem(id _Nullable renderers, id _Nullable actions, UIVi
 
 FOUNDATION_EXPORT NSString * const YTKACEVersion;
 FOUNDATION_EXPORT NSString * const YTNextDisplayVersion;
+FOUNDATION_EXPORT NSString * const YTNextSourceRevision;
 
 void YTKACEInstallAdsHooks(void);
 NSArray *YTKACEFilterAdSections(NSArray *sections);
