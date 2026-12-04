@@ -7,7 +7,16 @@
 - Nine viewing profile presets, editable custom copies, bounded import/export and reversible permanent and temporary preferences.
 - Home filter preview decisions and temporary reveal.
 - Local Study Excerpts from open captions, with timestamp navigation and explicit bookmark saving.
-- Personal Library links, local media filename search, consolidated privacy controls and a source artifact check.
+- Native Control Center with Essential, Advanced and Developer modes, product search and access to legacy settings.
+- Editable local speed presets, item-aware precision scrubbing, A–B repeat, embedded local chapters, supported paused frame stepping and audio interruption handling.
+- Verify live video and canonical channel identity before applying per-channel starting speeds.
+- Search bookmarks, notes, media and settings destinations together. Organize library items with collections, tags and favorites, and resume local items from Continue Watching.
+- Deterministic Study Cards and caption evidence search with source timestamps and note saving.
+- Shared local sleep timer across audio and video views, including an end-of-chapter option for compatible media.
+- Subtitle Studio for local sidecar captions, with preview, reset and bounded asynchronous loading.
+- Minimum and maximum duration rules, opt-in rules for the active viewing profile, and previews for supported Home items.
+- Versioned Library Backup through Apple Files, with integrity checks, previews and selection of sections to merge.
+- Consolidated privacy controls and a source artifact check.
 
 ## Unreleased
 

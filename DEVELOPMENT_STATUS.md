@@ -2,7 +2,7 @@
 
 ## YTNext 2.0 preview
 
-Active development is on `feature/ytnext-2.0`, starting at `c526367` from `develop`. The checksum-matched private RC1 artifact and the known-good Beta 5 evidence remain the starting point. See the [2.0 progress ledger](docs/YTNEXT_2_0_PROGRESS.md), [validation record](docs/YTNEXT_2_0_VALIDATION.md), and [performance baseline](PERFORMANCE_BASELINE.md). The sections below preserve 1.0 history.
+Active development is on `feature/ytnext-2.0`, starting at `c526367` from `develop`. The checksum-matched private RC1 artifact and the known-good Beta 5 evidence remain the starting point. See the [2.0 progress ledger](docs/YTNEXT_2_0_PROGRESS.md), [validation record](docs/YTNEXT_2_0_VALIDATION.md), and [performance baseline](PERFORMANCE_BASELINE.md). The continuation adds native Control Center navigation, unified library search and organization, selective Library Backup, channel starting rates, local playback controls and sleep timers, sidecar Subtitle Studio, Study Cards, caption evidence search and opt-in profile Home rules. The development branch still requires on-device acceptance against the pinned RC1 host. The sections below preserve 1.0 history.
 
 Last reviewed December 2, 2026. Current foundation work starts from `2e97fd5ed774b6a0f9ec1e32decc7b5fcb28bec4`. The fork's default branch matched upstream `v1.2.0` at intake. The first private device beta passed the owner’s initial acceptance checks. Public release approval remains open.
 

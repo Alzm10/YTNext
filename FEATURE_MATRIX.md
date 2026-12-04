@@ -5,11 +5,14 @@
 | Capability | Current scope | Verification remaining |
 | --- | --- | --- |
 | Module management | Recovery, OLED, haptics, transcript, timestamp bookmarks and sleep timer. Next-launch overrides for optional modules. | Host launch, Safe Mode, isolation and wider installer coverage. |
-| Smart Viewing Profiles | Nine presets, editable custom profiles, import/export and playback-only overrides. | Device tests of caption, autoplay, speed and Shorts precedence. Scheduling and channel overrides are open. |
-| Content Control | Existing Home rule engine with previews and temporary reveal. | Expiry, Home refresh and unsupported renderer behavior on device. |
-| Study Excerpts | Bounded local caption selections, search, copy, verified seek and explicit timestamp-note saving. | Device transcript UI. Model integrations remain open. |
-| Personal Library | A System Health destination for searchable bookmark notes and saved media filename search. | Unified indexing, collections and migration remain open. |
-| Privacy and recovery | Service controls, existing ZIP and bookmark exports, Safe Mode, redacted startup timing and attribution. | Device recovery and backups. Selective unified restoration remains open. |
+| Ultimate Player | Local A–B repeat, precision scrubbing, editable local speed presets, audio interruption handling, embedded chapter navigation, paused frame stepping and shared local sleep timers with supported chapter boundaries. Host Player Studio adds identity-checked channel starting speeds and custom sleep countdowns. | On-device position, chapter, frame, audio route and channel-switch tests. Gesture Studio, cross-player coordination and audio normalization remain open. |
+| Subtitle Studio | Sidecar subtitle size, typeface, text color, background opacity and position with a preview and reset. Caption reads are bounded and item-verified. | Sidecar rendering, accessibility and active-item transitions on device. Host and embedded-caption styling remain open. |
+| Smart Viewing Profiles | Nine presets, editable custom profiles, import/export, temporary sessions, playback overrides and opt-in Home rules. | Device tests of caption, autoplay, speed and Shorts precedence. Scheduling and profile-specific gestures and appearance remain open. |
+| Content Control | Verified standalone Home adapter with previews, duration rules, profile-specific rules, exceptions and temporary reveal. | On-device renderer behavior, expiry and Home refresh. Topic muting, channel groups and additional surfaces remain open. |
+| Intelligence | Extractive Study Excerpts and deterministic Study Cards, literal caption evidence search, validated timestamp navigation and explicit note saving. | Transcript UI and stale-video checks on device. Model-powered features remain open. |
+| Personal Library | Unified browsing and search across bookmarks, notes, media filenames and product destinations. Collections, tags, favorites and local Continue Watching use existing stores. | Device organization, accessibility and resume tests. Opt-in history, retention and broader indexed search remain open. |
+| Control Center | Native dashboard with Essential, Advanced and Developer modes, product navigation, and access to legacy settings. | Host gear and Safe Mode routing, VoiceOver, large text and iPad layouts on device. |
+| Privacy, recovery and backup | Service controls, verified-format Library Backup with selective merge, existing ZIP and bookmark exports, Safe Mode and redacted startup diagnostics. | Apple Files operations, low storage and physical rollback tests. Unified transactional restore and encryption remain open. |
 
 See the [2.0 validation record](docs/YTNEXT_2_0_VALIDATION.md) for the exact evidence level.
 

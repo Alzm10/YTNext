@@ -2,9 +2,9 @@
 
 ## Verified starting point
 
-The private RC1 IPA was inspected without modification. Its SHA-256 is `13b96a2822fe90c6f477d633612ce5a40e758d88d06c3131e9311ecffed7eeaf` and its size is 142,970,601 bytes. The app Info.plist reports bundle ID `org.ytnext.beta1`, host version and build `21.47.6`, and minimum OS 17.0. The ZIP contains `Frameworks/YTKACE.dylib` and six extension Info.plists. All 13,417 ZIP members passed the archive integrity check. Restore and installation were outside this static check.
+The private RC1 archive passed the archive integrity and application identity checks. The detailed verification record stays with the private artifact. Restore and installation require device testing.
 
-The exact RC1 source is included in the history of the branch baseline. The owner reported successful general RC1 use on iPhone 17 Pro Max with iOS 27.2.1. The [29 individual Beta 5 passes](BETA_5_VALIDATION.md) are owner-reported. Keep the [RC1 record](RC1_VALIDATION.md) for exact binary provenance and Beta 5 as the fallback with a recorded full checklist.
+The exact RC1 source remains in the branch history. The owner reported successful general RC1 use on iPhone 17 Pro Max with iOS 27.2.1. The [29 individual Beta 5 passes](BETA_5_VALIDATION.md) are owner-reported.
 
 ## Validation evidence
 
@@ -15,9 +15,22 @@ The exact RC1 source is included in the history of the branch baseline. The owne
 | Sleep timer | [Run 47395775221](https://github.com/Alzm10/YTNext/actions/runs/47395775221) passed the source-only workflow. The owned timeline test covers validated duration/position reads. The actual countdown UI and host player behavior need device testing. |
 | Profile and filter fixtures | [Run 47397376073](https://github.com/Alzm10/YTNext/actions/runs/47397376073) uncovered a mixed Objective-C and Objective-C++ compiler invocation. The workflow now compiles the Objective-C profile store as a separate object before linking. [Run 47398984646](https://github.com/Alzm10/YTNext/actions/runs/47398984646) exposed a missing source in the production link and a signedness warning. Both were fixed in [53f2a57](https://github.com/Alzm10/YTNext/commit/53f2a57588e47d6dfd745546c1528af9f9aae20f). |
 | FFmpeg qualification | [Run 47399983205](https://github.com/Alzm10/YTNext/actions/runs/47399983205) passed the generated-media tests and rebuilt and linked the checksum-pinned FFmpeg 8.1.4 source with Xcode and Theos in an isolated tree. This is build evidence. Hardware codec behavior remains a device check. |
-| Latest implementation | [Run 47400919660](https://github.com/Alzm10/YTNext/actions/runs/47400919660) passed on [f6f10f2](https://github.com/Alzm10/YTNext/commit/f6f10f26c3b18ed22e5742220349c808b8d75227). Xcode compiled and linked the pinned and candidate iPhoneOS targets. Candidate Theos, the owned Apple packaging test, Foundation regressions and Apple Clang static analysis passed. The actual host and UIKit interactions need device acceptance. |
+| Initial preview | [Run 47400919660](https://github.com/Alzm10/YTNext/actions/runs/47400919660) passed on [f6f10f2](https://github.com/Alzm10/YTNext/commit/f6f10f26c3b18ed22e5742220349c808b8d75227). Xcode compiled and linked the pinned and candidate iPhoneOS targets. Candidate Theos, the owned Apple packaging test, Foundation regressions and Apple Clang static analysis passed. The actual host and UIKit interactions need device acceptance. |
 | Owned storage experiment | The synthetic 10,000-bookmark SQLite fixture passed a snapshot checksum, per-record comparison, rollback and query-equivalence checks. See [measurements](../PERFORMANCE_BASELINE.md#owned-bookmark-index-experiment). |
 | Simulator and hardware | No 2.0 host simulator run or physical-device run. No 2.0 IPA or stable release. |
+
+
+## Continuation evidence
+
+| Scope | Evidence |
+| --- | --- |
+| Local playback and Control Center | [Run 47403646668](https://github.com/Alzm10/YTNext/actions/runs/47403646668) validated the local A–B and interruption milestone. [Run 47404393191](https://github.com/Alzm10/YTNext/actions/runs/47404393191) validated Control Center and local preset edits. |
+| Continuation failures and fixes | The library fixture uncovered Unicode filename differences in legacy resume keys in [run 47406323171](https://github.com/Alzm10/YTNext/actions/runs/47406323171). The exact lookup now tries canonical forms as a fallback. [Run 47406720976](https://github.com/Alzm10/YTNext/actions/runs/47406720976) reached and failed a separate timeline test after candidate Apple SDK and Theos builds and owned packaging. The timeline fixture now checks legacy bookmark fallback separately from strict channel identity. |
+| Universal search and timeline correction | [Run 47436958641](https://github.com/Alzm10/YTNext/actions/runs/47436958641) passed portable and supply-chain checks, Apple candidate and baseline compilation/linking, candidate Theos, owned packaging, native fixtures and static analysis for [0d4cbe6](https://github.com/Alzm10/YTNext/commit/0d4cbe6f8ecbf09d1557501d01075d588d7a4fbd). |
+| Local chapter navigation and frame stepping | Linux `Scripts/verify-source.sh` passed 20 Python tests, startup and A–B C fixtures, a local content C++ fixture and source, provenance and localization checks. Two native packaging tests were skipped on Linux. [Run 47437497758](https://github.com/Alzm10/YTNext/actions/runs/47437497758) also passed candidate and baseline compile/link, Theos, native marker tests, owned packaging and static analysis. Embedded metadata behavior and actual frame stepping require playback tests. |
+| Profile rule opt-in | [Run 47437918528](https://github.com/Alzm10/YTNext/actions/runs/47437918528) passed the source workflow and owned precedence fixture. |
+| Profile editor availability failure | [Run 47438205621](https://github.com/Alzm10/YTNext/actions/runs/47438205621) exposed an iOS 16-only bar button initializer in the iOS 15 Theos build. The same failure blocked later candidate jobs through [run 47438904160](https://github.com/Alzm10/YTNext/actions/runs/47438904160). [d581b27](https://github.com/Alzm10/YTNext/commit/d581b27a2dc878cf17555cca2744f4b11adaa846) replaced it with a compatible control. |
+| Caption evidence, shared sleep and Subtitle Studio | Linux portable checks passed after each change. The [combined Apple source run](https://github.com/Alzm10/YTNext/actions/runs/47439513426) covers caption ranking, chapter boundaries and subtitle style fixtures. UIKit playback, A–B interactions, lock/suspension and AVFoundation end boundaries need the device checks below. |
 
 ## Device acceptance before a release candidate
 
@@ -29,3 +42,19 @@ The exact RC1 source is included in the history of the branch baseline. The owne
 6. Open Study Excerpts from a caption track. Verify literal text and timestamps, search, cancellation, save, duplicate protection, and stale video handling. Find the result in Personal Library and verify preexisting bookmarks and authorized local media. Search saved filenames with accents and mixed case, select the correct result, and verify the next item still follows the selected category playlist.
 7. Verify large Dynamic Type, VoiceOver, Reduced Motion, light and dark mode, low storage, interrupted restore, background/foreground, local audio, lock-screen artwork and scrubber. Test Apple device routes and available iPad separately. Capture comparable traces using [the performance baseline](../PERFORMANCE_BASELINE.md).
 8. Rehearse rollback to the verified RC1 IPA and check settings, saved media, bookmark JSON and sign-in. Record which continuity observations come from the owner and which are independently measured.
+
+
+### Continuation checks on the pinned host and owned media
+
+- In Control Center, change all three settings modes, search from All Items and open a setting, bookmark timestamp, and saved file. Check VoiceOver, Dynamic Type, deep navigation and isolation from Safe Mode.
+- With two different channels and Shorts, configure different rates, then switch videos rapidly. Confirm outdated metadata cannot change the new player. Test unknown channels and profile/global fallback.
+- In local audio and video, set and clear A–B repeat, seek with the slider, switch queue items while scrubbing, interrupt audio and confirm the mini-player and lock screen track the active item and duration.
+- Open owned media with embedded chapters in a supported language, confirm ordering and seeks, and switch tracks while metadata is loading. For frame stepping, pause a supported local video and test both directions and an item change.
+- Check duration boundaries, unknown durations, channel exceptions and a Home refresh after temporary reveal. Open Study Cards, verify verbatim answers and timestamps, and confirm the saved note is found through search.
+- Export a Library Backup through Files, preview and merge one section at a time, repeat the import, and verify corrupt or interrupted restores against a back-up copy. Check RC1 rollback data continuity before approving an upgrade.
+
+
+- Enable profile Home rules on an edited custom profile, then change or end a temporary profile and refresh Home. Check that global exceptions win and unknown channel IDs stay visible in allowlist mode.
+- Search caption evidence for a known phrase, multiple distinct terms and missing content. Verify each displayed time against its source and check rapid switching or dismissal while search is running.
+- Start, cancel and replace a local sleep timer across full player and mini-player transitions. Switch items before expiry and test countdown through backgrounding, end of track, mid-chapter seek, the last chapter, and an item without embedded chapters.
+- Preview and reset Subtitle Studio styles, play an owned local video with UTF-8 SRT or VTT, and switch items rapidly including reopening the same asset. Confirm embedded captions still use AVFoundation styling. Check oversized sidecars and large text in portrait and landscape.
