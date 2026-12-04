@@ -1522,5 +1522,10 @@ Licensed under CC BY-NC-SA 4.0.";
 "Enter a question or topic to find matching lines in these captions." = "Enter a question or topic to find matching lines in these captions.";
 
 "· %ldm remaining" = "· %ldm remaining";
-"Enter 1 to 720 minutes, choose a preset, or pause at the end of this item." = "Enter 1 to 720 minutes, choose a preset, or pause at the end of this item.";
+
 "Turn Off Timer" = "Turn Off Timer";
+
+"Choose a countdown or pause at a playback boundary." = "Choose a countdown or pause at a playback boundary.";
+"End of chapter" = "End of chapter";
+"· End of chapter" = "· End of chapter";
+"Chapters are unavailable at the current position." = "Chapters are unavailable at the current position.";

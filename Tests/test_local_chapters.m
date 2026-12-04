@@ -18,6 +18,12 @@ int main(void) {
         assert(YTNextLocalChapterMarkers(input, NAN).count == 0);
         assert(!YTNextLocalChapterTimeIsValid(INFINITY, 30));
         assert(!YTNextLocalChapterTimeIsValid(30, 30));
+        assert(YTNextLocalChapterEnd(chapters, 0, 30) == 10);
+        assert(YTNextLocalChapterEnd(chapters, 10, 30) == 20);
+        assert(YTNextLocalChapterEnd(chapters, 20, 30) == 30);
+        assert(isnan(YTNextLocalChapterEnd(@[chapters[1]], 5, 30)));
+        assert(isnan(YTNextLocalChapterEnd(chapters, 30, 30)));
+        assert(isnan(YTNextLocalChapterEnd(@[], 0, 30)));
     }
     return 0;
 }

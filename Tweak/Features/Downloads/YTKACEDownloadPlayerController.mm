@@ -159,6 +159,10 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, strong, nullable) NSTimer *localSleepTimer;
 @property(nonatomic, weak, nullable) AVPlayerItem *localSleepItem;
 @property(nonatomic, assign) BOOL localSleepAtTrackEnd;
+@property(nonatomic, strong, nullable) id localSleepChapterObserver;
+@property(nonatomic, assign) NSTimeInterval localSleepChapterEnd;
+@property(nonatomic, assign) NSUInteger localSleepRevision;
+@property(nonatomic, assign) NSUInteger localSleepChapterGeneration;
 @property(nonatomic, assign) BOOL wantsPlayback;
 @property(nonatomic, assign) BOOL interrupted;
 @property(nonatomic, weak, nullable) AVPlayerItem *interruptedItem;
@@ -709,7 +713,8 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
         if (!finished) return;
         dispatch_async(dispatch_get_main_queue(), ^{
             YTKACEDownloadPlaybackSession *session = weakSelf;
-            if (session.player.currentItem == item) [session updateNowPlayingInfo];
+            if (session.player.currentItem != item) return;
+            if (![session completeLocalChapterTimerForItem:item]) [session updateNowPlayingInfo];
         });
     }];
 }
@@ -746,6 +751,13 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)clearLocalSleepTimer {
+    ++self.localSleepRevision;
+    ++self.localSleepChapterGeneration;
+    if (self.localSleepChapterObserver != nil) {
+        [self.player removeTimeObserver:self.localSleepChapterObserver];
+        self.localSleepChapterObserver = nil;
+    }
+    self.localSleepChapterEnd = 0;
     [self.localSleepTimer invalidate];
     self.localSleepTimer = nil;
     self.localSleepItem = nil;
@@ -757,6 +769,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
         return YTKACELocalized(@"· Off");
     }
     if (self.localSleepAtTrackEnd) return YTKACELocalized(@"· End of track");
+    if (self.localSleepChapterEnd > 0) return YTKACELocalized(@"· End of chapter");
     if (!self.localSleepTimer.isValid) return YTKACELocalized(@"· Off");
     NSTimeInterval seconds = MAX(0, self.localSleepTimer.fireDate.timeIntervalSinceNow);
     return [NSString localizedStringWithFormat:YTKACELocalized(@"· %ldm remaining"), (long)ceil(seconds / 60)];
@@ -779,11 +792,51 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     [self notifyChange];
 }
 
+- (BOOL)completeLocalChapterTimerForItem:(AVPlayerItem *)item {
+    if (item == nil || item != self.player.currentItem || item != self.localSleepItem ||
+        self.localSleepChapterEnd <= 0) return NO;
+    NSTimeInterval position = CMTimeGetSeconds(item.currentTime);
+    if (!isfinite(position) || position + 0.05 < self.localSleepChapterEnd) return NO;
+    [self clearLocalSleepTimer];
+    [self pause];
+    return YES;
+}
+
+- (void)startLocalChapterTimerForItem:(AVPlayerItem *)item {
+    if (item != self.player.currentItem || !self.currentURL.isFileURL) return;
+    NSUInteger request = ++self.localSleepRevision;
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    [self loadLocalChaptersForItem:item completion:^(NSArray *chapters) {
+        YTKACEDownloadPlaybackSession *session = weakSelf;
+        if (session == nil || request != session.localSleepRevision || item != session.player.currentItem) return;
+        NSTimeInterval duration = CMTimeGetSeconds(item.duration);
+        NSTimeInterval end = YTNextLocalChapterEnd(chapters, CMTimeGetSeconds(item.currentTime), duration);
+        if (!isfinite(end)) {
+            YTKACEShowNotice(YTKACELocalized(@"Chapters are unavailable at the current position."));
+            return;
+        }
+        [session clearLocalSleepTimer];
+        session.localSleepItem = item;
+        session.localSleepChapterEnd = end;
+        if (end < duration) {
+            NSUInteger generation = session.localSleepChapterGeneration;
+            __weak AVPlayerItem *weakItem = item;
+            session.localSleepChapterObserver = [session.player addBoundaryTimeObserverForTimes:
+                @[[NSValue valueWithCMTime:CMTimeMakeWithSeconds(end, 600)]]
+                queue:dispatch_get_main_queue() usingBlock:^{
+                    YTKACEDownloadPlaybackSession *active = weakSelf;
+                    if (active.localSleepChapterGeneration == generation) [active completeLocalChapterTimerForItem:weakItem];
+                }];
+        }
+        [session notifyChange];
+    }];
+}
+
 - (void)presentSleepTimerFrom:(UIViewController *)controller {
     AVPlayerItem *item = self.player.currentItem;
     if (item == nil) return;
     UIAlertController *menu = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Sleep Timer")
-        message:YTKACELocalized(@"Enter 1 to 720 minutes, choose a preset, or pause at the end of this item.")
+        message:YTKACELocalized(@"Choose a countdown or pause at a playback boundary.")
         preferredStyle:UIAlertControllerStyleAlert];
     __weak YTKACEDownloadPlaybackSession *weakSelf = self;
     __weak UIAlertController *weakMenu = menu;
@@ -813,6 +866,10 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
             session.localSleepAtTrackEnd = YES;
             [session notifyChange];
         }]];
+    if (self.currentURL.isFileURL) {
+        [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"End of chapter") style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *entry) { [weakSelf startLocalChapterTimerForItem:item]; }]];
+    }
     NSArray<NSNumber *> *presets = @[@15, @30, @45, @60];
     NSArray<NSString *> *titles = @[@"15 Minutes", @"30 Minutes", @"45 Minutes", @"60 Minutes"];
     [presets enumerateObjectsUsingBlock:^(NSNumber *minutes, NSUInteger index, __unused BOOL *stop) {
@@ -882,16 +939,12 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     [controller presentViewController:sheet animated:YES completion:nil];
 }
 
-- (void)presentChaptersFrom:(UIViewController *)controller {
-    AVPlayerItem *item = self.player.currentItem;
-    if (item == nil || !self.currentURL.isFileURL) return;
+- (void)loadLocalChaptersForItem:(AVPlayerItem *)item completion:(void (^)(NSArray *))completion {
     NSTimeInterval duration = CMTimeGetSeconds(item.duration);
     if (!YTNextLocalChapterTimeIsValid(0, duration)) {
-        YTKACEShowNotice(YTKACELocalized(@"Chapters are unavailable for this item."));
+        completion(@[]);
         return;
     }
-    __weak UIViewController *weakController = controller;
-    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
     [item.asset loadChapterMetadataGroupsWithTitleLocale:NSLocale.currentLocale containingItemsWithCommonKeys:@[]
         completionHandler:^(NSArray<AVTimedMetadataGroup *> *groups, NSError *error) {
             NSMutableArray *markers = [NSMutableArray array];
@@ -905,24 +958,32 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
                 }
             }
             NSArray *chapters = YTNextLocalChapterMarkers(markers, duration);
-            dispatch_async(dispatch_get_main_queue(), ^{
-                YTKACEDownloadPlaybackSession *session = weakSelf;
-                UIViewController *source = weakController;
-                if (item != session.player.currentItem || source.viewIfLoaded.window == nil) return;
-                if (chapters.count == 0) {
-                    YTKACEShowNotice(YTKACELocalized(@"Chapters are unavailable for this item."));
-                    return;
-                }
-                UIViewController *list = YTNextMakeLocalChapterList(chapters, ^BOOL(NSTimeInterval time) {
-                    YTKACEDownloadPlaybackSession *active = weakSelf;
-                    if (item != active.player.currentItem ||
-                        !YTNextLocalChapterTimeIsValid(time, CMTimeGetSeconds(item.duration))) return NO;
-                    [active seekToTime:time];
-                    return YES;
-                });
-                if (source.presentedViewController == nil) [source presentViewController:list animated:YES completion:nil];
-            });
+            dispatch_async(dispatch_get_main_queue(), ^{ completion(chapters); });
         }];
+}
+
+- (void)presentChaptersFrom:(UIViewController *)controller {
+    AVPlayerItem *item = self.player.currentItem;
+    if (item == nil || !self.currentURL.isFileURL) return;
+    __weak UIViewController *weakController = controller;
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    [self loadLocalChaptersForItem:item completion:^(NSArray *chapters) {
+        YTKACEDownloadPlaybackSession *session = weakSelf;
+        UIViewController *source = weakController;
+        if (item != session.player.currentItem || source.viewIfLoaded.window == nil) return;
+        if (chapters.count == 0) {
+            YTKACEShowNotice(YTKACELocalized(@"Chapters are unavailable for this item."));
+            return;
+        }
+        UIViewController *list = YTNextMakeLocalChapterList(chapters, ^BOOL(NSTimeInterval time) {
+            YTKACEDownloadPlaybackSession *active = weakSelf;
+            if (item != active.player.currentItem ||
+                !YTNextLocalChapterTimeIsValid(time, CMTimeGetSeconds(item.duration))) return NO;
+            [active seekToTime:time];
+            return YES;
+        });
+        if (source.presentedViewController == nil) [source presentViewController:list animated:YES completion:nil];
+    }];
 }
 
 - (void)stepLocalFrame:(NSInteger)direction forItem:(AVPlayerItem *)item {
@@ -1073,7 +1134,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     NSTimeInterval duration = CMTimeGetSeconds(item.duration);
     NSTimeInterval position = CMTimeGetSeconds(item.currentTime);
     YTKACEStoreCompleted(self.currentURL, duration, position);
-    if (self.localSleepAtTrackEnd && item == self.localSleepItem) {
+    if ((self.localSleepAtTrackEnd || self.localSleepChapterEnd > 0) && item == self.localSleepItem) {
         [self clearLocalSleepTimer];
         [self pause];
     } else if (self.repeatEnabled) {

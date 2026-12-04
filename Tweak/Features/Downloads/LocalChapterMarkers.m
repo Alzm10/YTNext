@@ -30,3 +30,16 @@ NSArray<NSDictionary<NSString *, id> *> *YTNextLocalChapterMarkers(NSArray *mark
         return [a[@"time"] compare:b[@"time"]];
     }];
 }
+
+NSTimeInterval YTNextLocalChapterEnd(NSArray<NSDictionary<NSString *, id> *> *chapters,
+    NSTimeInterval position, NSTimeInterval duration) {
+    if (!YTNextLocalChapterTimeIsValid(position, duration)) return NAN;
+    BOOL hasStarted = NO;
+    for (NSDictionary *chapter in chapters) {
+        NSTimeInterval start = [chapter[@"time"] doubleValue];
+        if (!YTNextLocalChapterTimeIsValid(start, duration)) continue;
+        if (start > position) return hasStarted ? start : NAN;
+        hasStarted = YES;
+    }
+    return hasStarted ? duration : NAN;
+}
