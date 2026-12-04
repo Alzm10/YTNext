@@ -212,7 +212,7 @@ jobs:
             -framework Foundation -framework CoreFoundation Tweak/Product/YTNextViewingProfile.mm \
             "$fixture_dir/home-filters.o" "$fixture_dir/home-runtime.o" "$fixture_dir/home-profile-store.o" "$fixture_dir/home-test.o" -o "$fixture_dir/test-home-filters"
           "$fixture_dir/test-home-filters"
-      - name: Run Apple Clang static analysis for foundation code
+      - name: Analyze startup, recovery, player and product code with Apple Clang
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}
         env:
           DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
@@ -220,4 +220,9 @@ jobs:
           python3 Tools/compile_ios_sources.py --analyze \
             Tweak/Runtime/StartupRecovery.mm Tweak/Settings/YTNextRecoveryController.mm \
             Tweak/Settings/SettingsEntry.mm Tweak/Features/Downloads/YTKACEBackupManager.mm \
-            Tweak/Features/Downloads/BackupRestoreTransaction.m Tweak/Runtime/ModuleRegistry.m
+            Tweak/Features/Downloads/BackupRestoreTransaction.m Tweak/Runtime/ModuleRegistry.m \
+            Tweak/Features/Downloads/YTKACEDownloadPlayerController.mm \
+            Tweak/Settings/YTNextControlCenter.m Tweak/Settings/YTNextViewingProfilesController.m \
+            Tweak/Settings/YTNextSubtitleStudio.m Tweak/Product/YTNextHomeFilters.m \
+            Tweak/Product/YTNextViewingProfileStore.m Tweak/Product/YTNextTranscriptProcessing.m \
+            Tweak/Product/YTNextLibraryBackup.m Tweak/Product/YTNextLibraryCatalog.m
