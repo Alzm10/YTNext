@@ -1514,3 +1514,9 @@ Licensed under CC BY-NC-SA 4.0.";
 "Add at least one allowed channel first." = "Add at least one allowed channel first.";
 "One canonical channel ID or channel link per line." = "One canonical channel ID or channel link per line.";
 "Enter one rule per line." = "Enter one rule per line.";
+
+"Find Caption Evidence" = "Find Caption Evidence";
+"Enter a question or topic" = "Enter a question or topic";
+"Searching caption evidence" = "Searching caption evidence";
+"No matching caption evidence in this transcript." = "No matching caption evidence in this transcript.";
+"Enter a question or topic to find matching lines in these captions." = "Enter a question or topic to find matching lines in these captions.";

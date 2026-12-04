@@ -39,6 +39,26 @@ int main(void) {
         [progress cancel];
         assert(YTNextTranscriptStudyExcerpts(cues, @"", 8, progress) == nil);
 
+        NSArray *evidenceCues = @[
+            @{@"start": @1, @"text": @"Café batteries are available."},
+            @{@"start": @2, @"text": @"Café batteries use lithium."},
+            @{@"start": @3, @"text": @"Café batteries use lithium."},
+            @{@"start": @4, @"text": @"Lithium batteries use decaf."},
+            @{@"start": @YES, @"text": @"Café batteries use lithium."}
+        ];
+        NSProgress *evidenceProgress = [NSProgress progressWithTotalUnitCount:0];
+        NSArray *evidence = YTNextTranscriptFindEvidence(evidenceCues, @"How do CAFE batteries use lithium?", 8, evidenceProgress);
+        assert(evidence.count == 3);
+        assert([evidence.firstObject isEqual:evidenceCues[1]]);
+        assert([evidence[1][@"start"] isEqual:@4]);
+        assert([evidence[2][@"start"] isEqual:@1]);
+        assert(evidenceProgress.completedUnitCount == (int64_t)evidenceCues.count);
+        assert(YTNextTranscriptFindEvidence(evidenceCues, @"What are the", 8, nil).count == 0);
+        assert(YTNextTranscriptFindEvidence(evidenceCues, @"battery", 8, nil).count == 0);
+        assert(YTNextTranscriptFindEvidence(evidenceCues, @"CAFE lithium", 1, nil).count == 1);
+        [evidenceProgress cancel];
+        assert(YTNextTranscriptFindEvidence(evidenceCues, @"lithium", 8, evidenceProgress) == nil);
+
         NSUUID *identifier = NSUUID.UUID;
         for (NSString *address in @[@"http://provider.example", @"https://user@provider.example",
                                     @"https://provider.example?token=example", @"https://provider.example#fragment"]) {

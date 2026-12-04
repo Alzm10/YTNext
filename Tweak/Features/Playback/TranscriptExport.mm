@@ -519,7 +519,8 @@ static void YTKACEFetchTranscript(id track,
 typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
     YTNextTranscriptFull,
     YTNextTranscriptExcerpts,
-    YTNextTranscriptCards
+    YTNextTranscriptCards,
+    YTNextTranscriptEvidence
 };
 
 @interface YTNextTranscriptBrowser : UITableViewController <UISearchResultsUpdating>
@@ -569,7 +570,7 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
 }
 
 - (void)updateStudyMenu {
-    NSArray<NSString *> *titles = @[@"Transcript", @"Study Excerpts", @"Study Cards"];
+    NSArray<NSString *> *titles = @[@"Transcript", @"Study Excerpts", @"Study Cards", @"Find Caption Evidence"];
     NSMutableArray *actions = [NSMutableArray array];
     __weak YTNextTranscriptBrowser *weakSelf = self;
     [titles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, __unused BOOL *stop) {
@@ -585,6 +586,8 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
         [actions addObject:action];
     }];
     self.title = YTKACELocalized(titles[self.mode]);
+    self.navigationItem.searchController.searchBar.placeholder = YTKACELocalized(
+        self.mode == YTNextTranscriptEvidence ? @"Enter a question or topic" : @"Search transcript");
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"text.book.closed"]
         menu:[UIMenu menuWithTitle:YTKACELocalized(@"Study Tools") children:actions]];
     self.navigationItem.leftBarButtonItem.accessibilityLabel = YTKACELocalized(@"Study Tools");
@@ -602,7 +605,8 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
     self.excerptProgress = progress;
     if (study) {
         UIActivityIndicatorView *indicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-        indicator.accessibilityLabel = YTKACELocalized(mode == YTNextTranscriptCards ? @"Finding study cards" : @"Finding local excerpts");
+        indicator.accessibilityLabel = YTKACELocalized(mode == YTNextTranscriptEvidence ? @"Searching caption evidence" :
+            mode == YTNextTranscriptCards ? @"Finding study cards" : @"Finding local excerpts");
         [indicator startAnimating];
         self.tableView.backgroundView = indicator;
         self.visibleCues = @[];
@@ -615,6 +619,7 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
             case YTNextTranscriptFull: matches = YTNextFilterCaptionCues(cues, query); break;
             case YTNextTranscriptExcerpts: matches = YTNextTranscriptStudyExcerpts(cues, query, 8, progress); break;
             case YTNextTranscriptCards: matches = YTNextTranscriptStudyCards(cues, query, 12, progress); break;
+            case YTNextTranscriptEvidence: matches = YTNextTranscriptFindEvidence(cues, query, 8, progress); break;
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextTranscriptBrowser *browser = weakSelf;
@@ -629,7 +634,9 @@ typedef NS_ENUM(NSUInteger, YTNextTranscriptViewMode) {
                 empty.textAlignment = NSTextAlignmentCenter;
                 empty.textColor = UIColor.secondaryLabelColor;
                 empty.numberOfLines = 0;
-                NSArray<NSString *> *messages = @[@"No matching transcript lines", @"No matching study excerpts", @"No matching study cards"];
+                NSArray<NSString *> *messages = @[@"No matching transcript lines", @"No matching study excerpts",
+                    @"No matching study cards", query.length > 0 ? @"No matching caption evidence in this transcript." :
+                    @"Enter a question or topic to find matching lines in these captions."];
                 empty.text = YTKACELocalized(messages[mode]);
                 browser.tableView.backgroundView = empty;
             } else {

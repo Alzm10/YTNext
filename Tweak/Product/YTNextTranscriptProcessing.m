@@ -201,3 +201,77 @@ NSArray<NSDictionary *> *YTNextTranscriptStudyCards(NSArray<NSDictionary *> *cue
     }
     return [cards copy];
 }
+
+static NSString *EvidenceTerm(NSString *text) {
+    static NSLocale *locale;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]; });
+    return [text.precomposedStringWithCanonicalMapping
+        stringByFoldingWithOptions:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch locale:locale];
+}
+
+NSArray<NSDictionary *> *YTNextTranscriptFindEvidence(NSArray<NSDictionary *> *cues,
+    NSString *question, NSUInteger limit, NSProgress *progress) {
+    if (progress.isCancelled) return nil;
+    if (question.length == 0 || question.length > 256 || limit == 0) return @[];
+    NSSet *common = [NSSet setWithArray:@[@"a", @"an", @"and", @"are", @"can", @"did", @"do",
+        @"does", @"for", @"from", @"how", @"in", @"is", @"me", @"of", @"on", @"the", @"this",
+        @"to", @"was", @"were", @"what", @"when", @"where", @"which", @"who", @"why", @"with"]];
+    NSMutableSet<NSString *> *terms = [NSMutableSet set];
+    NSString *normalizedQuestion = EvidenceTerm(question);
+    [normalizedQuestion enumerateSubstringsInRange:NSMakeRange(0, normalizedQuestion.length) options:NSStringEnumerationByWords
+        usingBlock:^(NSString *term, __unused NSRange wordRange, __unused NSRange sentence, BOOL *stop) {
+            if (term.length > 1 && ![common containsObject:term]) [terms addObject:term];
+            if (terms.count == 12) *stop = YES;
+        }];
+    if (terms.count == 0) return @[];
+
+    const NSUInteger count = MIN(cues.count, 20000);
+    const NSUInteger maximum = MIN(limit, 8);
+    const NSUInteger minimumMatches = MIN(terms.count, MAX(2, (terms.count + 1) / 2));
+    progress.totalUnitCount = (int64_t)count;
+    NSMutableArray<NSDictionary *> *results = [NSMutableArray arrayWithCapacity:maximum];
+    for (NSUInteger index = 0; index < count; index++) {
+        @autoreleasepool {
+            if (progress.isCancelled) return nil;
+            if (index % 256 == 0) progress.completedUnitCount = (int64_t)index;
+            id cue = cues[index];
+            if (![cue isKindOfClass:NSDictionary.class]) continue;
+            id text = cue[@"text"];
+            id time = cue[@"start"];
+            if (![text isKindOfClass:NSString.class] || [text length] == 0 || [text length] > 640 ||
+                ![time isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)time) == CFBooleanGetTypeID()) continue;
+            double seconds = [time doubleValue];
+            if (!isfinite(seconds) || seconds < 0 || seconds > 8640000.0) continue;
+            NSMutableSet *matches = [NSMutableSet setWithCapacity:terms.count];
+            NSString *normalizedText = EvidenceTerm(text);
+            [normalizedText enumerateSubstringsInRange:NSMakeRange(0, normalizedText.length) options:NSStringEnumerationByWords
+                usingBlock:^(NSString *term, __unused NSRange wordRange, __unused NSRange sentence, BOOL *stop) {
+                    if ([terms containsObject:term]) [matches addObject:term];
+                    if (matches.count == terms.count) *stop = YES;
+                }];
+            NSUInteger score = matches.count;
+            if (score < minimumMatches) continue;
+            if (results.count == maximum && score <= [results.lastObject[@"score"] unsignedIntegerValue]) continue;
+            NSString *key = [normalizedText stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            NSUInteger position = 0;
+            BOOL duplicate = NO;
+            for (NSDictionary *result in results) {
+                if ([result[@"key"] isEqual:key]) {
+                    duplicate = YES;
+                    break;
+                }
+                if ([result[@"score"] unsignedIntegerValue] >= score) position++;
+            }
+            if (duplicate) continue;
+            [results insertObject:@{@"start": [time copy], @"text": [text copy], @"score": @(score), @"key": key}
+                atIndex:position];
+            if (results.count > maximum) [results removeLastObject];
+        }
+    }
+    if (progress.isCancelled) return nil;
+    progress.completedUnitCount = (int64_t)count;
+    NSMutableArray *evidence = [NSMutableArray arrayWithCapacity:results.count];
+    for (NSDictionary *match in results) [evidence addObject:@{@"start": match[@"start"], @"text": match[@"text"]}];
+    return [evidence copy];
+}

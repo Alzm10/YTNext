@@ -43,4 +43,8 @@ FOUNDATION_EXPORT NSArray<NSDictionary *> * _Nullable YTNextTranscriptStudyExcer
 FOUNDATION_EXPORT NSArray<NSDictionary *> * _Nullable YTNextTranscriptStudyCards(
     NSArray<NSDictionary *> *cues, NSString *query, NSUInteger limit, NSProgress * _Nullable progress);
 
+// Ranks literal caption evidence for a question. Each result keeps its original text and timestamp.
+FOUNDATION_EXPORT NSArray<NSDictionary *> * _Nullable YTNextTranscriptFindEvidence(
+    NSArray<NSDictionary *> *cues, NSString *question, NSUInteger limit, NSProgress * _Nullable progress);
+
 NS_ASSUME_NONNULL_END
