@@ -175,6 +175,7 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
 @property(nonatomic, strong) NSTimer *sleepTimer;
 @property(nonatomic, strong) id timeObserver;
 @property(nonatomic, assign) BOOL scrubbing;
+@property(nonatomic, weak) AVPlayerItem *scrubbingItem;
 @property(nonatomic, assign) NSInteger sleepMinutes;
 @property(nonatomic, strong) UIImage *displayedArtwork;
 @property(nonatomic, assign) BOOL hasDisplayedArtwork;
@@ -328,8 +329,8 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
     [self.slider addTarget:self action:@selector(sliderChanged)
         forControlEvents:UIControlEventValueChanged];
     [self.slider addTarget:self action:@selector(sliderEnded)
-        forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
-            UIControlEventTouchCancel];
+        forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
+    [self.slider addTarget:self action:@selector(sliderCancelled) forControlEvents:UIControlEventTouchCancel];
     [self.view addSubview:self.slider];
     self.elapsedLabel = [self timeLabel];
     self.durationLabel = [self timeLabel];
@@ -624,6 +625,7 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
     UILabel *autoplayDetail = nil;
     [rows addArrangedSubview:[self optionRow:@"speedometer"
         title:@"Playback Speed" detail:&speedDetail action:@selector(selectSpeed)]];
+    [rows addArrangedSubview:[self optionRow:@"repeat" title:@"A–B Repeat" detail:NULL action:@selector(showLocalLoop)]];
     [rows addArrangedSubview:[self optionRow:@"moon.zzz.fill"
         title:@"Sleep Timer" detail:&sleepDetail action:@selector(selectSleep)]];
     [rows addArrangedSubview:[self optionRow:@"forward.end.fill"
@@ -645,7 +647,7 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
         [self.optionsCard.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:7.0],
         [self.optionsCard.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-7.0],
         [self.optionsCard.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-7.0],
-        [self.optionsCard.heightAnchor constraintEqualToConstant:286.0],
+        [self.optionsCard.heightAnchor constraintEqualToConstant:326.0],
         [handle.topAnchor constraintEqualToAnchor:self.optionsCard.topAnchor constant:2.0],
         [handle.centerXAnchor constraintEqualToAnchor:self.optionsCard.centerXAnchor],
         [handle.heightAnchor constraintEqualToConstant:20.0],
@@ -714,7 +716,7 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
         self.slider.maximumValue = MAX(duration, 1.0);
         self.slider.value = MIN(current, self.slider.maximumValue);
     }
-    self.elapsedLabel.text = YTKACEAudioTime(current);
+    self.elapsedLabel.text = YTKACEAudioTime(self.scrubbing ? self.slider.value : current);
     self.durationLabel.text = YTKACEAudioTime(duration);
 }
 
@@ -723,12 +725,29 @@ static void YTKACELoadQueueInfo(NSURL *URL, void (^completion)(NSDictionary *inf
 - (void)next { [self.session playNext]; [self hideOptions]; [self refresh]; }
 - (void)toggleRepeat { self.session.repeatEnabled = !self.session.repeatEnabled; [self refresh]; }
 
-- (void)sliderStarted { self.scrubbing = YES; }
-- (void)sliderChanged { self.elapsedLabel.text = YTKACEAudioTime(self.slider.value); }
-- (void)sliderEnded {
+- (void)sliderStarted {
+    self.scrubbingItem = self.session.player.currentItem;
+    self.scrubbing = YES;
+}
+- (void)sliderChanged {
+    self.elapsedLabel.text = YTKACEAudioTime(self.slider.value);
+    if (!self.scrubbing && !self.slider.isTracking) [self.session seekToTime:self.slider.value];
+}
+- (void)sliderCancelled {
     self.scrubbing = NO;
-    [self.session.player seekToTime:CMTimeMakeWithSeconds(self.slider.value, 600)
-        toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
+    self.scrubbingItem = nil;
+    [self refreshTime];
+}
+- (void)sliderEnded {
+    double target = self.slider.value;
+    if (self.scrubbingItem != nil && self.scrubbingItem == self.session.player.currentItem) {
+        [self.session seekToTime:target];
+    }
+    [self sliderCancelled];
+}
+
+- (void)showLocalLoop {
+    [self.session presentLoopControlsFrom:self];
 }
 
 - (CGFloat)queueHeightForState:(NSInteger)state {

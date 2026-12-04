@@ -9,6 +9,7 @@
 #import "DownloadSponsor.h"
 #import "GlobalDownloadMiniPlayer.h"
 #import "DownloadLog.h"
+#import "LocalLoopRange.h"
 #import "../SponsorBlock/SponsorPreferences.h"
 #import "../../Settings/YTKACESettingsPages.h"
 #import "../../UI/Assets.h"
@@ -148,6 +149,12 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, strong) YTNextPlaybackArtworkLoader<UIImage *> *artworkLoader;
 @property(nonatomic, strong, nullable) UIImage *nowPlayingImage;
 @property(nonatomic, strong, nullable) MPMediaItemArtwork *nowPlayingArtwork;
+@property(nonatomic, strong, nullable) id loopBoundaryObserver;
+@property(nonatomic, weak, nullable) AVPlayerItem *loopItem;
+@property(nonatomic, assign) YTNextLocalLoopRange loopRange;
+@property(nonatomic, assign) BOOL wantsPlayback;
+@property(nonatomic, assign) BOOL interrupted;
+@property(nonatomic, weak, nullable) AVPlayerItem *interruptedItem;
 @end
 
 @implementation YTKACEDownloadPlaybackSession
@@ -205,6 +212,8 @@ static YTKACEDownloadPlaybackSession *YTKACESharedPlaybackSession;
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(applicationDidEnterBackground:)
         name:UIApplicationDidEnterBackgroundNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(audioSessionInterrupted:)
+        name:AVAudioSessionInterruptionNotification object:AVAudioSession.sharedInstance];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(downloadInfoChanged:)
         name:YTKACEDownloadInfoDidChangeNotification object:nil];
@@ -516,15 +525,43 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 
 - (void)applicationDidEnterBackground:(NSNotification *)notification {
     (void)notification;
-    if (!self.continueInBackground || self.currentURL == nil) return;
+    if (self.interrupted || !self.continueInBackground || self.currentURL == nil) return;
     [self configureAudioSession];
     [self.player play];
     self.player.rate = self.playbackRate;
     [self updateNowPlayingInfo];
 }
 
+- (void)audioSessionInterrupted:(NSNotification *)notification {
+    if (!NSThread.isMainThread) {
+        __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf audioSessionInterrupted:notification]; });
+        return;
+    }
+    NSNumber *type = notification.userInfo[AVAudioSessionInterruptionTypeKey];
+    if (![type isKindOfClass:NSNumber.class]) return;
+    if (type.unsignedIntegerValue == AVAudioSessionInterruptionTypeBegan) {
+        if (self.interrupted) return;
+        self.interrupted = YES;
+        self.interruptedItem = self.wantsPlayback ? self.player.currentItem : nil;
+        self.continueInBackground = NO;
+        [self.player pause];
+        [self notifyChange];
+    } else if (type.unsignedIntegerValue == AVAudioSessionInterruptionTypeEnded && self.interrupted) {
+        AVAudioSessionInterruptionOptions options =
+            [notification.userInfo[AVAudioSessionInterruptionOptionKey] unsignedIntegerValue];
+        BOOL resume = self.wantsPlayback && self.interruptedItem != nil &&
+            self.interruptedItem == self.player.currentItem && (options & AVAudioSessionInterruptionOptionShouldResume);
+        self.interrupted = NO;
+        self.interruptedItem = nil;
+        if (resume) [self play];
+        else self.wantsPlayback = NO;
+    }
+}
+
 - (void)dealloc {
     [self rememberPosition];
+    [self clearLocalLoop];
     [self endTrackingPosition];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
@@ -550,6 +587,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     }
     if (![self.currentURL isEqual:URL]) {
         [self rememberPosition];
+        [self clearLocalLoop];
         self.currentURL = URL;
         [self.player replaceCurrentItemWithPlayerItem:
             [AVPlayerItem playerItemWithURL:URL]];
@@ -652,6 +690,9 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 - (void)seekPlayerTo:(NSTimeInterval)target {
     AVPlayerItem *item = self.player.currentItem;
     if (item == nil) return;
+    if (self.loopBoundaryObserver != nil && !YTNextLocalLoopContains(self.loopRange, target)) {
+        [self clearLocalLoop];
+    }
     __weak YTKACEDownloadPlaybackSession *weakSelf = self;
     [self.player seekToTime:CMTimeMakeWithSeconds(target, 600)
             toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero
@@ -664,6 +705,85 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     }];
 }
 
+- (void)clearLocalLoop {
+    if (self.loopBoundaryObserver != nil) {
+        [self.player removeTimeObserver:self.loopBoundaryObserver];
+        self.loopBoundaryObserver = nil;
+    }
+    self.loopItem = nil;
+    self.loopRange = (YTNextLocalLoopRange){NAN, NAN};
+}
+
+- (void)enableLocalLoop:(YTNextLocalLoopRange)range forItem:(AVPlayerItem *)item {
+    [self clearLocalLoop];
+    self.loopItem = item;
+    self.loopRange = range;
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    __weak AVPlayerItem *weakItem = item;
+    self.loopBoundaryObserver = [self.player
+        addBoundaryTimeObserverForTimes:@[[NSValue valueWithCMTime:CMTimeMakeWithSeconds(range.end, 600)]]
+        queue:dispatch_get_main_queue() usingBlock:^{
+            YTKACEDownloadPlaybackSession *session = weakSelf;
+            AVPlayerItem *target = weakItem;
+            if (target == nil || target != session.player.currentItem || target != session.loopItem ||
+                session.loopBoundaryObserver == nil || session.player.rate <= 0 ||
+                session.loopRange.start != range.start || session.loopRange.end != range.end) return;
+            double position = CMTimeGetSeconds(target.currentTime);
+            if (isfinite(position) && position >= range.end - 0.15) [session seekPlayerTo:range.start];
+        }];
+    [self setPrompt:nil];
+    [self seekPlayerTo:range.start];
+    [self notifyChange];
+}
+
+- (void)presentLoopControlsFrom:(UIViewController *)controller {
+    AVPlayerItem *item = self.player.currentItem;
+    if (item == nil) return;
+    double position = CMTimeGetSeconds(item.currentTime);
+    double duration = CMTimeGetSeconds(item.duration);
+    BOOL hasStart = self.loopItem == item;
+    YTNextLocalLoopRange range = self.loopRange;
+    NSString *message;
+    if (self.loopBoundaryObserver != nil && hasStart) {
+        message = [NSString localizedStringWithFormat:YTKACELocalized(@"Repeating %.1f–%.1f seconds."), range.start, range.end];
+    } else if (hasStart) {
+        message = [NSString localizedStringWithFormat:YTKACELocalized(@"Point A is at %.1f seconds. Move forward to mark B."), range.start];
+    } else {
+        message = YTKACELocalized(@"Mark point A, then move forward and mark B.");
+    }
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"A–B Repeat")
+        message:message preferredStyle:UIAlertControllerStyleAlert];
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    if (YTNextLocalLoopCanMarkStart(position, duration)) {
+        [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Mark A Here") style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *action) {
+                YTKACEDownloadPlaybackSession *session = weakSelf;
+                if (item != session.player.currentItem) return;
+                [session clearLocalLoop];
+                session.loopItem = item;
+                session.loopRange = (YTNextLocalLoopRange){position, NAN};
+            }]];
+    }
+    YTNextLocalLoopRange next = {range.start, position};
+    if (hasStart && YTNextLocalLoopIsValid(next, duration)) {
+        [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Mark B and Repeat") style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *action) {
+                YTKACEDownloadPlaybackSession *session = weakSelf;
+                if (item != session.player.currentItem || item != session.loopItem ||
+                    session.loopRange.start != next.start) return;
+                [session enableLocalLoop:next forItem:item];
+            }]];
+    }
+    if (hasStart) {
+        [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Clear A–B Repeat") style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *action) {
+                if (item == weakSelf.player.currentItem) [weakSelf clearLocalLoop];
+            }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Close") style:UIAlertActionStyleCancel handler:nil]];
+    [controller presentViewController:sheet animated:YES completion:nil];
+}
+
 - (void)beginTrackingPosition {
     if (self.sponsorObserver == nil) {
         __weak YTKACEDownloadPlaybackSession *weakSelf = self;
@@ -672,7 +792,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
                                          queue:dispatch_get_main_queue()
                                     usingBlock:^(CMTime time) {
             YTKACEDownloadPlaybackSession *strongSelf = weakSelf;
-            if (strongSelf.player.rate == 0.0f) return;
+            if (strongSelf.player.rate == 0.0f || strongSelf.loopBoundaryObserver != nil) return;
             [strongSelf evaluateSponsorSegmentsAtTime:CMTimeGetSeconds(time)];
         }];
     }
@@ -688,6 +808,8 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)play {
+    if (self.player.currentItem == nil || self.interrupted) return;
+    self.wantsPlayback = YES;
     YTKACEPauseYouTubePlayer();
     [self configureAudioSession];
     [self configureRemoteCommands];
@@ -699,6 +821,8 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)pause {
+    self.wantsPlayback = NO;
+    self.continueInBackground = NO;
     [self rememberPosition];
     [self.player pause];
     [self notifyChange];
@@ -763,8 +887,12 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)stop {
+    self.wantsPlayback = NO;
+    self.interruptedItem = nil;
+    [self rememberPosition];
     [self.player pause];
     [self.player.currentItem cancelPendingSeeks];
+    [self clearLocalLoop];
     [self endTrackingPosition];
     [self.durationObserver observeItem:nil];
     [self.artworkLoader observeURL:nil];
@@ -1350,6 +1478,7 @@ static UIImage *YTKACEScrubberThumb(CGFloat diameter, UIColor *color) {
 @property(nonatomic, strong) UIButton *captionButton;
 @property(nonatomic, assign) BOOL subtitlesEnabled;
 @property(nonatomic, assign) BOOL scrubbing;
+@property(nonatomic, weak) AVPlayerItem *scrubbingItem;
 @property(nonatomic, assign) BOOL aspectFill;
 @property(nonatomic, assign) CGPoint panStart;
 @property(nonatomic, strong) UILabel *seekIndicator;
@@ -1647,8 +1776,8 @@ static BOOL YTKACECanForceOrientation(void) {
     [self.slider addTarget:self action:@selector(sliderChanged)
           forControlEvents:UIControlEventValueChanged];
     [self.slider addTarget:self action:@selector(sliderEnded)
-          forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
-                           UIControlEventTouchCancel];
+          forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
+    [self.slider addTarget:self action:@selector(sliderCancelled) forControlEvents:UIControlEventTouchCancel];
     [self.controlsView addSubview:self.timeLabel];
     [self.controlsView addSubview:bottomButtons];
     [self.controlsView addSubview:self.slider];
@@ -2197,19 +2326,31 @@ static BOOL YTKACECanForceOrientation(void) {
     self.skippedBanner = nil;
 }
 
-- (void)sliderStarted { self.scrubbing = YES; [self.hideTimer invalidate]; }
+- (void)sliderStarted {
+    self.scrubbingItem = self.session.player.currentItem;
+    self.scrubbing = YES;
+    [self.hideTimer invalidate];
+}
 - (void)sliderChanged {
     [self.slider updateProgress];
     NSTimeInterval duration = CMTimeGetSeconds(self.session.player.currentItem.duration);
     self.timeLabel.text = [NSString stringWithFormat:@"%@ / %@",
         YTKACEPlayerTimeText(self.slider.value), YTKACEPlayerTimeText(duration)];
+    if (!self.scrubbing && !self.slider.isTracking) [self.session seekToTime:self.slider.value];
 }
-- (void)sliderEnded {
+- (void)sliderCancelled {
     self.scrubbing = NO;
-    [self.session seekToTime:self.slider.value];
+    self.scrubbingItem = nil;
+    [self refreshControls];
     [self scheduleControlsHide];
 }
 
+- (void)sliderEnded {
+    if (self.scrubbingItem != nil && self.scrubbingItem == self.session.player.currentItem) {
+        [self.session seekToTime:self.slider.value];
+    }
+    [self sliderCancelled];
+}
 - (void)toggleControls {
     if (!self.optionsView.hidden) {
         return;
@@ -2254,6 +2395,8 @@ static BOOL YTKACECanForceOrientation(void) {
     NSArray<NSDictionary *> *actions = @[
         @{@"title": YTKACELocalized(@"Playback Speed"), @"subtitle": value(self.speedDetail),
           @"icon": icon(@"speedometer"), @"handler": ^{ [weakSelf selectSpeed]; }},
+        @{@"title": YTKACELocalized(@"A–B Repeat"), @"icon": icon(@"repeat"),
+          @"handler": ^{ [weakSelf.session presentLoopControlsFrom:weakSelf]; }},
         @{@"title": YTKACELocalized(@"Sleep Timer"), @"subtitle": value(self.sleepDetail),
           @"icon": icon(@"moon.zzz"), @"handler": ^{ [weakSelf selectSleepTimer]; }},
         @{@"title": YTKACELocalized(@"Gestures"), @"subtitle": value(self.gesturesDetail),
