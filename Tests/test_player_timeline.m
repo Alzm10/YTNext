@@ -98,6 +98,9 @@ int main(void) {
         assert(!YTNextSeekToBookmark(player, @"AbcD_123-xy", milliseconds));
         assert(player.simpleCalls == 1 && player.detailedCalls == 1);
         player.currentVideoID = @"Bad Value99";
+        assert([YTNextPlayerBookmarkID(player) isEqualToString:details.videoId]);
+        assert(YTNextVerifiedPlayerChannelID(player, details.videoId) == nil);
+        player.contentPlayerResponse = nil;
         assert(YTNextPlayerBookmarkID(player) == nil);
         player.currentVideoDuration = 0.0f;
         assert(!YTNextPlayerBookmarkPosition(player, &milliseconds));
