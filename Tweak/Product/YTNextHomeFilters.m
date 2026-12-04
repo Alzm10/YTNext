@@ -5,6 +5,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 NSString *const YTNextHomeFiltersKey = @"YTKACE.Preference.Feed.LocalFilters";
 
@@ -110,7 +111,27 @@ static NSString *LockupChannel(id metadata) {
     return EndpointChannel(Property(Property([style firstObject], @"onTap"), @"innertubeCommand"));
 }
 
-static BOOL ReadCard(id section, NSString **title, NSString **channel) {
+static NSUInteger DurationLabelSeconds(NSString *label) {
+    if (label.length == 0 || label.length > 8) return 0;
+    NSArray<NSString *> *parts = [label componentsSeparatedByString:@":"];
+    if (parts.count < 2 || parts.count > 3) return 0;
+    NSUInteger total = 0;
+    for (NSUInteger index = 0; index < parts.count; index++) {
+        NSString *part = parts[index];
+        if (part.length == 0 || part.length > 2 || (index != 0 && part.length != 2)) return 0;
+        NSUInteger number = 0;
+        for (NSUInteger digit = 0; digit < part.length; digit++) {
+            unichar letter = [part characterAtIndex:digit];
+            if (letter < '0' || letter > '9') return 0;
+            number = number * 10 + letter - '0';
+        }
+        if (index != 0 && number >= 60) return 0;
+        total = total * 60 + number;
+    }
+    return total <= 86400 ? total : 0;
+}
+
+static BOOL ReadCard(id section, NSString **title, NSString **channel, NSUInteger *duration) {
     id renderer = CardRenderer(section);
     if (HasClass(renderer, @"YTILockupViewModel")) {
         id videoID = Property(renderer, @"contentId");
@@ -125,10 +146,11 @@ static BOOL ReadCard(id section, NSString **title, NSString **channel) {
         if (!IsASCIIIdentifier(Property(renderer, @"videoId"), 11)) return NO;
         *title = RendererText(Property(renderer, @"title"));
         *channel = BylineChannel(renderer);
+        if (duration != NULL) *duration = DurationLabelSeconds(RendererText(Property(renderer, @"lengthText")));
     } else {
         return NO;
     }
-    return (*title).length != 0 || (*channel).length != 0;
+    return (*title).length != 0 || (*channel).length != 0 || (duration != NULL && *duration != 0);
 }
 
 static void InvalidRules(NSError **error) {
@@ -139,6 +161,14 @@ static void InvalidRules(NSError **error) {
 @implementation YTNextHomeFilterPolicy {
     YTNextViewingProfile *_profile;
     NSRegularExpression *_wholeWordMatcher;
+    NSUInteger _minimumDuration;
+    NSUInteger _maximumDuration;
+}
+
+static BOOL IsDurationLimit(id value) {
+    if (![value isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID()) return NO;
+    double seconds = [value doubleValue];
+    return isfinite(seconds) && seconds >= 0 && seconds <= 86400 && floor(seconds) == seconds;
 }
 
 - (instancetype)initWithConfiguration:(NSDictionary *)configuration error:(NSError **)error {
@@ -168,6 +198,14 @@ static void InvalidRules(NSError **error) {
         InvalidRules(error);
         return nil;
     }
+    id minimum = configuration[@"minimumDuration"] ?: @0;
+    id maximum = configuration[@"maximumDuration"] ?: @0;
+    if (!IsDurationLimit(minimum) || !IsDurationLimit(maximum) ||
+        ([maximum unsignedIntegerValue] != 0 && [minimum unsignedIntegerValue] > [maximum unsignedIntegerValue])) {
+        if (error != NULL) *error = [NSError errorWithDomain:@"YTNextHomeFilters" code:2
+            userInfo:@{NSLocalizedDescriptionKey: @"Enter a valid duration range."}];
+        return nil;
+    }
     NSDictionary *record = @{@"schema": @1, @"id": @"93959f3d-20ec-4e82-9777-e87ee428260a",
         @"name": @"Home", @"rules": @{@"allowlistOnly": @NO, @"allowedChannels": exceptions,
             @"blockedChannels": channels, @"blockedTitles": @[], @"keywords": phrases}};
@@ -181,6 +219,8 @@ static void InvalidRules(NSError **error) {
     self = [super init];
     if (self) {
         _profile = profile;
+        _minimumDuration = [minimum unsignedIntegerValue];
+        _maximumDuration = [maximum unsignedIntegerValue];
         if ([whole boolValue] && phrases.count != 0) {
             NSMutableArray *escaped = [NSMutableArray arrayWithCapacity:phrases.count];
             for (NSString *phrase in phrases) {
@@ -204,9 +244,12 @@ static void InvalidRules(NSError **error) {
     [sections enumerateObjectsUsingBlock:^(id section, NSUInteger index, __unused BOOL *stop) {
         NSString *title = nil;
         NSString *channel = nil;
-        if (!ReadCard(section, &title, &channel)) return;
-        YTNextContentDecision decision = [self decisionForTitle:title channel:channel];
-        if (decision == YTNextContentBlockedChannel || decision == YTNextContentBlockedKeyword) [drop addIndex:index];
+        NSUInteger duration = 0;
+        BOOL usesDuration = self->_minimumDuration != 0 || self->_maximumDuration != 0;
+        if (!ReadCard(section, &title, &channel, usesDuration ? &duration : NULL)) return;
+        YTNextContentDecision decision = [self decisionForTitle:title channel:channel durationSeconds:duration];
+        if (decision == YTNextContentBlockedChannel || decision == YTNextContentBlockedKeyword ||
+            decision == YTNextContentBlockedDuration) [drop addIndex:index];
     }];
     if (drop.count == 0) return sections;
     if (removed != NULL) *removed = drop.count;
@@ -216,15 +259,23 @@ static void InvalidRules(NSError **error) {
 }
 
 - (YTNextContentDecision)decisionForTitle:(NSString *)title channel:(NSString *)channel {
+    return [self decisionForTitle:title channel:channel durationSeconds:0];
+}
+
+- (YTNextContentDecision)decisionForTitle:(NSString *)title channel:(NSString *)channel durationSeconds:(NSUInteger)duration {
     YTNextContentDecision decision = [_profile decisionForChannel:YTNextChannelIdentifier(channel)
         title:_wholeWordMatcher != nil || title.length > 4096 ? nil : title];
-    if (decision != YTNextContentShow || _wholeWordMatcher == nil || title.length == 0 || title.length > 4096) {
-        return decision;
+    if (decision != YTNextContentShow) return decision;
+    if (_wholeWordMatcher != nil && title.length != 0 && title.length <= 4096) {
+        NSString *normalized = title.precomposedStringWithCanonicalMapping;
+        if ([_wholeWordMatcher rangeOfFirstMatchInString:normalized options:0
+            range:NSMakeRange(0, normalized.length)].location != NSNotFound) return YTNextContentBlockedKeyword;
     }
-    NSString *normalized = title.precomposedStringWithCanonicalMapping;
-    return [_wholeWordMatcher rangeOfFirstMatchInString:normalized options:0
-        range:NSMakeRange(0, normalized.length)].location == NSNotFound
-        ? YTNextContentShow : YTNextContentBlockedKeyword;
+    if (duration > 0 && duration <= 86400 &&
+        (duration < _minimumDuration || (_maximumDuration != 0 && duration > _maximumDuration))) {
+        return YTNextContentBlockedDuration;
+    }
+    return YTNextContentShow;
 }
 
 @end
@@ -285,8 +336,12 @@ NSArray *YTNextApplyHomeFilters(id receiver, NSArray *sections) {
     // Require a current Home identifier. Never reuse the existing Shorts surface cache.
     id channels = configuration[@"channels"];
     id phrases = configuration[@"phrases"];
+    id minimum = configuration[@"minimumDuration"];
+    id maximum = configuration[@"maximumDuration"];
+    BOOL durationRules = (IsDurationLimit(minimum) && [minimum unsignedIntegerValue] > 0) ||
+        (IsDurationLimit(maximum) && [maximum unsignedIntegerValue] > 0);
     if ((![channels isKindOfClass:NSArray.class] || [channels count] == 0) &&
-        (![phrases isKindOfClass:NSArray.class] || [phrases count] == 0)) return sections;
+        (![phrases isKindOfClass:NSArray.class] || [phrases count] == 0) && !durationRules) return sections;
     NSString *browse = CurrentHomeBrowseID(receiver);
     if (![browse isEqual:@"FEwhat_to_watch"]) return sections;
     static NSDictionary *previous;

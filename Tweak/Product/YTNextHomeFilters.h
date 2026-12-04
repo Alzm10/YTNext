@@ -19,6 +19,8 @@ FOUNDATION_EXPORT void YTNextSetHomeFiltersTemporarilyRevealed(BOOL reveal);
 - (NSArray *)filterSections:(NSArray *)sections browseID:(nullable NSString *)browseID
                     removed:(NSUInteger *_Nullable)removed;
 - (YTNextContentDecision)decisionForTitle:(nullable NSString *)title channel:(nullable NSString *)channel;
+- (YTNextContentDecision)decisionForTitle:(nullable NSString *)title channel:(nullable NSString *)channel
+    durationSeconds:(NSUInteger)duration;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 

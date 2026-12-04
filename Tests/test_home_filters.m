@@ -9,6 +9,7 @@
 @property(nonatomic, strong) id contentsArray;
 @property(nonatomic, strong) id channelId;
 @property(nonatomic, strong) id title;
+@property(nonatomic, strong) id lengthText;
 @property(nonatomic, strong) id videoId;
 @property(nonatomic, strong) id contentId;
 @property(nonatomic, strong) id rendererContext;
@@ -60,6 +61,21 @@ int main(void) {
         assert([policy decisionForTitle:@"A CAT video" channel:nil] == YTNextContentBlockedKeyword);
         assert([policy decisionForTitle:@"A catalog" channel:nil] == YTNextContentShow);
         assert([policy decisionForTitle:@"A catalog" channel:blocked] == YTNextContentBlockedChannel);
+        NSDictionary *durationRules = @{@"minimumDuration": @60, @"maximumDuration": @600, @"allowedChannels": @[blocked]};
+        YTNextHomeFilterPolicy *durationPolicy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:durationRules error:nil];
+        YTIVideoRenderer *shortVideo = Video(@"Short fixture", nil);
+        shortVideo.lengthText = @"0:59";
+        YTIVideoRenderer *unknownDuration = Video(@"Unknown fixture", nil);
+        unknownDuration.lengthText = @"LIVE";
+        YTIVideoRenderer *durationException = Video(@"Allowed by channel", blocked);
+        durationException.lengthText = @"13:02";
+        NSArray *durationCards = @[shortVideo, unknownDuration, durationException];
+        NSUInteger durationRemoved = 0;
+        assert(([[durationPolicy filterSections:durationCards browseID:@"FEwhat_to_watch" removed:&durationRemoved]
+            isEqual:@[unknownDuration, durationException]] && durationRemoved == 1));
+        assert([durationPolicy decisionForTitle:nil channel:nil durationSeconds:601] == YTNextContentBlockedDuration);
+        assert([durationPolicy decisionForTitle:nil channel:nil durationSeconds:60] == YTNextContentShow);
+        assert((!YTNextValidateHomeFilters(@{@"minimumDuration": @300, @"maximumDuration": @60}, nil)));
         assert(!YTNextHomeFiltersTemporarilyRevealed());
         YTNextSetHomeFiltersTemporarilyRevealed(YES);
         assert(YTNextHomeFiltersTemporarilyRevealed());

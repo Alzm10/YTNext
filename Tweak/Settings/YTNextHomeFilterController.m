@@ -4,6 +4,15 @@
 #import "../Runtime/Preferences.h"
 #import "../UI/Notice.h"
 
+static NSNumber *MinutesToSeconds(NSString *value) {
+    NSString *text = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (text.length == 0) return @0;
+    if (text.length > 4 || [text rangeOfCharacterFromSet:
+        [NSCharacterSet characterSetWithCharactersInString:@"0123456789"].invertedSet].location != NSNotFound) return nil;
+    NSUInteger minutes = (NSUInteger)text.integerValue;
+    return minutes <= 1440 ? @(minutes * 60) : nil;
+}
+
 @interface YTNextHomeFilterController : UITableViewController
 @property(nonatomic, copy) NSDictionary *configuration;
 @end
@@ -58,7 +67,7 @@
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    return section == 0 ? 4 : (NSInteger)[self rulesForSection:section].count + 1;
+    return section == 0 ? 5 : (NSInteger)[self rulesForSection:section].count + 1;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -109,7 +118,7 @@
         cell.accessoryView = toggle;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if (path.section == 0) {
-        content.text = YTKACELocalized(path.row == 2 ? @"Preview Rules" :
+        content.text = YTKACELocalized(path.row == 4 ? @"Video Duration" : path.row == 2 ? @"Preview Rules" :
             (YTNextHomeFiltersTemporarilyRevealed() ? @"End Temporary Reveal" : @"Reveal for 10 Minutes"));
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else {
@@ -135,6 +144,8 @@
         } else if (path.row == 3) {
             YTNextSetHomeFiltersTemporarilyRevealed(!YTNextHomeFiltersTemporarilyRevealed());
             [self.tableView reloadData];
+        } else if (path.row == 4) {
+            [self editDuration];
         }
         return;
     }
@@ -173,11 +184,46 @@
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+- (void)editDuration {
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Video Duration")
+        message:YTKACELocalized(@"Enter whole minutes from 1 to 1440. Leave either limit blank to clear it.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    NSArray *keys = @[@"minimumDuration", @"maximumDuration"];
+    NSArray *titles = @[@"Minimum minutes", @"Maximum minutes"];
+    for (NSUInteger index = 0; index < keys.count; index++) {
+        NSUInteger seconds = [self.configuration[keys[index]] unsignedIntegerValue];
+        [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+            field.placeholder = YTKACELocalized(titles[index]);
+            field.accessibilityLabel = field.placeholder;
+            field.keyboardType = UIKeyboardTypeNumberPad;
+            if (seconds > 0) field.text = [NSString stringWithFormat:@"%lu", (unsigned long)(seconds / 60)];
+        }];
+    }
+    __weak UIAlertController *weakEditor = editor;
+    __weak YTNextHomeFilterController *weakSelf = self;
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            NSNumber *minimum = MinutesToSeconds(weakEditor.textFields.firstObject.text);
+            NSNumber *maximum = MinutesToSeconds(weakEditor.textFields.lastObject.text);
+            if (minimum == nil || maximum == nil ||
+                (maximum.unsignedIntegerValue != 0 && [minimum compare:maximum] == NSOrderedDescending)) {
+                YTKACEShowNotice(YTKACELocalized(@"Enter a valid duration range."));
+                return;
+            }
+            NSMutableDictionary *updated = [weakSelf.configuration mutableCopy];
+            updated[@"minimumDuration"] = minimum;
+            updated[@"maximumDuration"] = maximum;
+            [weakSelf save:updated];
+        }]];
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
 - (void)previewRules {
     YTNextHomeFilterPolicy *policy = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:self.configuration error:nil];
     if (policy == nil) return;
     UIAlertController *preview = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Preview Rules")
-        message:YTKACELocalized(@"Check a sample title and optional channel against saved rules.")
+        message:YTKACELocalized(@"Check a sample title, channel or duration against saved rules.")
         preferredStyle:UIAlertControllerStyleAlert];
     [preview addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.placeholder = YTKACELocalized(@"Sample video title");
@@ -189,12 +235,18 @@
         field.autocapitalizationType = UITextAutocapitalizationTypeNone;
         field.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
+    [preview addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = YTKACELocalized(@"Duration in minutes");
+        field.accessibilityLabel = field.placeholder;
+        field.keyboardType = UIKeyboardTypeNumberPad;
+    }];
     [preview addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     __weak UIAlertController *weakPreview = preview;
     [preview addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Check Rules")
         style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
             NSString *title = weakPreview.textFields.firstObject.text;
-            NSString *channel = weakPreview.textFields.lastObject.text;
+            NSArray<UITextField *> *fields = weakPreview.textFields;
+            NSString *channel = fields.count == 3 ? fields[1].text : nil;
             if (channel.length > 0 && YTNextChannelIdentifier(channel) == nil) {
                 YTKACEShowNotice(YTKACELocalized(@"Use a channel ID or a YouTube /channel/ link."));
                 return;
@@ -203,11 +255,17 @@
                 YTKACEShowNotice(YTKACELocalized(@"Sample title exceeds the length limit."));
                 return;
             }
+            NSNumber *duration = MinutesToSeconds(fields.lastObject.text);
+            if (duration == nil) {
+                YTKACEShowNotice(YTKACELocalized(@"Enter a valid duration range."));
+                return;
+            }
             NSString *result = @"Visible. No rule matched.";
-            switch ([policy decisionForTitle:title channel:channel]) {
+            switch ([policy decisionForTitle:title channel:channel durationSeconds:duration.unsignedIntegerValue]) {
                 case YTNextContentAllowlistedChannel: result = @"Visible by channel exception."; break;
                 case YTNextContentBlockedChannel: result = @"Hidden by blocked channel."; break;
                 case YTNextContentBlockedKeyword: result = @"Hidden by title phrase."; break;
+                case YTNextContentBlockedDuration: result = @"Hidden by the duration rule."; break;
                 default: break;
             }
             YTKACEShowNotice(YTKACELocalized(result));
