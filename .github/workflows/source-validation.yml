@@ -174,8 +174,9 @@ jobs:
             Tweak/Features/Downloads/PlaybackArtworkLoader.m -o "$fixture_dir/test-playback-artwork"
           "$fixture_dir/test-playback-artwork"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
-            -framework Foundation Tests/test_player_timeline.m \
+            -framework Foundation -framework CoreFoundation Tests/test_player_timeline.m \
             Tweak/Features/Playback/PlayerTimeline.m Tweak/Runtime/ModuleRegistry.m \
+            Tweak/Product/YTNextChannelPlayback.m \
             -o "$fixture_dir/test-player-timeline"
           "$fixture_dir/test-player-timeline"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \

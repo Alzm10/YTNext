@@ -3,6 +3,7 @@
 #import "../../Runtime/ModuleRegistry.h"
 #import "../../Runtime/Preferences.h"
 #import "../../Product/YTNextViewingProfileStore.h"
+#import "../../Product/YTNextChannelPlayback.h"
 #import "../../UI/Assets.h"
 #import "../../UI/OverlayButtonHost.h"
 #import "../Downloads/DownloadLog.h"
@@ -228,6 +229,10 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
 @property(nonatomic, copy) NSString *primedVideo;
 @property(nonatomic, weak) id primedProfileSource;
 @property(nonatomic, weak) id primedSource;
+@property(nonatomic, copy) NSDictionary<NSString *, NSNumber *> *channelRates;
+@property(nonatomic, copy) NSString *channelProbeVideo;
+@property(nonatomic, weak) id channelProbeSource;
+@property(nonatomic) NSUInteger channelProbeCount;
 @property(nonatomic, assign) double observedRate;
 @property(nonatomic, readonly) double currentRate;
 - (void)decrease;
@@ -253,6 +258,7 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
     self = [super init];
     if (self != nil) {
         _observedRate = 0.0;
+        _channelRates = YTNextValidatedChannelSpeeds(YTKACEPreferenceObject(YTNextChannelSpeedPreferenceKey)) ?: @{};
         [NSNotificationCenter.defaultCenter
             addObserver:self
                selector:@selector(playbackTimeChanged:)
@@ -323,25 +329,43 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
 
 - (BOOL)primeStartRateForSource:(id)source {
     YTNextViewingProfile *profile = YTNextViewingProfileStore.sharedStore.activeProfile;
-    NSNumber *profileRate = profile.playback[@"speed"];
-    if (profileRate != nil && !YTKACESourceUsesShortsRate(source)) {
+    NSNumber *scopedRate = profile.playback[@"speed"];
+    BOOL shortsRate = YTKACESourceUsesShortsRate(source);
+    if (!shortsRate && (scopedRate != nil || self.channelRates.count != 0)) {
         NSString *verifiedID = YTNextPlayerBookmarkID(source);
-        if (verifiedID == nil) return NO;
         id delegate = self.eventsDelegate;
-        if (self.overlay.window == nil || delegate == nil ||
+        if (verifiedID == nil || self.overlay.window == nil || delegate == nil ||
             (delegate != source && ![verifiedID isEqual:YTNextPlayerBookmarkID(delegate)])) return NO;
         BOOL samePlayerVideo = self.primedSource == source && [self.primedVideo isEqual:verifiedID];
         if (samePlayerVideo) return NO;
-        self.primedSource = source;
-        self.primedProfileSource = source;
-        self.primedVideo = verifiedID;
-        double rate = profileRate.doubleValue;
-        if (fabs([self rateFromObject:source depth:0] - rate) < 0.01 ||
-            ![verifiedID isEqual:YTNextPlayerBookmarkID(source)] ||
-            ![self applyRate:rate toObject:source depth:0]) return NO;
-        self.observedRate = rate;
-        YTKACESetSpeedTitle(self.valueButton, YTKACESpeedText(rate));
-        return YES;
+        NSString *selectedChannel = nil;
+        if (self.channelRates.count != 0) {
+            if (self.channelProbeSource != source || ![self.channelProbeVideo isEqualToString:verifiedID]) {
+                self.channelProbeSource = source;
+                self.channelProbeVideo = verifiedID;
+                self.channelProbeCount = 0;
+            }
+            NSString *channel = YTNextVerifiedPlayerChannelID(source, verifiedID);
+            if (channel == nil && ++self.channelProbeCount < 3) return NO;
+            NSNumber *channelRate = channel != nil ? self.channelRates[channel] : nil;
+            if (channelRate != nil) {
+                scopedRate = channelRate;
+                selectedChannel = channel;
+            }
+        }
+        if (scopedRate != nil) {
+            self.primedSource = source;
+            self.primedProfileSource = source;
+            self.primedVideo = verifiedID;
+            double rate = scopedRate.doubleValue;
+            if (fabs([self rateFromObject:source depth:0] - rate) < 0.01 ||
+                ![verifiedID isEqual:YTNextPlayerBookmarkID(source)] ||
+                (selectedChannel != nil && ![selectedChannel isEqual:YTNextVerifiedPlayerChannelID(source, verifiedID)]) ||
+                ![self applyRate:rate toObject:source depth:0]) return NO;
+            self.observedRate = rate;
+            YTKACESetSpeedTitle(self.valueButton, YTKACESpeedText(rate));
+            return YES;
+        }
     }
     NSString *identifier = [self identifierForSource:source];
     if (identifier.length == 0) return NO;
@@ -350,7 +374,7 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
     self.primedSource = source;
     self.primedProfileSource = nil;
 
-    const double target = YTKACESourceUsesShortsRate(source)
+    const double target = shortsRate
         ? YTKACEShortsRate() : YTKACEStartPlaybackRate();
     if (!YTKACERateIsUsable(target)) return NO;
     const double playing = [self rateFromObject:source depth:0];
@@ -361,6 +385,10 @@ static void YTKACESetSpeedTitle(UIButton *button, NSString *title) {
 
 - (void)preferencesChanged:(NSNotification *)notification {
     NSString *key = notification.userInfo[@"key"];
+    if ([key isEqualToString:YTNextChannelSpeedPreferenceKey]) {
+        self.channelRates = YTNextValidatedChannelSpeeds(YTKACEPreferenceObject(key)) ?: @{};
+        return;
+    }
     if (![key isEqualToString:YTKACEStartRateKey] &&
         ![key isEqualToString:YTKACELegacyRateKey] &&
         ![key isEqualToString:YTKACELegacyModeKey] &&

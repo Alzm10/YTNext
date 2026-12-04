@@ -3,9 +3,21 @@
 #import <math.h>
 
 #import "../Tweak/Features/Playback/PlayerTimeline.h"
+#import "../Tweak/Product/YTNextChannelPlayback.h"
+
+@interface OwnedPlayerMetadata : NSObject
+@property(nonatomic, copy) NSString *videoId;
+@property(nonatomic, copy) NSString *channelId;
+@property(nonatomic, strong) OwnedPlayerMetadata *playerData;
+@property(nonatomic, strong) OwnedPlayerMetadata *videoDetails;
+@end
+
+@implementation OwnedPlayerMetadata
+@end
 
 @interface OwnedTimeline : NSObject
 @property(nonatomic, copy) NSString *currentVideoID;
+@property(nonatomic, strong) OwnedPlayerMetadata *contentPlayerResponse;
 @property(nonatomic) double currentVideoMediaTime;
 @property(nonatomic) float currentVideoDuration;
 @property(nonatomic) double seek;
@@ -58,6 +70,17 @@ int main(void) {
         assert(current == 7.125 && duration == 90);
         assert(YTNextPlayerBookmarkPosition(player, &milliseconds) && milliseconds == 7125);
         assert([YTNextPlayerBookmarkID(player) isEqualToString:player.currentVideoID]);
+        OwnedPlayerMetadata *details = [OwnedPlayerMetadata new];
+        details.videoId = player.currentVideoID;
+        details.channelId = @"UCabcdefghijklmnopqrstuv";
+        player.contentPlayerResponse = [OwnedPlayerMetadata new];
+        player.contentPlayerResponse.playerData = [OwnedPlayerMetadata new];
+        player.contentPlayerResponse.playerData.videoDetails = details;
+        assert([YTNextVerifiedPlayerChannelID(player, player.currentVideoID) isEqualToString:details.channelId]);
+        assert(YTNextVerifiedPlayerChannelID(player, @"OtherId-001") == nil);
+        assert(([YTNextValidatedChannelSpeeds(@{details.channelId: @1.25}) isEqual:@{details.channelId: @1.25}]));
+        assert(YTNextValidatedChannelSpeed(@2.5) == nil);
+        assert(YTNextValidatedChannelSpeed(@YES) == nil);
         assert(YTNextPlayerBookmarkSource(player) == player);
         OwnedOverlay *overlay = [OwnedOverlay new];
         overlay.eventsDelegate = player;
@@ -71,6 +94,7 @@ int main(void) {
         assert(!YTNextSeekPlayer(player, -1.0, NO));
 
         player.currentVideoID = @"OtherId-001";
+        assert(YTNextVerifiedPlayerChannelID(player, player.currentVideoID) == nil);
         assert(!YTNextSeekToBookmark(player, @"AbcD_123-xy", milliseconds));
         assert(player.simpleCalls == 1 && player.detailedCalls == 1);
         player.currentVideoID = @"Bad Value99";

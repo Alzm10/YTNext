@@ -10,6 +10,7 @@ YTKACE_FILES = \
 	Tweak/Entry.mm \
 	Tweak/Product/YTNextViewingProfile.mm \
 	Tweak/Product/YTNextLocalSpeedPresets.m \
+	Tweak/Product/YTNextChannelPlayback.m \
 	Tweak/Product/YTNextViewingProfileStore.m \
 	Tweak/Product/YTNextTranscriptProcessing.m \
 	Tweak/Settings/YTNextViewingProfilesController.m \

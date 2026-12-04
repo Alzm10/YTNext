@@ -1,5 +1,6 @@
 #import "PlayerTimeline.h"
 #import "../../Runtime/ModuleRegistry.h"
+#import "../../Product/YTNextChannelPlayback.h"
 
 #import <math.h>
 #import <objc/message.h>
@@ -46,6 +47,23 @@ NSString *YTNextPlayerBookmarkID(id player) {
     id details = VideoDetails(player);
     return VideoID(ObjectResult(video, @"videoID")) ?: VideoID(ObjectResult(video, @"videoId"))
         ?: VideoID(ObjectResult(details, @"videoId"));
+}
+
+static NSString *YTNextCurrentPlaybackID(id player) {
+    NSString *current = VideoID(ObjectResult(player, @"currentVideoID"));
+    id active = ObjectResult(player, @"activeVideo");
+    NSString *activeID = VideoID(ObjectResult(active, @"videoID")) ?: VideoID(ObjectResult(active, @"videoId"));
+    if (current != nil && activeID != nil && ![current isEqualToString:activeID]) return nil;
+    return current ?: activeID;
+}
+
+NSString *YTNextVerifiedPlayerChannelID(id player, NSString *videoID) {
+    if (VideoID(videoID) == nil || ![videoID isEqualToString:YTNextCurrentPlaybackID(player)]) return nil;
+    id details = VideoDetails(player);
+    NSString *metadataID = VideoID(ObjectResult(details, @"videoId"));
+    if (![videoID isEqualToString:metadataID]) return nil;
+    NSString *channel = YTNextCanonicalPlaybackChannelID(ObjectResult(details, @"channelId"));
+    return [videoID isEqualToString:YTNextCurrentPlaybackID(player)] ? channel : nil;
 }
 
 NSString *YTNextPlayerBookmarkTitle(id player) {

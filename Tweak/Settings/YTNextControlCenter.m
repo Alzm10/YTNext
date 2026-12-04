@@ -3,6 +3,8 @@
 #import "YTKACESettingsPages.h"
 #import "YTNextDataCenter.h"
 #import "../Product/YTNextLocalSpeedPresets.h"
+#import "../Product/YTNextChannelPlayback.h"
+#import "../Product/YTNextHomeFilters.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/StartupRecovery.h"
 #import "../Runtime/Preferences.h"
@@ -109,6 +111,48 @@ static void PresentSpeedPresets(UIViewController *source) {
     [source presentViewController:editor animated:YES completion:nil];
 }
 
+static void PresentChannelSpeed(UIViewController *source) {
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Per-Channel Speed")
+        message:YTKACELocalized(@"Enter a channel ID or channel link and a speed from 0.25 to 2. Leave speed blank to remove the rule.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = YTKACELocalized(@"Channel ID or link");
+        field.accessibilityLabel = field.placeholder;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.keyboardType = UIKeyboardTypeURL;
+    }];
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = YTKACELocalized(@"Playback Speed");
+        field.accessibilityLabel = field.placeholder;
+        field.keyboardType = UIKeyboardTypeNumbersAndPunctuation;
+    }];
+    __weak UIAlertController *weakEditor = editor;
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            NSString *identifier = YTNextChannelIdentifier(weakEditor.textFields.firstObject.text ?: @"");
+            NSString *text = [weakEditor.textFields.lastObject.text
+                stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            NSArray *values = YTNextParseLocalSpeedPresets(text ?: @"");
+            NSNumber *rate = values.count == 1 ? YTNextValidatedChannelSpeed(values.firstObject) : nil;
+            NSDictionary *saved = YTNextValidatedChannelSpeeds(YTKACEPreferenceObject(YTNextChannelSpeedPreferenceKey));
+            if (identifier == nil || saved == nil || (text.length != 0 && rate == nil)) {
+                YTKACEShowNotice(YTKACELocalized(@"Check the channel ID and playback speed."));
+                return;
+            }
+            NSMutableDictionary *updated = [saved mutableCopy];
+            if (rate != nil) updated[identifier] = rate;
+            else [updated removeObjectForKey:identifier];
+            if (YTNextValidatedChannelSpeeds(updated) == nil) {
+                YTKACEShowNotice(YTKACELocalized(@"Channel speed rule limit reached."));
+                return;
+            }
+            if (![updated isEqual:saved]) YTKACESetPreferenceObject(YTNextChannelSpeedPreferenceKey, updated);
+        }]];
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [source presentViewController:editor animated:YES completion:nil];
+}
+
 static UIViewController *MakePlayerStudio(void) {
     YTNextCenterList *page = [[YTNextCenterList alloc] initWithStyle:UITableViewStyleInsetGrouped];
     page.title = YTKACELocalized(@"Player Studio");
@@ -120,6 +164,8 @@ static UIViewController *MakePlayerStudio(void) {
             PageRow(@"gestures", @"Playback Gestures", @"Set the seek, double-tap and screen-edge controls.", @"hand.draw")
         ]},
         @{@"title": @"Viewing Preferences", @"rows": @[
+            CenterRow(@"Per-Channel Speed", @"Set a starting speed for a verified channel.", @"speedometer",
+                ^(UIViewController *source) { PresentChannelSpeed(source); }),
             PageRow(@"viewing-profiles", @"Viewing Profiles", @"Choose speed, captions and autoplay for the viewing session.", @"person.crop.rectangle"),
             PageRow(@"captions", @"Captions", @"Set caption language and appearance where supported.", @"captions.bubble")
         ]}
