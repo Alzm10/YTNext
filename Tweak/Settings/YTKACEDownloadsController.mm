@@ -493,7 +493,7 @@ static void YTKACESaveVideoToPhotos(NSURL *url) {
 
 @interface YTKACEDownloadsController ()
     <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout,
-     UIGestureRecognizerDelegate>
+     UIGestureRecognizerDelegate, UISearchResultsUpdating>
 @property(nonatomic, strong) UIStackView *controlBar;
 @property(nonatomic, strong) UILabel *libraryTitleLabel;
 @property(nonatomic, strong) UISegmentedControl *segmentedControl;
@@ -502,6 +502,10 @@ static void YTKACESaveVideoToPhotos(NSURL *url) {
 @property(nonatomic, strong) UIButton *libraryButton;
 @property(nonatomic, strong) UIButton *sortButton;
 @property(nonatomic, copy) NSArray<NSURL *> *files;
+@property(nonatomic, copy) NSArray<NSURL *> *filteredFiles;
+@property(nonatomic, strong) dispatch_queue_t searchQueue;
+@property(nonatomic, copy) dispatch_block_t pendingSearch;
+@property(nonatomic) NSUInteger searchRevision;
 @property(nonatomic, copy) NSArray<NSDictionary *> *jobs;
 @property(nonatomic, assign) NSInteger layoutMode;
 @property(nonatomic, assign) NSInteger sortMode;
@@ -556,6 +560,15 @@ static void YTKACEStoreMode(NSString *field, NSInteger segment, NSInteger mode) 
     [super viewDidLoad];
     self.view.accessibilityIdentifier = @"YTKACEDownloadsRoot";
     self.title = YTKACELocalized(@"Downloads");
+    if (self.hidesSettingsButton && self.navigationController != nil) {
+        UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
+        search.obscuresBackgroundDuringPresentation = NO;
+        search.searchResultsUpdater = self;
+        search.searchBar.placeholder = YTKACELocalized(@"Search saved media");
+        self.navigationItem.searchController = search;
+        self.definesPresentationContext = YES;
+        self.searchQueue = dispatch_queue_create("org.ytnext.media-search", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
+    }
     self.metadataCache = [NSCache new];
     self.metadataCache.countLimit = 128;
     self.metadataCache.totalCostLimit = 32 * 1024 * 1024;
@@ -682,8 +695,7 @@ static void YTKACEStoreMode(NSString *field, NSInteger segment, NSInteger mode) 
     NSArray *newIDs = [jobs valueForKey:@"identifier"];
     self.jobs = jobs;
     if (![oldIDs isEqualToArray:newIDs]) {
-        self.emptyLabel.hidden = self.files.count != 0 || self.jobs.count != 0;
-        self.collectionView.hidden = self.files.count == 0 && self.jobs.count == 0;
+        [self updateEmptyLibrary];
         [self.collectionView.collectionViewLayout invalidateLayout];
         [self.collectionView reloadData];
         return;
@@ -743,6 +755,7 @@ referenceSizeForHeaderInSection:(NSInteger)section {
 }
 
 - (void)dealloc {
+    if (_pendingSearch != nil) dispatch_block_cancel(_pendingSearch);
     [_metadataQueue cancelAllOperations];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
@@ -965,9 +978,58 @@ referenceSizeForHeaderInSection:(NSInteger)section {
                 compare:rightDate ?: NSDate.distantPast];
             return self.sortMode == 1 ? result : (NSComparisonResult)(-result);
         }];
-    self.emptyLabel.hidden = self.files.count != 0 || self.jobs.count != 0;
-    self.collectionView.hidden = self.files.count == 0 && self.jobs.count == 0;
+    [self updateSearchResultsForSearchController:self.navigationItem.searchController];
+}
+
+- (NSArray<NSURL *> *)visibleFiles {
+    return self.filteredFiles ?: self.files;
+}
+
+- (void)updateEmptyLibrary {
+    BOOL searching = self.filteredFiles != nil;
+    BOOL empty = self.visibleFiles.count == 0 && self.jobs.count == 0;
+    self.emptyLabel.text = YTKACELocalized(searching ? @"No matching saved media" : @"No Downloads");
+    self.emptyLabel.hidden = !empty;
+    self.collectionView.hidden = empty;
+}
+
+- (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
+    NSString *query = searchController.searchBar.text ?: @"";
+    query = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSUInteger revision = ++self.searchRevision;
+    if (self.pendingSearch != nil) dispatch_block_cancel(self.pendingSearch);
+    self.pendingSearch = nil;
+    if (query.length == 0 || query.length > 512 || self.searchQueue == nil) {
+        self.filteredFiles = query.length > 512 ? @[] : nil;
+        [self updateEmptyLibrary];
+        [self.collectionView reloadData];
+        return;
+    }
+    NSArray<NSURL *> *files = self.files ?: @[];
+    // Discard the previous query and category results before applying a new snapshot.
+    self.filteredFiles = @[];
+    [self updateEmptyLibrary];
+    self.emptyLabel.hidden = YES;
     [self.collectionView reloadData];
+    __weak YTKACEDownloadsController *weakSelf = self;
+    dispatch_block_t search = dispatch_block_create((dispatch_block_flags_t)0, ^{
+        NSMutableArray<NSURL *> *matches = [NSMutableArray array];
+        for (NSURL *url in files) {
+            if ([url.lastPathComponent.stringByDeletingPathExtension localizedStandardContainsString:query]) {
+                [matches addObject:url];
+            }
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTKACEDownloadsController *controller = weakSelf;
+            if (controller == nil || controller.searchRevision != revision) return;
+            controller.pendingSearch = nil;
+            controller.filteredFiles = matches;
+            [controller updateEmptyLibrary];
+            [controller.collectionView reloadData];
+        });
+    });
+    self.pendingSearch = search;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), self.searchQueue, search);
 }
 
 - (void)segmentChanged {
@@ -1154,7 +1216,7 @@ referenceSizeForHeaderInSection:(NSInteger)section {
      numberOfItemsInSection:(NSInteger)section {
     (void)collectionView;
     (void)section;
-    return (NSInteger)self.files.count;
+    return (NSInteger)self.visibleFiles.count;
 }
 
 - (CGSize)collectionView:(UICollectionView *)collectionView
@@ -1200,7 +1262,7 @@ minimumInteritemSpacingForSectionAtIndex:(NSInteger)section {
     YTKACEDownloadCell *cell = [collectionView
         dequeueReusableCellWithReuseIdentifier:@"YTKACEDownloadCell"
                                   forIndexPath:indexPath];
-    NSURL *url = self.files[(NSUInteger)indexPath.item];
+    NSURL *url = self.visibleFiles[(NSUInteger)indexPath.item];
     NSNumber *size = nil;
     [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
     cell.layoutMode = self.layoutMode;
@@ -1360,10 +1422,14 @@ static UIImage *YTKACEDecodedThumbnail(CGImageSourceRef source) {
 - (void)collectionView:(UICollectionView *)collectionView
 didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     (void)collectionView;
-    NSURL *URL = self.files[(NSUInteger)indexPath.item];
+    NSArray<NSURL *> *visible = self.visibleFiles;
+    if ((NSUInteger)indexPath.item >= visible.count) return;
+    NSURL *URL = visible[(NSUInteger)indexPath.item];
+    NSUInteger index = self.filteredFiles == nil ? (NSUInteger)indexPath.item : [self.files indexOfObject:URL];
+    if (index == NSNotFound) return;
     YTKACEDownloadPlaybackSession *session =
         YTKACEDownloadPlaybackSession.sharedSession;
-    [session loadURL:URL playlist:self.files index:indexPath.item];
+    [session loadURL:URL playlist:self.files index:(NSInteger)index];
     [self openMiniPlayer];
 }
 
@@ -1422,7 +1488,10 @@ didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     UIImpactFeedbackGenerator *feedback =
         [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
     [feedback impactOccurred];
-    NSURL *url = self.files[(NSUInteger)indexPath.item];
+    NSArray<NSURL *> *visible = self.visibleFiles;
+    if ((NSUInteger)indexPath.item >= visible.count) return;
+    NSURL *url = visible[(NSUInteger)indexPath.item];
+    if (![cell.representedPath isEqualToString:url.path]) return;
     [UIView animateWithDuration:0.14 delay:0.0
                         options:UIViewAnimationOptionBeginFromCurrentState
                      animations:^{

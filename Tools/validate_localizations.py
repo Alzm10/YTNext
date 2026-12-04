@@ -91,6 +91,8 @@ YTNEXT_KEYS = {
     "Hidden by blocked channel.",
     "Hidden by title phrase.",
     "Personal Library",
+    "Search saved media",
+    "No matching saved media",
     "Privacy Center",
     "Bookmarks and Study Notes",
     "Open bookmarks, study notes and saved media",
