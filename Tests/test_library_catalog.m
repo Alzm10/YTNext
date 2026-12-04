@@ -1,5 +1,6 @@
 #import "../Tweak/Product/YTNextLibraryCatalog.h"
 #include <assert.h>
+#include <math.h>
 
 int main(void) {
     @autoreleasepool {
@@ -19,7 +20,7 @@ int main(void) {
         assert(YTNextSearchLibraryCatalog(catalog, @{}, @"cafe", YTNextLibraryAll, nil, nil).count == 1);
         assert(YTNextSearchLibraryCatalog(catalog, @{}, @"electrolyte", YTNextLibraryBookmarks, nil, nil).count == 1);
         NSArray<YTNextLibraryEntry *> *inProgress = YTNextSearchLibraryCatalog(catalog, @{}, @"", YTNextLibraryInProgress, nil, nil);
-        assert(inProgress.count == 1 && inProgress.firstObject.progress == 0.2);
+        assert(inProgress.count == 1 && fabs(inProgress.firstObject.progress - 0.2) < 0.0001);
 
         NSString *suite = [@"org.ytnext.library.fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
         NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];

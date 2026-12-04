@@ -32,7 +32,8 @@ static const NSUInteger MaximumMetadataEntries = 3000;
 
 static double CatalogMediaProgress(NSDictionary *records, NSString *relativePath) {
     NSString *key = [@"v2|Downloads/" stringByAppendingString:relativePath];
-    id value = records[key];
+    id value = records[key] ?: records[key.precomposedStringWithCanonicalMapping]
+        ?: records[key.decomposedStringWithCanonicalMapping];
     if (![value isKindOfClass:NSDictionary.class] || ![value[@"t"] isKindOfClass:NSNumber.class] ||
         ![value[@"d"] isKindOfClass:NSNumber.class] || ![value[@"c"] isKindOfClass:NSNumber.class] ||
         [value[@"c"] boolValue]) return 0;
