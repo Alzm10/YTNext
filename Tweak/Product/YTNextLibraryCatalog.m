@@ -1,0 +1,166 @@
+#import "YTNextLibraryCatalog.h"
+#import <CoreFoundation/CoreFoundation.h>
+#include <math.h>
+
+NSString *const YTNextLibraryMetadataKey = @"YTKACE.Preference.Library.Metadata";
+static const NSUInteger MaximumCatalogMedia = 10000;
+static const NSUInteger MaximumMetadataEntries = 3000;
+
+@interface YTNextLibraryEntry ()
+- (instancetype)initWithIdentifier:(NSString *)identifier title:(NSString *)title
+    bookmark:(nullable YTNextBookmark *)bookmark fileURL:(nullable NSURL *)URL size:(unsigned long long)size
+    progress:(double)progress;
+@end
+
+@implementation YTNextLibraryEntry
+
+- (instancetype)initWithIdentifier:(NSString *)identifier title:(NSString *)title
+    bookmark:(YTNextBookmark *)bookmark fileURL:(NSURL *)URL size:(unsigned long long)size progress:(double)progress {
+    self = [super init];
+    if (self) {
+        _identifier = [identifier copy];
+        _title = [title copy];
+        _bookmark = bookmark;
+        _fileURL = [URL copy];
+        _fileSize = size;
+        _progress = progress;
+    }
+    return self;
+}
+
+@end
+
+static double CatalogMediaProgress(NSDictionary *records, NSString *relativePath) {
+    NSString *key = [@"v2|Downloads/" stringByAppendingString:relativePath];
+    id value = records[key];
+    if (![value isKindOfClass:NSDictionary.class] || ![value[@"t"] isKindOfClass:NSNumber.class] ||
+        ![value[@"d"] isKindOfClass:NSNumber.class] || ![value[@"c"] isKindOfClass:NSNumber.class] ||
+        [value[@"c"] boolValue]) return 0;
+    double duration = [value[@"d"] doubleValue];
+    double position = [value[@"t"] doubleValue];
+    if (!isfinite(duration) || !isfinite(position) || duration <= 0 || position <= 0 || position >= duration) return 0;
+    return position / duration;
+}
+
+NSArray<YTNextLibraryEntry *> *YTNextBuildLibraryCatalog(NSURL *downloads,
+    NSArray<YTNextBookmark *> *bookmarks, NSDictionary *resumeRecords) {
+    NSMutableArray *entries = [NSMutableArray array];
+    for (YTNextBookmark *bookmark in bookmarks) {
+        NSString *identifier = [@"bookmark:" stringByAppendingString:bookmark.identifier.UUIDString];
+        [entries addObject:[[YTNextLibraryEntry alloc] initWithIdentifier:identifier title:bookmark.title
+            bookmark:bookmark fileURL:nil size:0 progress:0]];
+    }
+    if (!downloads.isFileURL) return [entries copy];
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSURL *parent = downloads.URLByDeletingLastPathComponent.URLByResolvingSymlinksInPath;
+    NSURL *root = [parent URLByAppendingPathComponent:downloads.lastPathComponent isDirectory:YES].URLByStandardizingPath;
+    if (![root.path isEqualToString:root.URLByResolvingSymlinksInPath.path]) return [entries copy];
+    NSArray *properties = @[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey, NSURLFileSizeKey];
+    NSSet *extensions = [NSSet setWithArray:@[@"mp4", @"m4v", @"mov", @"m4a", @"mp3", @"aac", @"webm"]];
+    NSUInteger count = 0;
+    for (NSString *category in @[@"Video", @"Audio", @"Shorts"]) {
+        NSURL *folder = [root URLByAppendingPathComponent:category isDirectory:YES];
+        if (![folder.path isEqualToString:folder.URLByResolvingSymlinksInPath.path]) continue;
+        for (NSURL *URL in [files contentsOfDirectoryAtURL:folder includingPropertiesForKeys:properties
+            options:NSDirectoryEnumerationSkipsHiddenFiles error:nil]) {
+            if (count == MaximumCatalogMedia) return [entries copy];
+            if (![extensions containsObject:URL.pathExtension.lowercaseString]) continue;
+            NSDictionary *values = [URL resourceValuesForKeys:properties error:nil];
+            if (![values[NSURLIsRegularFileKey] boolValue] || [values[NSURLIsSymbolicLinkKey] boolValue]) continue;
+            NSString *relative = [category stringByAppendingPathComponent:URL.lastPathComponent];
+            NSString *title = URL.lastPathComponent.stringByDeletingPathExtension;
+            [entries addObject:[[YTNextLibraryEntry alloc] initWithIdentifier:[@"media:" stringByAppendingString:relative]
+                title:title bookmark:nil fileURL:URL size:[values[NSURLFileSizeKey] unsignedLongLongValue]
+                progress:CatalogMediaProgress(resumeRecords, relative)]];
+            count++;
+        }
+    }
+    return [entries copy];
+}
+
+static NSString *CatalogLabel(id value) {
+    if (![value isKindOfClass:NSString.class] || [value length] > 64 ||
+        [value rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return nil;
+    return [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+}
+
+static NSDictionary *CatalogMetadata(BOOL favorite, NSString *collection, NSArray *tags) {
+    NSString *group = CatalogLabel(collection);
+    if (group == nil || ![tags isKindOfClass:NSArray.class] || tags.count > 12) return nil;
+    NSMutableArray *validTags = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (id tag in tags) {
+        NSString *clean = CatalogLabel(tag);
+        if (clean.length == 0) return nil;
+        NSString *key = clean.precomposedStringWithCanonicalMapping.lowercaseString;
+        if ([seen containsObject:key]) continue;
+        [seen addObject:key];
+        [validTags addObject:clean];
+    }
+    return @{@"favorite": @(favorite), @"collection": group, @"tags": [validTags copy]};
+}
+
+NSDictionary *YTNextLibraryMetadataEntries(NSUserDefaults *defaults) {
+    id saved = [defaults objectForKey:YTNextLibraryMetadataKey];
+    if (saved == nil) return @{};
+    if (![saved isKindOfClass:NSDictionary.class] || ![saved[@"schema"] isEqual:@1] ||
+        ![saved[@"items"] isKindOfClass:NSDictionary.class] || [saved[@"items"] count] > MaximumMetadataEntries) return nil;
+    return saved[@"items"];
+}
+
+BOOL YTNextSetLibraryMetadata(NSUserDefaults *defaults, NSString *identifier, BOOL favorite,
+    NSString *collection, NSArray<NSString *> *tags) {
+    if (identifier.length == 0 || identifier.length > 512 ||
+        !([identifier hasPrefix:@"bookmark:"] || [identifier hasPrefix:@"media:"])) return NO;
+    NSDictionary *record = CatalogMetadata(favorite, collection, tags);
+    if (record == nil) return NO;
+    @synchronized (YTNextLibraryEntry.class) {
+        NSDictionary *old = YTNextLibraryMetadataEntries(defaults);
+        if (old == nil) return NO;
+        NSMutableDictionary *updated = [old mutableCopy];
+        if (!favorite && [record[@"collection"] length] == 0 && [record[@"tags"] count] == 0) {
+            [updated removeObjectForKey:identifier];
+        } else {
+            updated[identifier] = record;
+        }
+        if (updated.count > MaximumMetadataEntries) return NO;
+        if (![updated isEqual:old]) [defaults setObject:@{@"schema": @1, @"items": updated} forKey:YTNextLibraryMetadataKey];
+        return YES;
+    }
+}
+
+NSArray<YTNextLibraryEntry *> *YTNextSearchLibraryCatalog(NSArray<YTNextLibraryEntry *> *entries,
+    NSDictionary *metadata, NSString *query, YTNextLibraryScope scope, NSString *collection, NSProgress *progress) {
+    NSString *term = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (term.length > 256) return @[];
+    NSMutableArray *matches = [NSMutableArray array];
+    for (YTNextLibraryEntry *entry in entries) {
+        if (progress.isCancelled) return nil;
+        id info = metadata[entry.identifier];
+        if (![info isKindOfClass:NSDictionary.class]) info = @{};
+        NSString *group = CatalogLabel(info[@"collection"]);
+        if (collection != nil && ![collection isEqualToString:group]) continue;
+        if (scope == YTNextLibraryFavorites &&
+            (![info[@"favorite"] isKindOfClass:NSNumber.class] || ![info[@"favorite"] boolValue])) continue;
+        if (scope == YTNextLibraryInProgress && entry.progress <= 0) continue;
+        if (scope == YTNextLibraryBookmarks && entry.bookmark == nil) continue;
+        if (scope == YTNextLibraryMedia && entry.fileURL == nil) continue;
+        BOOL found = term.length == 0 || [entry.title localizedStandardContainsString:term] ||
+            [entry.bookmark.note localizedStandardContainsString:term] || [group localizedStandardContainsString:term];
+        if (!found && [info[@"tags"] isKindOfClass:NSArray.class]) {
+            NSArray *tags = info[@"tags"];
+            if (tags.count > 12) continue;
+            for (id tag in tags) {
+                if ([CatalogLabel(tag) localizedStandardContainsString:term]) {
+                    found = YES;
+                    break;
+                }
+            }
+        }
+        if (found) [matches addObject:entry];
+    }
+    return [matches sortedArrayUsingComparator:^NSComparisonResult(YTNextLibraryEntry *left, YTNextLibraryEntry *right) {
+        NSComparisonResult title = [left.title localizedStandardCompare:right.title];
+        return title == NSOrderedSame ? [left.identifier compare:right.identifier] : title;
+    }];
+}

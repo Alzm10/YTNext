@@ -81,14 +81,3 @@ UIViewController *YTNextMakePrivacyCenter(void) {
     ];
     return controller;
 }
-
-UIViewController *YTNextMakePersonalLibrary(void) {
-    YTNextDataCenter *controller = [[YTNextDataCenter alloc] initWithStyle:UITableViewStyleInsetGrouped];
-    controller.title = YTKACELocalized(@"Personal Library");
-    controller.rows = @[
-        @{@"title": @"Bookmarks and Study Notes", @"detail": @"Search, edit and export saved timestamp notes.",
-            @"page": @"bookmarks-manager"},
-        @{@"title": @"Media Library", @"detail": @"Play and organize saved video and audio.", @"page": @"media-library"}
-    ];
-    return controller;
-}

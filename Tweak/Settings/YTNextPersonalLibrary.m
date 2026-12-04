@@ -1,0 +1,334 @@
+#import "YTNextDataCenter.h"
+#import "YTKACESettingsPages.h"
+#import "../Product/YTNextLibraryCatalog.h"
+#import "../Features/Downloads/YTKACEDownloadPlayerController.h"
+#import "../Features/Downloads/YTKACEAudioPlayerController.h"
+#import "../Runtime/Localization.h"
+#import "../Runtime/Preferences.h"
+#import "../UI/Notice.h"
+#include <limits.h>
+
+@interface YTNextPersonalLibrary : UITableViewController <UISearchResultsUpdating>
+@property(nonatomic, strong) dispatch_queue_t worker;
+@property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *catalog;
+@property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *visible;
+@property(nonatomic, copy) NSDictionary *metadata;
+@property(nonatomic, copy, nullable) NSString *collection;
+@property(nonatomic, strong, nullable) NSProgress *searchTask;
+@property(nonatomic) NSUInteger catalogRevision;
+@property(nonatomic) YTNextLibraryScope scope;
+@end
+
+@implementation YTNextPersonalLibrary
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = YTKACELocalized(@"Personal Library");
+    self.worker = dispatch_queue_create("org.ytnext.library.catalog", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 64;
+    [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"library-entry"];
+    UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
+    search.searchResultsUpdater = self;
+    search.obscuresBackgroundDuringPresentation = NO;
+    search.searchBar.placeholder = YTKACELocalized(@"Search media, bookmarks, notes and tags");
+    self.navigationItem.searchController = search;
+    self.navigationItem.hidesSearchBarWhenScrolling = NO;
+    self.definesPresentationContext = YES;
+    [self updateMenu];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self loadCatalog];
+}
+
+- (void)dealloc {
+    [_searchTask cancel];
+}
+
+- (NSDictionary *)metadataForEntry:(YTNextLibraryEntry *)entry {
+    id result = self.metadata[entry.identifier];
+    return [result isKindOfClass:NSDictionary.class] ? result : @{};
+}
+
+- (UIViewController *)libraryPresenter {
+    UISearchController *search = self.navigationItem.searchController;
+    return search.isActive && search.viewIfLoaded.window != nil ? search : self;
+}
+
+- (void)loadCatalog {
+    [self.searchTask cancel];
+    NSUInteger revision = ++self.catalogRevision;
+    NSURL *downloads = [YTKACEApplicationSupportDirectory() URLByAppendingPathComponent:@"Downloads" isDirectory:YES];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSDictionary *resume = [defaults dictionaryForKey:@"YTKACE.Preference.Downloads.ResumePositions"] ?: @{};
+    __weak YTNextPersonalLibrary *weakSelf = self;
+    dispatch_async(self.worker, ^{
+        NSError *error = nil;
+        NSArray *bookmarks = [YTNextLocalBookmarkStore() search:@"" mediaKey:nil error:&error];
+        NSArray *catalog = YTNextBuildLibraryCatalog(downloads, bookmarks ?: @[], resume);
+        NSDictionary *metadata = YTNextLibraryMetadataEntries(defaults);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextPersonalLibrary *controller = weakSelf;
+            if (controller == nil || controller.catalogRevision != revision) return;
+            controller.catalog = catalog;
+            controller.metadata = metadata ?: @{};
+            [controller updateMenu];
+            [controller updateSearchResultsForSearchController:controller.navigationItem.searchController];
+            if (error != nil) YTKACEShowNotice(YTKACELocalized(@"Bookmarks unavailable"));
+        });
+    });
+}
+
+- (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
+    [self.searchTask cancel];
+    NSProgress *work = [NSProgress progressWithTotalUnitCount:0];
+    self.searchTask = work;
+    NSArray *catalog = self.catalog ?: @[];
+    NSDictionary *metadata = self.metadata ?: @{};
+    NSString *query = searchController.searchBar.text ?: @"";
+    YTNextLibraryScope scope = self.scope;
+    NSString *collection = self.collection;
+    __weak YTNextPersonalLibrary *weakSelf = self;
+    dispatch_async(self.worker, ^{
+        NSArray *matches = YTNextSearchLibraryCatalog(catalog, metadata, query, scope, collection, work);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextPersonalLibrary *controller = weakSelf;
+            if (controller == nil || controller.searchTask != work || work.isCancelled) return;
+            controller.visible = matches;
+            controller.searchTask = nil;
+            [controller.tableView reloadData];
+        });
+    });
+}
+
+- (NSArray<NSString *> *)collectionNames {
+    NSMutableSet *names = [NSMutableSet set];
+    for (YTNextLibraryEntry *entry in self.catalog) {
+        id name = [self metadataForEntry:entry][@"collection"];
+        if ([name isKindOfClass:NSString.class] && [name length] > 0 && [name length] <= 64) [names addObject:name];
+    }
+    return [names.allObjects sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+}
+
+- (void)setLibraryScope:(YTNextLibraryScope)scope collection:(NSString *)collection {
+    self.scope = scope;
+    self.collection = collection;
+    [self updateMenu];
+    [self updateSearchResultsForSearchController:self.navigationItem.searchController];
+}
+
+- (void)showCollectionPicker {
+    UIAlertController *picker = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Collections")
+        message:YTKACELocalized(@"Enter a collection name to show its items.") preferredStyle:UIAlertControllerStyleAlert];
+    [picker addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = YTKACELocalized(@"Collection name");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    __weak UIAlertController *weakPicker = picker;
+    __weak YTNextPersonalLibrary *weakSelf = self;
+    [picker addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Show Collection") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            NSString *name = weakPicker.textFields.firstObject.text ?: @"";
+            for (NSString *candidate in [weakSelf collectionNames]) {
+                if ([candidate localizedCaseInsensitiveCompare:name] == NSOrderedSame) {
+                    [weakSelf setLibraryScope:YTNextLibraryAll collection:candidate];
+                    return;
+                }
+            }
+            YTKACEShowNotice(YTKACELocalized(@"Collection not found."));
+        }]];
+    [picker addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [[self libraryPresenter] presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)updateMenu {
+    __weak YTNextPersonalLibrary *weakSelf = self;
+    NSMutableArray *actions = [NSMutableArray array];
+    NSArray<NSString *> *titles = @[@"All Items", @"Favorites", @"Continue Watching", @"Bookmarks and Study Notes", @"Saved Media"];
+    [titles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, __unused BOOL *stop) {
+        UIAction *action = [UIAction actionWithTitle:YTKACELocalized(title) image:nil identifier:nil
+            handler:^(__unused UIAction *selection) { [weakSelf setLibraryScope:(YTNextLibraryScope)index collection:nil]; }];
+        action.state = self.collection == nil && self.scope == (YTNextLibraryScope)index
+            ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [actions addObject:action];
+    }];
+    NSArray<NSString *> *names = [self collectionNames];
+    if (names.count != 0) {
+        NSMutableArray *groups = [NSMutableArray array];
+        for (NSString *name in [names subarrayWithRange:NSMakeRange(0, MIN(names.count, 20))]) {
+            UIAction *action = [UIAction actionWithTitle:name image:[UIImage systemImageNamed:@"folder"] identifier:nil
+                handler:^(__unused UIAction *selection) { [weakSelf setLibraryScope:YTNextLibraryAll collection:name]; }];
+            action.state = [self.collection isEqualToString:name] ? UIMenuElementStateOn : UIMenuElementStateOff;
+            [groups addObject:action];
+        }
+        if (names.count > groups.count) {
+            [groups addObject:[UIAction actionWithTitle:YTKACELocalized(@"Find Collection") image:nil identifier:nil
+                handler:^(__unused UIAction *selection) { [weakSelf showCollectionPicker]; }]];
+        }
+        [actions addObject:[UIMenu menuWithTitle:YTKACELocalized(@"Collections") children:groups]];
+    }
+    [actions addObject:[UIAction actionWithTitle:YTKACELocalized(@"Manage Bookmarks") image:[UIImage systemImageNamed:@"bookmark"] identifier:nil
+        handler:^(__unused UIAction *selection) { [weakSelf openSettingsPage:@"bookmarks-manager"]; }]];
+    [actions addObject:[UIAction actionWithTitle:YTKACELocalized(@"Manage Media") image:[UIImage systemImageNamed:@"externaldrive"] identifier:nil
+        handler:^(__unused UIAction *selection) { [weakSelf openSettingsPage:@"media-library"]; }]];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"line.3.horizontal.decrease.circle"]
+        menu:[UIMenu menuWithTitle:YTKACELocalized(@"Library Filters") children:actions]];
+    self.navigationItem.rightBarButtonItem.accessibilityLabel = YTKACELocalized(@"Library Filters");
+}
+
+- (void)openSettingsPage:(NSString *)page {
+    self.navigationItem.searchController.active = NO;
+    UIViewController *destination = YTKACEMakeSettingsPage(page);
+    if (destination != nil) [self.navigationController pushViewController:destination animated:YES];
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    (void)tableView;
+    (void)section;
+    if (self.collection != nil) return self.collection;
+    NSArray<NSString *> *titles = @[@"All Items", @"Favorites", @"Continue Watching", @"Bookmarks and Study Notes", @"Saved Media"];
+    return YTKACELocalized(titles[(NSUInteger)self.scope]);
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    (void)tableView;
+    (void)section;
+    return self.catalog != nil && self.visible.count == 0 ? YTKACELocalized(@"No items match this view.") : nil;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    (void)tableView;
+    (void)section;
+    return (NSInteger)self.visible.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"library-entry" forIndexPath:indexPath];
+    YTNextLibraryEntry *entry = self.visible[(NSUInteger)indexPath.row];
+    NSDictionary *info = [self metadataForEntry:entry];
+    BOOL favorite = [info[@"favorite"] isKindOfClass:NSNumber.class] && [info[@"favorite"] boolValue];
+    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
+    content.text = entry.title.length != 0 ? entry.title : YTKACELocalized(@"Untitled Bookmark");
+    content.textProperties.numberOfLines = 0;
+    content.secondaryTextProperties.numberOfLines = 2;
+    content.image = [UIImage systemImageNamed:favorite ? @"star.fill" : entry.bookmark != nil ? @"bookmark" : @"play.rectangle"];
+    if (entry.bookmark != nil) {
+        content.secondaryText = entry.bookmark.note.length ? entry.bookmark.note : YTKACELocalized(@"Timestamp Bookmark");
+    } else {
+        NSString *size = [NSByteCountFormatter stringFromByteCount:(long long)MIN(entry.fileSize, (unsigned long long)LLONG_MAX)
+            countStyle:NSByteCountFormatterCountStyleFile];
+        content.secondaryText = entry.progress > 0
+            ? [NSString localizedStringWithFormat:YTKACELocalized(@"%@ · %.0f%% watched"), size, entry.progress * 100] : size;
+    }
+    cell.contentConfiguration = content;
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    YTNextLibraryEntry *entry = self.visible[(NSUInteger)indexPath.row];
+    if (entry.bookmark == nil) {
+        [self playEntry:entry];
+        return;
+    }
+    uint64_t seconds = entry.bookmark.milliseconds / 1000;
+    NSString *time = [NSString stringWithFormat:@"%llu:%02llu", (unsigned long long)(seconds / 60), (unsigned long long)(seconds % 60)];
+    NSString *message = entry.bookmark.note.length == 0 ? time : [NSString stringWithFormat:@"%@\n\n%@", time, entry.bookmark.note];
+    UIAlertController *preview = [UIAlertController alertControllerWithTitle:entry.title message:message preferredStyle:UIAlertControllerStyleAlert];
+    [preview addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Done") style:UIAlertActionStyleCancel handler:nil]];
+    [[self libraryPresenter] presentViewController:preview animated:YES completion:nil];
+}
+
+- (void)playEntry:(YTNextLibraryEntry *)entry {
+    NSURL *URL = entry.fileURL;
+    NSDictionary *values = [URL resourceValuesForKeys:@[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey] error:nil];
+    if (![values[NSURLIsRegularFileKey] boolValue] || [values[NSURLIsSymbolicLinkKey] boolValue] ||
+        ![URL.path isEqualToString:URL.URLByResolvingSymlinksInPath.path]) {
+        YTKACEShowNotice(YTKACELocalized(@"Saved media is unavailable."));
+        [self loadCatalog];
+        return;
+    }
+    NSMutableArray<NSURL *> *playlist = [NSMutableArray array];
+    for (YTNextLibraryEntry *item in self.catalog) if (item.fileURL != nil) [playlist addObject:item.fileURL];
+    NSUInteger index = [playlist indexOfObject:URL];
+    if (index == NSNotFound) return;
+    YTKACEDownloadPlaybackSession *session = YTKACEDownloadPlaybackSession.sharedSession;
+    [session loadURL:URL playlist:playlist index:(NSInteger)index];
+    BOOL audio = [URL.URLByDeletingLastPathComponent.lastPathComponent isEqualToString:@"Audio"];
+    UIViewController *player = audio ? [[YTKACEAudioPlayerController alloc] initWithSession:session]
+        : [[YTKACEDownloadPlayerController alloc] initWithSession:session];
+    player.modalPresentationStyle = UIModalPresentationFullScreen;
+    [[self libraryPresenter] presentViewController:player animated:YES completion:nil];
+}
+
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
+    trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    (void)tableView;
+    YTNextLibraryEntry *entry = self.visible[(NSUInteger)indexPath.row];
+    NSDictionary *info = [self metadataForEntry:entry];
+    BOOL favorite = [info[@"favorite"] isKindOfClass:NSNumber.class] && [info[@"favorite"] boolValue];
+    NSArray *tags = [info[@"tags"] isKindOfClass:NSArray.class] ? info[@"tags"] : @[];
+    NSString *collection = [info[@"collection"] isKindOfClass:NSString.class] ? info[@"collection"] : @"";
+    __weak YTNextPersonalLibrary *weakSelf = self;
+    UIContextualAction *organize = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+        title:YTKACELocalized(@"Organize") handler:^(__unused UIContextualAction *action, __unused UIView *view, void (^finish)(BOOL)) {
+            [weakSelf editEntry:entry favorite:favorite collection:collection tags:tags];
+            finish(YES);
+        }];
+    UIContextualAction *toggle = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+        title:YTKACELocalized(favorite ? @"Unfavorite" : @"Favorite")
+        handler:^(__unused UIContextualAction *action, __unused UIView *view, void (^finish)(BOOL)) {
+            finish([weakSelf saveEntry:entry favorite:!favorite collection:collection tags:tags]);
+        }];
+    UISwipeActionsConfiguration *actions = [UISwipeActionsConfiguration configurationWithActions:@[organize, toggle]];
+    actions.performsFirstActionWithFullSwipe = NO;
+    return actions;
+}
+
+- (BOOL)saveEntry:(YTNextLibraryEntry *)entry favorite:(BOOL)favorite collection:(NSString *)collection tags:(NSArray *)tags {
+    if (!YTNextSetLibraryMetadata(NSUserDefaults.standardUserDefaults, entry.identifier, favorite, collection, tags)) {
+        YTKACEShowNotice(YTKACELocalized(@"Library details could not be saved."));
+        return NO;
+    }
+    self.metadata = YTNextLibraryMetadataEntries(NSUserDefaults.standardUserDefaults);
+    [self updateMenu];
+    [self updateSearchResultsForSearchController:self.navigationItem.searchController];
+    return YES;
+}
+
+- (void)editEntry:(YTNextLibraryEntry *)entry favorite:(BOOL)favorite collection:(NSString *)collection tags:(NSArray *)tags {
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Organize Item")
+        message:YTKACELocalized(@"Assign a collection and up to 12 comma-separated tags.") preferredStyle:UIAlertControllerStyleAlert];
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = collection;
+        field.placeholder = YTKACELocalized(@"Collection name");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        NSMutableArray<NSString *> *labels = [NSMutableArray array];
+        for (id tag in tags) if ([tag isKindOfClass:NSString.class]) [labels addObject:tag];
+        field.text = [labels componentsJoinedByString:@", "];
+        field.placeholder = YTKACELocalized(@"Tags");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    __weak UIAlertController *weakEditor = editor;
+    __weak YTNextPersonalLibrary *weakSelf = self;
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            NSString *group = weakEditor.textFields.firstObject.text ?: @"";
+            NSString *input = [weakEditor.textFields.lastObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+            NSArray *labels = input.length == 0 ? @[] : [input componentsSeparatedByString:@","];
+            [weakSelf saveEntry:entry favorite:favorite collection:group tags:labels];
+        }]];
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [[self libraryPresenter] presentViewController:editor animated:YES completion:nil];
+}
+
+@end
+
+UIViewController *YTNextMakePersonalLibrary(void) {
+    return [[YTNextPersonalLibrary alloc] initWithStyle:UITableViewStyleInsetGrouped];
+}

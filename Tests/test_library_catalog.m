@@ -1,0 +1,42 @@
+#import "../Tweak/Product/YTNextLibraryCatalog.h"
+#include <assert.h>
+
+int main(void) {
+    @autoreleasepool {
+        NSFileManager *files = NSFileManager.defaultManager;
+        NSURL *root = [files.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
+        NSURL *video = [root URLByAppendingPathComponent:@"Video" isDirectory:YES];
+        assert([files createDirectoryAtURL:video withIntermediateDirectories:YES attributes:nil error:nil]);
+        NSURL *owned = [video URLByAppendingPathComponent:@"Café demo.mp4"];
+        assert([[@"fixture" dataUsingEncoding:NSUTF8StringEncoding] writeToURL:owned atomically:YES]);
+        NSURL *link = [video URLByAppendingPathComponent:@"Duplicate.mp4"];
+        assert([files createSymbolicLinkAtURL:link withDestinationURL:owned error:nil]);
+        YTNextBookmark *bookmark = [YTNextBookmark bookmarkForMediaKey:@"youtube:a1b2c3" title:@"Lesson"
+            note:@"Electrolyte concentration" milliseconds:2000];
+        NSDictionary *resume = @{@"v2|Downloads/Video/Café demo.mp4": @{@"t": @20, @"d": @100, @"c": @NO}};
+        NSArray *catalog = YTNextBuildLibraryCatalog(root, @[bookmark], resume);
+        assert(catalog.count == 2);
+        assert(YTNextSearchLibraryCatalog(catalog, @{}, @"cafe", YTNextLibraryAll, nil, nil).count == 1);
+        assert(YTNextSearchLibraryCatalog(catalog, @{}, @"electrolyte", YTNextLibraryBookmarks, nil, nil).count == 1);
+        NSArray<YTNextLibraryEntry *> *inProgress = YTNextSearchLibraryCatalog(catalog, @{}, @"", YTNextLibraryInProgress, nil, nil);
+        assert(inProgress.count == 1 && inProgress.firstObject.progress == 0.2);
+
+        NSString *suite = [@"org.ytnext.library.fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
+        NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+        NSString *ID = [@"bookmark:" stringByAppendingString:bookmark.identifier.UUIDString];
+        assert((YTNextSetLibraryMetadata(defaults, ID, YES, @"Lab", @[@" Café ", @"café"])));
+        NSDictionary *metadata = YTNextLibraryMetadataEntries(defaults);
+        assert([metadata[ID][@"tags"] count] == 1);
+        assert(YTNextSearchLibraryCatalog(catalog, metadata, @"cafe", YTNextLibraryFavorites, @"Lab", nil).count == 1);
+        assert(YTNextSearchLibraryCatalog(catalog, metadata, @"", YTNextLibraryFavorites, @"Other", nil).count == 0);
+        NSProgress *cancelled = [NSProgress progressWithTotalUnitCount:1];
+        [cancelled cancel];
+        assert(YTNextSearchLibraryCatalog(catalog, metadata, @"", YTNextLibraryAll, nil, cancelled) == nil);
+        NSDictionary *future = @{@"schema": @2, @"items": @{}};
+        [defaults setObject:future forKey:YTNextLibraryMetadataKey];
+        assert(!YTNextSetLibraryMetadata(defaults, ID, NO, @"", @[]));
+        assert([[defaults objectForKey:YTNextLibraryMetadataKey] isEqual:future]);
+        [defaults removePersistentDomainForName:suite];
+        assert([files removeItemAtURL:root error:nil]);
+    }
+}
