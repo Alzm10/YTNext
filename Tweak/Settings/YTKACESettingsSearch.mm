@@ -26,7 +26,14 @@ static NSArray<NSDictionary *> *YTKACESearchIndex(void) {
                 @"item": item, @"header": @"", @"pageTitle": header, @"pageID": pageID}];
         }
     }
+    [records addObjectsFromArray:YTKACESettingsSearchRecordsForPages(nil)];
+    return [records copy];
+}
+
+NSArray<NSDictionary *> *YTKACESettingsSearchRecordsForPages(NSSet<NSString *> *pageIDs) {
+    NSMutableArray<NSDictionary *> *records = [NSMutableArray array];
     for (NSDictionary *page in YTKACEAllPageDefinitions()) {
+        if (pageIDs != nil && ![pageIDs containsObject:page[@"id"]]) continue;
         NSArray *sections = page[@"sections"];
         NSArray *headers = page[@"headers"];
         NSString *pageTitle = YTKACELocalized(page[@"title"]);
@@ -79,17 +86,23 @@ void YTKACEOpenSettingsRecord(NSDictionary *record, UIViewController *presenter)
     if (target == nil) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        if (![page isKindOfClass:UITableViewController.class]) return;
+        if (![page isKindOfClass:UITableViewController.class] || page.viewIfLoaded.window == nil ||
+            page.navigationController.topViewController != page) return;
+        BOOL animate = !UIAccessibilityIsReduceMotionEnabled();
         UITableView *table = ((UITableViewController *)page).tableView;
         if (target.section >= [table numberOfSections] ||
             target.row >= [table numberOfRowsInSection:target.section]) return;
         [table scrollToRowAtIndexPath:target
                      atScrollPosition:UITableViewScrollPositionMiddle
-                             animated:YES];
+                             animated:animate];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             UITableViewCell *cell = [table cellForRowAtIndexPath:target];
-            if (cell == nil) return;
+            if (cell == nil || cell.window == nil || page.navigationController.topViewController != page) return;
+            if (UIAccessibilityIsVoiceOverRunning()) {
+                UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, cell);
+            }
+            if (!animate) return;
             UIColor *original = cell.contentView.backgroundColor;
             cell.contentView.backgroundColor =
                 [YTKACEAccentColor() colorWithAlphaComponent:0.28];

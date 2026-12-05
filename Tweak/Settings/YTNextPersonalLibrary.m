@@ -1,6 +1,7 @@
 #import "YTNextDataCenter.h"
 #import "YTNextControlCenter.h"
 #import "YTKACESettingsPages.h"
+#import "YTKACESettingsSearch.h"
 #import "../Product/YTNextLibraryCatalog.h"
 #import "../Product/YTNextStudyLibrary.h"
 #import "../Features/Downloads/YTKACEDownloadPlayerController.h"
@@ -46,6 +47,7 @@
 @property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *visible;
 @property(nonatomic, copy) NSDictionary *metadata;
 @property(nonatomic, copy) NSArray<NSDictionary *> *settingsMatches;
+@property(nonatomic, strong) YTNextSettingsSearchSession *settingsSearch;
 @property(nonatomic, copy) NSArray<NSDictionary *> *studyRecords;
 @property(nonatomic, copy) NSArray<NSDictionary *> *visibleStudy;
 @property(nonatomic) BOOL studyOnly;
@@ -71,6 +73,10 @@
     self.navigationItem.searchController = search;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
     self.definesPresentationContext = YES;
+    self.settingsSearch = [[YTNextSettingsSearchSession alloc] initWithRecords:^{
+        NSSet *pages = [NSSet setWithArray:@[@"appearance", @"captions", @"gestures", @"privacy"]];
+        return [YTNextControlCenterSearchRecords() arrayByAddingObjectsFromArray:YTKACESettingsSearchRecordsForPages(pages)];
+    }];
     [self updateMenu];
 }
 
@@ -143,8 +149,9 @@
             if (controller == nil || controller.searchTask != work || work.isCancelled) return;
             controller.visible = matches;
             controller.visibleStudy = studyMatches;
-            controller.settingsMatches = !studyOnly && scope == YTNextLibraryAll && collection == nil
-                ? YTNextControlCenterSearchRows(query) : @[];
+            NSArray *settings = !studyOnly && scope == YTNextLibraryAll && collection == nil
+                ? [controller.settingsSearch matchesForQuery:query] : @[];
+            controller.settingsMatches = [settings subarrayWithRange:NSMakeRange(0, MIN(settings.count, 30))];
             controller.searchTask = nil;
             [controller.tableView reloadData];
         });
@@ -292,9 +299,12 @@
     if (indexPath.section == 1) {
         NSDictionary *route = self.settingsMatches[(NSUInteger)indexPath.row];
         UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
-        content.text = YTKACELocalized(route[@"title"]);
-        content.secondaryText = YTKACELocalized(route[@"detail"]);
-        content.image = [UIImage systemImageNamed:route[@"icon"]];
+        content.text = route[@"title"];
+        NSString *page = route[@"pageTitle"];
+        NSString *subtitle = route[@"subtitle"];
+        content.secondaryText = page.length == 0 ? subtitle : subtitle.length == 0 ? page
+            : [NSString stringWithFormat:@"%@ · %@", page, subtitle];
+        content.image = [UIImage systemImageNamed:route[@"icon"] ?: @"slider.horizontal.3"];
         content.textProperties.numberOfLines = 0;
         content.secondaryTextProperties.numberOfLines = 0;
         cell.contentConfiguration = content;
@@ -334,9 +344,11 @@
         return;
     }
     if (indexPath.section == 1) {
-        void (^open)(UIViewController *) = self.settingsMatches[(NSUInteger)indexPath.row][@"action"];
+        NSDictionary *record = self.settingsMatches[(NSUInteger)indexPath.row];
+        void (^open)(UIViewController *) = record[@"action"];
         self.navigationItem.searchController.active = NO;
         if (open != nil) open(self);
+        else YTKACEOpenSettingsRecord(record, self);
         return;
     }
     YTNextLibraryEntry *entry = self.visible[(NSUInteger)indexPath.row];

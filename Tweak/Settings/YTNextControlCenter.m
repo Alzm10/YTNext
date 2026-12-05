@@ -332,8 +332,7 @@ static NSArray<NSDictionary *> *ControlCenterSections(NSInteger mode) {
     return [sections copy];
 }
 
-NSArray<NSDictionary *> *YTNextControlCenterSearchRows(NSString *query) {
-    if (query.length == 0 || query.length > 256) return @[];
+NSArray<NSDictionary *> *YTNextControlCenterSearchRecords(void) {
     NSArray *sections = [ControlCenterSections(2) arrayByAddingObjectsFromArray:PlayerStudioSections()];
     NSMutableArray *results = [NSMutableArray array];
     NSMutableSet *seen = [NSMutableSet set];
@@ -342,11 +341,10 @@ NSArray<NSDictionary *> *YTNextControlCenterSearchRows(NSString *query) {
             NSString *title = row[@"title"];
             if ([title isEqualToString:@"Existing Settings"] || [title isEqualToString:@"Personal Library"] ||
                 [seen containsObject:title]) continue;
-            if ([YTKACELocalized(title) localizedStandardContainsString:query] ||
-                [YTKACELocalized(row[@"detail"]) localizedStandardContainsString:query]) {
-                [results addObject:row];
-                [seen addObject:title];
-            }
+            [results addObject:@{@"en": title, @"title": YTKACELocalized(title),
+                @"subtitle": YTKACELocalized(row[@"detail"]), @"icon": row[@"icon"], @"action": row[@"action"],
+                @"header": YTKACELocalized(section[@"title"]), @"pageTitle": @""}];
+            [seen addObject:title];
         }
     }
     return [results copy];

@@ -38,6 +38,21 @@ int main(void) {
         assert([session matchesForQuery:@"play rate"].count == 0);
         [session invalidate];
         assert([session matchesForQuery:@"play rate"].count == 1 && builds == 2);
+
+        NSObject *directAction = [NSObject new];
+        records = @[
+            @{@"title": @"Caption Language", @"pageTitle": @"Captions", @"row": @1},
+            @{@"title": @"Language", @"action": directAction},
+            @{@"title": @"Gesture Studio"},
+            @{@"title": @1}
+        ];
+        [session invalidate];
+        NSArray *language = [session matchesForQuery:@"language"];
+        assert(language.count == 2);
+        assert([language.firstObject[@"action"] isEqual:directAction]);
+        assert([language.lastObject[@"row"] isEqual:@1]);
+        assert([session matchesForQuery:@"missing"].count == 0);
+        assert([session matchesForQuery:@"captions"].count == 1);
     }
     return 0;
 }
