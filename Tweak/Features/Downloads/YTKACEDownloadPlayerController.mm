@@ -14,6 +14,7 @@
 #import "GlobalDownloadMiniPlayer.h"
 #import "DownloadLog.h"
 #import "LocalLoopRange.h"
+#import "LocalAudioProcessing.h"
 #import "LocalChapterMarkers.h"
 #import "LocalChapterList.h"
 #import "../SponsorBlock/SponsorPreferences.h"
@@ -186,11 +187,13 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, assign) BOOL wantsPlayback;
 @property(nonatomic, assign) BOOL interrupted;
 @property(nonatomic, weak, nullable) AVPlayerItem *interruptedItem;
+@property(nonatomic, assign) NSUInteger audioProcessingRevision;
 @end
 
 @implementation YTKACEDownloadPlaybackSession
 
 static YTKACEDownloadPlaybackSession *YTKACESharedPlaybackSession;
+static char YTKACELocalExternalPlaybackContext;
 
 + (instancetype)sharedSession {
     static dispatch_once_t onceToken;
@@ -245,6 +248,12 @@ static YTKACEDownloadPlaybackSession *YTKACESharedPlaybackSession;
         name:UIApplicationDidEnterBackgroundNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(audioSessionInterrupted:)
         name:AVAudioSessionInterruptionNotification object:AVAudioSession.sharedInstance];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(localAudioRouteChanged:)
+        name:AVAudioSessionRouteChangeNotification object:AVAudioSession.sharedInstance];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(localAudioSettingsChanged:)
+        name:YTNextLocalAudioSettingsChanged object:nil];
+    [self.player addObserver:self forKeyPath:@"externalPlaybackActive"
+        options:0 context:&YTKACELocalExternalPlaybackContext];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(downloadInfoChanged:)
         name:YTKACEDownloadInfoDidChangeNotification object:nil];
@@ -470,12 +479,71 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     YTKACEStoreResume(self.currentURL, position, duration, NO);
 }
 
-- (void)configureAudioSession {
+- (BOOL)configureAudioSession {
     AVAudioSession *session = AVAudioSession.sharedInstance;
-    [session setCategory:AVAudioSessionCategoryPlayback
-                    mode:AVAudioSessionModeMoviePlayback
-                 options:0 error:nil];
-    [session setActive:YES error:nil];
+    return [session setCategory:AVAudioSessionCategoryPlayback
+                           mode:AVAudioSessionModeMoviePlayback
+                        options:0 error:nil] && [session setActive:YES error:nil];
+}
+
+- (void)refreshLocalAudioProcessing {
+    if (!NSThread.isMainThread) {
+        __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf refreshLocalAudioProcessing]; });
+        return;
+    }
+    const NSUInteger revision = ++self.audioProcessingRevision;
+    AVPlayerItem *item = self.player.currentItem;
+    if (item == nil) return;
+    NSDictionary *settings = YTNextLocalAudioSettings(
+        [NSUserDefaults.standardUserDefaults objectForKey:YTNextLocalAudioSettingsKey]);
+    if (!self.currentURL.isFileURL || self.player.externalPlaybackActive ||
+        !YTNextLocalAudioProcessingEnabled(settings)) {
+        item.audioMix = nil;
+        return;
+    }
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    __weak AVPlayerItem *weakItem = item;
+    [item.asset loadTracksWithMediaType:AVMediaTypeAudio completionHandler:^(NSArray<AVAssetTrack *> *tracks,
+                                                                            NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTKACEDownloadPlaybackSession *session = weakSelf;
+            AVPlayerItem *target = weakItem;
+            if (target == nil || target != session.player.currentItem ||
+                revision != session.audioProcessingRevision || session.player.externalPlaybackActive) return;
+            target.audioMix = error == nil && tracks.count == 1
+                ? YTNextLocalAudioMix(tracks.firstObject, settings) : nil;
+        });
+    }];
+}
+
+- (void)localAudioSettingsChanged:(NSNotification *)notification {
+    (void)notification;
+    [self refreshLocalAudioProcessing];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
+                        change:(NSDictionary *)change context:(void *)context {
+    if (context == &YTKACELocalExternalPlaybackContext) {
+        [self refreshLocalAudioProcessing];
+        return;
+    }
+    [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+
+- (void)localAudioRouteChanged:(NSNotification *)notification {
+    if (!NSThread.isMainThread) {
+        __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+        AVPlayerItem *item = self.player.currentItem;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTKACEDownloadPlaybackSession *session = weakSelf;
+            if (item != nil && item == session.player.currentItem) [session localAudioRouteChanged:notification];
+        });
+        return;
+    }
+    if (self.player.currentItem == nil || !self.wantsPlayback) return;
+    NSUInteger reason = [notification.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue];
+    if (reason == AVAudioSessionRouteChangeReasonOldDeviceUnavailable) [self pause];
 }
 
 - (void)configureRemoteCommands {
@@ -591,12 +659,18 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
             self.interruptedItem == self.player.currentItem && (options & AVAudioSessionInterruptionOptionShouldResume);
         self.interrupted = NO;
         self.interruptedItem = nil;
-        if (resume) [self play];
-        else self.wantsPlayback = NO;
+        if (resume) {
+            [self play];
+        } else {
+            self.wantsPlayback = NO;
+            [self notifyChange];
+        }
     }
 }
 
 - (void)dealloc {
+    [self.player removeObserver:self forKeyPath:@"externalPlaybackActive"
+        context:&YTKACELocalExternalPlaybackContext];
     [self clearLocalSleepTimer];
     [self rememberPosition];
     [self clearLocalLoop];
@@ -628,8 +702,8 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
         [self rememberPosition];
         [self clearLocalLoop];
         self.currentURL = URL;
-        [self.player replaceCurrentItemWithPlayerItem:
-            [AVPlayerItem playerItemWithURL:URL]];
+        [self.player replaceCurrentItemWithPlayerItem:[AVPlayerItem playerItemWithURL:URL]];
+        [self refreshLocalAudioProcessing];
         [self loadSponsorSegmentsForURL:URL];
         NSTimeInterval resume = YTKACEStoredResume(URL);
         if (resume > 0.0) {
@@ -1047,9 +1121,12 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 
 - (void)play {
     if (self.player.currentItem == nil || self.interrupted) return;
+    if (![self configureAudioSession]) {
+        [self pause];
+        return;
+    }
     self.wantsPlayback = YES;
     YTKACEPauseYouTubePlayer();
-    [self configureAudioSession];
     [self configureRemoteCommands];
     [self beginTrackingPosition];
     [self.player play];

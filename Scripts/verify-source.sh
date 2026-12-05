@@ -15,6 +15,10 @@ echo "Startup state tests passed"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror Tests/test_local_loop.c -lm -o "$fixture_dir/test-local-loop"
 "$fixture_dir/test-local-loop"
 echo "Local playback loop range fixtures passed"
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror Tests/test_local_audio_dsp.c \
+    Tweak/Features/Downloads/LocalAudioDSP.c -lm -o "$fixture_dir/test-audio"
+"$fixture_dir/test-audio"
+echo "Local audio processing fixtures passed"
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror Tests/test_local_content_rules.cpp -o "$fixture_dir/test-rules"
 "$fixture_dir/test-rules"
 for script in Scripts/*.sh Tools/*.sh; do

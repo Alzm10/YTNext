@@ -38,3 +38,5 @@ Linux source verification ran 22 Python cases with 20 passes and two Apple-only 
 The Apple checks compile and link and use owned fixtures. Gesture arbitration, playback, SideStore continuity, recovery and comparative performance require on-device acceptance. FFmpeg rebuilding is opt-in and has a separate qualification record in the earlier validation history.
 
 On hardware, command the local player from Control Center, lock screen and an audio accessory. Queue two rapid track advances, then scrub and switch items before a pending command runs. Confirm stale scrub commands leave the replacement item alone. Stop and restart local playback while a sleep timer is active, and verify the host's own controls resume after local playback stops.
+
+The Audio Studio continuation passed the Linux portable source suite with 21 Python passes and two Apple-only skips, plus generated-tone DSP fixtures. AddressSanitizer and UndefinedBehaviorSanitizer passed with leak detection disabled. See the [audio validation record](YTNEXT_2_0_VALIDATION.md#local-audio-studio) for Apple and device requirements.
