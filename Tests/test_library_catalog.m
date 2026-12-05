@@ -33,9 +33,25 @@ int main(void) {
         NSProgress *cancelled = [NSProgress progressWithTotalUnitCount:1];
         [cancelled cancel];
         assert(YTNextSearchLibraryCatalog(catalog, metadata, @"", YTNextLibraryAll, nil, cancelled) == nil);
+
+        NSString *mediaID = inProgress.firstObject.identifier;
+        NSSet<NSString *> *selection = [NSSet setWithArray:@[ID, mediaID]];
+        assert(YTNextSetLibraryCollection(defaults, selection, @"  Field Notes  "));
+        NSDictionary *moved = YTNextLibraryMetadataEntries(defaults);
+        assert([moved[ID][@"favorite"] boolValue] && [moved[ID][@"tags"] isEqual:metadata[ID][@"tags"]]);
+        assert(YTNextSearchLibraryCatalog(catalog, moved, @"", YTNextLibraryAll, @"Field Notes", nil).count == 2);
+        assert(!YTNextSetLibraryCollection(defaults, [selection setByAddingObject:@"media:Video/.."], @"Invalid"));
+        assert(!YTNextSetLibraryCollection(defaults, selection, @"Invalid\nname"));
+        assert([YTNextLibraryMetadataEntries(defaults) isEqual:moved]);
+        assert(YTNextSetLibraryCollection(defaults, selection, @""));
+        NSDictionary *cleared = YTNextLibraryMetadataEntries(defaults);
+        assert(cleared[mediaID] == nil && [cleared[ID][@"collection"] isEqual:@""]);
+        assert([cleared[ID][@"favorite"] boolValue] && [cleared[ID][@"tags"] isEqual:metadata[ID][@"tags"]]);
+
         NSDictionary *future = @{@"schema": @2, @"items": @{}};
         [defaults setObject:future forKey:YTNextLibraryMetadataKey];
         assert(!YTNextSetLibraryMetadata(defaults, ID, NO, @"", @[]));
+        assert(!YTNextSetLibraryCollection(defaults, selection, @"Field Notes"));
         assert([[defaults objectForKey:YTNextLibraryMetadataKey] isEqual:future]);
         [defaults removePersistentDomainForName:suite];
         assert([files removeItemAtURL:root error:nil]);

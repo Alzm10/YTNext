@@ -238,6 +238,110 @@ static void CopyStudyReaderText(NSString *text) {
 
 @end
 
+@interface YTNextLibraryCollectionPicker : UITableViewController
+@property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *entries;
+@property(nonatomic, strong) dispatch_queue_t worker;
+@property(nonatomic) BOOL saving;
+@end
+
+@implementation YTNextLibraryCollectionPicker
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = YTKACELocalized(@"Select Library Items");
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.allowsMultipleSelection = YES;
+    [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"collection-entry"];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithTitle:YTKACELocalized(@"Set Collection") style:UIBarButtonItemStylePlain
+        target:self action:@selector(editCollection)];
+    [self updateSelection];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    (void)tableView; (void)section;
+    return (NSInteger)self.entries.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"collection-entry" forIndexPath:path];
+    YTNextLibraryEntry *entry = self.entries[(NSUInteger)path.row];
+    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
+    content.text = entry.title.length != 0 ? entry.title : YTKACELocalized(@"Untitled Bookmark");
+    if (entry.bookmark != nil) {
+        content.secondaryText = entry.bookmark.note.length != 0 ? entry.bookmark.note : YTKACELocalized(@"Timestamp Bookmark");
+    } else {
+        content.secondaryText = entry.fileURL.lastPathComponent;
+    }
+    content.textProperties.numberOfLines = 0;
+    content.secondaryTextProperties.numberOfLines = 2;
+    cell.contentConfiguration = content;
+    cell.accessoryType = [tableView.indexPathsForSelectedRows containsObject:path]
+        ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
+    [tableView cellForRowAtIndexPath:path].accessoryType = UITableViewCellAccessoryCheckmark;
+    [self updateSelection];
+}
+
+- (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)path {
+    [tableView cellForRowAtIndexPath:path].accessoryType = UITableViewCellAccessoryNone;
+    [self updateSelection];
+}
+
+- (void)updateSelection {
+    self.navigationItem.rightBarButtonItem.enabled = !self.saving && self.tableView.indexPathsForSelectedRows.count > 0;
+}
+
+- (void)editCollection {
+    NSMutableSet<NSString *> *selection = [NSMutableSet set];
+    for (NSIndexPath *path in self.tableView.indexPathsForSelectedRows) {
+        [selection addObject:self.entries[(NSUInteger)path.row].identifier];
+    }
+    if (selection.count == 0) return;
+    NSString *message = [NSString localizedStringWithFormat:
+        YTKACELocalized(@"Apply to %lu selected items. Leave the name blank to remove their collection."),
+        (unsigned long)selection.count];
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Set Collection")
+        message:message preferredStyle:UIAlertControllerStyleAlert];
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = YTKACELocalized(@"Collection name");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    __weak UIAlertController *weakEditor = editor;
+    __weak YTNextLibraryCollectionPicker *weakSelf = self;
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            [weakSelf saveCollection:weakEditor.textFields.firstObject.text ?: @"" identifiers:[selection copy]];
+        }]];
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
+- (void)saveCollection:(NSString *)collection identifiers:(NSSet<NSString *> *)identifiers {
+    if (self.saving) return;
+    self.saving = YES;
+    [self updateSelection];
+    self.tableView.userInteractionEnabled = NO;
+    __weak YTNextLibraryCollectionPicker *weakSelf = self;
+    dispatch_async(self.worker, ^{
+        BOOL saved = YTNextSetLibraryCollection(NSUserDefaults.standardUserDefaults, identifiers, collection);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextLibraryCollectionPicker *page = weakSelf;
+            if (page.viewIfLoaded.window == nil) return;
+            page.saving = NO;
+            page.tableView.userInteractionEnabled = YES;
+            [page updateSelection];
+            if (saved) [page.navigationController popViewControllerAnimated:YES];
+            else YTKACEShowNotice(YTKACELocalized(@"Library details could not be saved."));
+        });
+    });
+}
+
+@end
+
 @interface YTNextPersonalLibrary : UITableViewController <UISearchResultsUpdating>
 @property(nonatomic, strong) dispatch_queue_t worker;
 @property(nonatomic, copy) NSArray<YTNextLibraryEntry *> *catalog;
@@ -446,9 +550,29 @@ static void CopyStudyReaderText(NSString *text) {
         handler:^(__unused UIAction *selection) { [weakSelf openSettingsPage:@"bookmarks-manager"]; }]];
     [actions addObject:[UIAction actionWithTitle:YTKACELocalized(@"Manage Media") image:[UIImage systemImageNamed:@"externaldrive"] identifier:nil
         handler:^(__unused UIAction *selection) { [weakSelf openSettingsPage:@"media-library"]; }]];
+    if (!self.studyOnly) {
+        UIAction *organize = [UIAction actionWithTitle:YTKACELocalized(@"Organize Multiple Items")
+            image:[UIImage systemImageNamed:@"checkmark.circle"] identifier:nil handler:^(__unused UIAction *selection) {
+                [weakSelf openCollectionSelection];
+            }];
+        [actions addObject:organize];
+    }
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"line.3.horizontal.decrease.circle"]
         menu:[UIMenu menuWithTitle:YTKACELocalized(@"Library Filters") children:actions]];
     self.navigationItem.rightBarButtonItem.accessibilityLabel = YTKACELocalized(@"Library Filters");
+}
+
+- (void)openCollectionSelection {
+    if (self.studyOnly) return;
+    if (self.searchTask != nil || self.visible.count == 0) {
+        YTKACEShowNotice(YTKACELocalized(self.searchTask != nil ? @"Working…" : @"No items match this view."));
+        return;
+    }
+    YTNextLibraryCollectionPicker *picker = [[YTNextLibraryCollectionPicker alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    picker.entries = self.visible;
+    picker.worker = self.worker;
+    self.navigationItem.searchController.active = NO;
+    [self.navigationController pushViewController:picker animated:YES];
 }
 
 - (void)openSettingsPage:(NSString *)page {

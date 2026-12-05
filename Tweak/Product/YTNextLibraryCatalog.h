@@ -31,6 +31,8 @@ FOUNDATION_EXPORT NSArray<YTNextLibraryEntry *> *_Nullable YTNextSearchLibraryCa
 FOUNDATION_EXPORT NSDictionary *_Nullable YTNextLibraryMetadataEntries(NSUserDefaults *defaults);
 FOUNDATION_EXPORT BOOL YTNextSetLibraryMetadata(NSUserDefaults *defaults, NSString *identifier, BOOL favorite,
     NSString *collection, NSArray<NSString *> *tags);
+FOUNDATION_EXPORT BOOL YTNextSetLibraryCollection(NSUserDefaults *defaults, NSSet<NSString *> *identifiers,
+    NSString *collection);
 FOUNDATION_EXPORT NSDictionary *_Nullable YTNextValidateLibraryOrganization(id records);
 FOUNDATION_EXPORT NSNumber *_Nullable YTNextMergeLibraryOrganization(NSUserDefaults *defaults, NSDictionary *records);
 

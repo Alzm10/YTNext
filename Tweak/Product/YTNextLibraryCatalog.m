@@ -146,6 +146,20 @@ NSDictionary *YTNextLibraryMetadataEntries(NSUserDefaults *defaults) {
     return YTNextValidateLibraryOrganization(saved[@"items"]);
 }
 
+static void SetMetadataRecord(NSMutableDictionary *items, NSString *identifier, NSDictionary *record) {
+    if (![record[@"favorite"] boolValue] && [record[@"collection"] length] == 0 && [record[@"tags"] count] == 0) {
+        [items removeObjectForKey:identifier];
+    } else {
+        items[identifier] = record;
+    }
+}
+
+static BOOL WriteMetadataEntries(NSUserDefaults *defaults, NSDictionary *old, NSDictionary *updated) {
+    if (updated.count > MaximumMetadataEntries) return NO;
+    if (![updated isEqual:old]) [defaults setObject:@{@"schema": @1, @"items": updated} forKey:YTNextLibraryMetadataKey];
+    return YES;
+}
+
 BOOL YTNextSetLibraryMetadata(NSUserDefaults *defaults, NSString *identifier, BOOL favorite,
     NSString *collection, NSArray<NSString *> *tags) {
     if (!CatalogIdentifierIsValid(identifier)) return NO;
@@ -155,14 +169,28 @@ BOOL YTNextSetLibraryMetadata(NSUserDefaults *defaults, NSString *identifier, BO
         NSDictionary *old = YTNextLibraryMetadataEntries(defaults);
         if (old == nil) return NO;
         NSMutableDictionary *updated = [old mutableCopy];
-        if (!favorite && [record[@"collection"] length] == 0 && [record[@"tags"] count] == 0) {
-            [updated removeObjectForKey:identifier];
-        } else {
-            updated[identifier] = record;
+        SetMetadataRecord(updated, identifier, record);
+        return WriteMetadataEntries(defaults, old, updated);
+    }
+}
+
+BOOL YTNextSetLibraryCollection(NSUserDefaults *defaults, NSSet<NSString *> *identifiers, NSString *collection) {
+    NSString *group = CatalogLabel(collection);
+    if (group == nil || identifiers.count == 0 || identifiers.count > MaximumMetadataEntries) return NO;
+    for (NSString *identifier in identifiers) {
+        if (!CatalogIdentifierIsValid(identifier)) return NO;
+    }
+    @synchronized (YTNextLibraryEntry.class) {
+        NSDictionary *old = YTNextLibraryMetadataEntries(defaults);
+        if (old == nil) return NO;
+        NSMutableDictionary *updated = [old mutableCopy];
+        for (NSString *identifier in identifiers) {
+            NSDictionary *current = old[identifier];
+            NSDictionary *record = @{@"favorite": current[@"favorite"] ?: @NO,
+                @"tags": current[@"tags"] ?: @[], @"collection": group};
+            SetMetadataRecord(updated, identifier, record);
         }
-        if (updated.count > MaximumMetadataEntries) return NO;
-        if (![updated isEqual:old]) [defaults setObject:@{@"schema": @1, @"items": updated} forKey:YTNextLibraryMetadataKey];
-        return YES;
+        return WriteMetadataEntries(defaults, old, updated);
     }
 }
 
