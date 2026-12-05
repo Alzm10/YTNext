@@ -166,20 +166,33 @@ static NSString *FailureMessage(NSError *error) {
         cell.accessoryType = UITableViewCellAccessoryNone;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if (path.row == 1) {
-        content.text = YTKACELocalized(self.work == nil ? @"Choose an AI Task" : @"Cancel Request");
+        content.text = YTKACELocalized(self.work == nil ? @"Choose an AI Task"
+            : self.work.isCancelled ? @"Cancelling…" : @"Cancel Request");
+        if (self.work.isCancelled) {
+            cell.accessoryType = UITableViewCellAccessoryNone;
+            cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        }
     } else {
         content.text = YTKACELocalized(@"Next Excerpt");
     }
     cell.contentConfiguration = content;
     return cell;
 }
+- (NSIndexPath *)tableView:(UITableView *)tableView willSelectRowAtIndexPath:(NSIndexPath *)path {
+    (void)tableView;
+    if (path.section == 0 && (path.row == 0 || (path.row == 1 && self.work.isCancelled))) return nil;
+    return path;
+}
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
     [tableView deselectRowAtIndexPath:path animated:YES];
     if (path.section == 1) {
         [self openResult:self.response.sections[(NSUInteger)path.row]];
     } else if (path.row == 1) {
-        if (self.work != nil) [self.work cancel];
-        else [self chooseOperation];
+        if (self.work != nil) {
+            [self.work cancel];
+            self.status = YTKACELocalized(@"Cancelling…");
+            [self.tableView reloadData];
+        } else [self chooseOperation];
     } else if (path.row == 2) {
         NSUInteger next = self.excerpt.nextIndex;
         if (next <= self.startIndex || next >= self.cues.count) return;
@@ -272,7 +285,8 @@ static NSString *FailureMessage(NSError *error) {
             field.text = nil;
             [weakSelf startRequest:request secret:secret];
         }]];
-    [alert addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel
+        handler:^(__unused UIAlertAction *action) { weakAlert.textFields.firstObject.text = nil; }]];
     [preview presentViewController:alert animated:YES completion:nil];
 }
 
@@ -303,6 +317,10 @@ static NSString *FailureMessage(NSError *error) {
             }
             [page updateRequestLimitMenu];
             [page.tableView reloadData];
+            if (page.viewIfLoaded.window != nil && page.navigationController.topViewController == page &&
+                page.presentedViewController == nil && UIAccessibilityIsVoiceOverRunning()) {
+                UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, page.status);
+            }
         }];
     [self updateRequestLimitMenu];
     [self.navigationController popViewControllerAnimated:YES];
