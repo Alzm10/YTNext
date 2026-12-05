@@ -25,6 +25,19 @@ static NSString *SHA256(NSData *data) {
 }
 @end
 
+@interface FixtureStudyStore : YTNextStudyLibrary
+@property(nonatomic) BOOL failAfterWrite;
+@end
+
+@implementation FixtureStudyStore
+- (BOOL)replaceWithTrustedBackupSnapshot:(NSData *)data error:(NSError **)error {
+    BOOL written = [super replaceWithTrustedBackupSnapshot:data error:error];
+    if (!self.failAfterWrite) return written;
+    self.failAfterWrite = NO;
+    return NO;
+}
+@end
+
 int main(void) {
     @autoreleasepool {
         NSFileManager *files = NSFileManager.defaultManager;
@@ -126,6 +139,70 @@ int main(void) {
         assert([[combined backupDataWithError:nil] isEqual:snapshotData]);
         assert([YTNextLibraryMetadataEntries(defaults) isEqual:snapshotOrg]);
         assert(!YTNextLibraryRestorePending(combined));
+
+        NSURL *studyURL = [folder URLByAppendingPathComponent:@"study.json"];
+        FixtureStudyStore *study = [[FixtureStudyStore alloc] initWithFileURL:studyURL
+            restoreJournalURL:combined.restoreJournalURL];
+        YTNextStudyLibrary *donor = [[YTNextStudyLibrary alloc]
+            initWithFileURL:[folder URLByAppendingPathComponent:@"donor-study.json"]];
+        NSArray *shared = @[@{@"text": @"Shared cue", @"start": @0}];
+        NSArray *unique = @[@{@"text": @"Grounded insight", @"start": @4.5}];
+        assert([study saveKind:@"transcript" mediaID:@"ABCDEFGHIJK" title:@"Local title" rows:shared error:nil]);
+        assert([donor saveKind:@"transcript" mediaID:@"ABCDEFGHIJK" title:@"Different title" rows:shared error:nil]);
+        assert([donor saveKind:@"insight" mediaID:@"ABCDEFGHIJK" title:@"Summary" rows:unique error:nil]);
+        NSData *originalStudy = [study backupDataWithError:nil];
+        [defaults setObject:@{@"schema": @1, @"items": @{secondKey: organization[key]}} forKey:YTNextLibraryMetadataKey];
+        NSData *studyArchive = YTNextExportLibraryBackup(second, defaults, donor, nil);
+        YTNextLibraryBackup *studyBackup = [YTNextLibraryBackup inspectData:studyArchive error:nil];
+        assert(backup.studyRecords == nil && studyBackup.studyRecords.count == 2);
+        [defaults setObject:@{@"schema": @1, @"items": snapshotOrg} forKey:YTNextLibraryMetadataKey];
+
+        NSMutableDictionary *invalidStudyArchive = [NSJSONSerialization JSONObjectWithData:studyArchive
+            options:NSJSONReadingMutableContainers error:nil];
+        invalidStudyArchive[@"study"][@"sha256"] = SHA256([NSData data]);
+        NSData *invalid = [NSJSONSerialization dataWithJSONObject:invalidStudyArchive options:0 error:nil];
+        assert([YTNextLibraryBackup inspectData:invalid error:nil] == nil);
+        NSData *malformedStudy = [NSJSONSerialization dataWithJSONObject:@{@"schema": @1, @"records": @[@{}]}
+            options:0 error:nil];
+        invalidStudyArchive[@"study"] = @{@"base64": [malformedStudy base64EncodedStringWithOptions:0],
+            @"sha256": SHA256(malformedStudy)};
+        invalid = [NSJSONSerialization dataWithJSONObject:invalidStudyArchive options:0 error:nil];
+        assert([YTNextLibraryBackup inspectData:invalid error:nil] == nil);
+        invalidStudyArchive[@"version"] = @3;
+        invalid = [NSJSONSerialization dataWithJSONObject:invalidStudyArchive options:0 error:nil];
+        assert([YTNextLibraryBackup inspectData:invalid error:nil] == nil);
+        assert(YTNextRestoreLibrarySectionsWithStudy(studyBackup, combined, defaults, YES, YES, study, cancelled, nil) == nil);
+
+        // Fail after publishing all three stores. The pre-restore snapshot must roll back every store.
+        study.failAfterWrite = YES;
+        assert(YTNextRestoreLibrarySectionsWithStudy(studyBackup, combined, defaults, YES, YES, study, nil, nil) == nil);
+        assert(!YTNextLibraryRestorePending(combined));
+        assert([[study backupDataWithError:nil] isEqual:originalStudy]);
+        assert([[combined backupDataWithError:nil] isEqual:snapshotData]);
+        assert([YTNextLibraryMetadataEntries(defaults) isEqual:snapshotOrg]);
+
+        counts = YTNextRestoreLibrarySectionsWithStudy(studyBackup, combined, defaults, NO, NO, study, nil, nil);
+        assert([counts[@"study"] isEqual:@1] && [counts[@"duplicateStudy"] isEqual:@1]);
+        assert([[combined backupDataWithError:nil] isEqual:snapshotData]);
+        assert([YTNextLibraryMetadataEntries(defaults) isEqual:snapshotOrg]);
+        assert([study recordsWithError:nil].count == 2);
+        counts = YTNextRestoreLibrarySectionsWithStudy(studyBackup, combined, defaults, YES, YES, study, nil, nil);
+        assert([counts[@"study"] isEqual:@0] && [counts[@"duplicateStudy"] isEqual:@2]);
+        assert([counts[@"bookmarks"] isEqual:@1] && [counts[@"organization"] isEqual:@1]);
+
+        NSMutableDictionary *interruptedStudyJournal = [journal mutableCopy];
+        interruptedStudyJournal[@"schema"] = @2;
+        interruptedStudyJournal[@"study"] = originalStudy;
+        interruptedStudyJournal[@"studyHash"] = SHA256(originalStudy);
+        NSData *interrupted = [NSPropertyListSerialization dataWithPropertyList:interruptedStudyJournal
+            format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+        assert([interrupted writeToURL:combined.restoreJournalURL options:NSDataWritingAtomic error:nil]);
+        assert([study recordsWithError:nil] == nil);
+        assert(![study saveKind:@"insight" mediaID:@"ABCDEFGHIJK" title:@"Uncommitted" rows:unique error:nil]);
+        assert(YTNextRecoverLibraryRestoreWithStudy(combined, defaults, study, nil));
+        assert([[study backupDataWithError:nil] isEqual:originalStudy]);
+        assert([[combined backupDataWithError:nil] isEqual:snapshotData]);
+        assert([YTNextLibraryMetadataEntries(defaults) isEqual:snapshotOrg]);
 
         assert([@"invalid" writeToURL:combined.restoreJournalURL atomically:YES encoding:NSUTF8StringEncoding error:nil]);
         assert(!YTNextRecoverLibraryRestore(combined, defaults, nil));

@@ -3,12 +3,20 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface YTNextStudyLibrary : NSObject
-- (instancetype)initWithFileURL:(NSURL *)url NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFileURL:(NSURL *)url;
+- (instancetype)initWithFileURL:(NSURL *)url restoreJournalURL:(nullable NSURL *)journalURL NS_DESIGNATED_INITIALIZER;
 - (nullable NSArray<NSDictionary *> *)recordsWithError:(NSError **)error;
 - (BOOL)saveKind:(NSString *)kind mediaID:(NSString *)mediaID title:(NSString *)title rows:(NSArray *)rows error:(NSError **)error;
 - (BOOL)removeRecord:(NSString *)identifier error:(NSError **)error;
+- (nullable NSData *)backupDataWithError:(NSError **)error;
+// For use by the coordinated restore journal, which already holds the study store lock.
+- (BOOL)replaceWithTrustedBackupSnapshot:(NSData *)data error:(NSError **)error;
 - (instancetype)init NS_UNAVAILABLE;
 @end
+
+FOUNDATION_EXPORT NSArray<NSDictionary *> *_Nullable YTNextDecodeStudyBackup(NSData *data, NSError **error);
+FOUNDATION_EXPORT NSData *_Nullable YTNextMergeStudyBackup(NSArray<NSDictionary *> *original,
+    NSArray<NSDictionary *> *incoming, NSUInteger *imported, NSError **error);
 
 FOUNDATION_EXPORT YTNextStudyLibrary *_Nullable YTNextLocalStudyLibrary(void);
 FOUNDATION_EXPORT NSArray<NSDictionary *> *_Nullable YTNextFindStudyRecords(

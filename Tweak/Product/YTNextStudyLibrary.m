@@ -53,18 +53,88 @@ static NSDictionary *StudyRecord(id record) {
         @"mediaID": [mediaID copy], @"rows": [snapshot copy]};
 }
 
+NSArray<NSDictionary *> *YTNextDecodeStudyBackup(NSData *data, NSError **error) {
+    if (data.length == 0 || data.length > MaximumStudyBytes) { StudyFailure(error, 1); return nil; }
+    id root = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
+    if (![root isKindOfClass:NSDictionary.class] || [root count] != 2 ||
+        ![root[@"schema"] isKindOfClass:NSNumber.class] || ![root[@"schema"] isEqual:@1] ||
+        CFGetTypeID((__bridge CFTypeRef)root[@"schema"]) == CFBooleanGetTypeID() ||
+        ![root[@"records"] isKindOfClass:NSArray.class] || [root[@"records"] count] > MaximumStudyRecords) {
+        StudyFailure(error, 1);
+        return nil;
+    }
+    NSMutableArray *records = [NSMutableArray array];
+    NSMutableSet *identifiers = [NSMutableSet set];
+    for (id raw in root[@"records"]) {
+        NSDictionary *record = StudyRecord(raw);
+        NSString *identifier = [record[@"id"] uppercaseString];
+        if (record == nil || [identifiers containsObject:identifier]) { StudyFailure(error, 1); return nil; }
+        [identifiers addObject:identifier];
+        [records addObject:record];
+    }
+    return [records copy];
+}
+
+static NSData *EncodeStudyBackup(NSArray<NSDictionary *> *records, NSError **error) {
+    if (records.count > MaximumStudyRecords) { StudyFailure(error, 2); return nil; }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"schema": @1, @"records": records}
+        options:NSJSONWritingSortedKeys error:error];
+    if (data.length > MaximumStudyBytes) { StudyFailure(error, 2); return nil; }
+    return data;
+}
+
+static NSArray *StudyIdentity(NSDictionary *record) {
+    return @[record[@"mediaID"], record[@"kind"], record[@"rows"]];
+}
+
+NSData *YTNextMergeStudyBackup(NSArray<NSDictionary *> *original, NSArray<NSDictionary *> *incoming,
+    NSUInteger *imported, NSError **error) {
+    NSMutableArray *merged = [original mutableCopy];
+    NSMutableSet *identifiers = [NSMutableSet setWithCapacity:original.count];
+    NSMutableSet *contents = [NSMutableSet setWithCapacity:original.count];
+    for (NSDictionary *record in original) {
+        [identifiers addObject:[record[@"id"] uppercaseString]];
+        [contents addObject:StudyIdentity(record)];
+    }
+    for (NSDictionary *record in incoming) {
+        NSString *identifier = [record[@"id"] uppercaseString];
+        NSArray *content = StudyIdentity(record);
+        if ([identifiers containsObject:identifier] || [contents containsObject:content]) continue;
+        [identifiers addObject:identifier];
+        [contents addObject:content];
+        [merged addObject:record];
+    }
+    *imported = merged.count - original.count;
+    return EncodeStudyBackup(merged, error);
+}
+
 @implementation YTNextStudyLibrary {
     NSURL *_fileURL;
+    NSURL *_restoreJournalURL;
 }
 
 - (instancetype)initWithFileURL:(NSURL *)url {
+    return [self initWithFileURL:url restoreJournalURL:nil];
+}
+
+- (instancetype)initWithFileURL:(NSURL *)url restoreJournalURL:(NSURL *)journalURL {
     self = [super init];
-    if (self != nil) _fileURL = [url copy];
+    if (self != nil) {
+        _fileURL = [url copy];
+        _restoreJournalURL = [journalURL copy];
+    }
     return self;
 }
 
 - (NSArray<NSDictionary *> *)recordsWithError:(NSError **)error {
     @synchronized (YTNextStudyLibrary.class) {
+        if (_restoreJournalURL != nil) {
+            struct stat journal;
+            if (lstat(_restoreJournalURL.fileSystemRepresentation, &journal) == 0 || errno != ENOENT) {
+                StudyFailure(error, 3);
+                return nil;
+            }
+        }
         if (!_fileURL.isFileURL) { StudyFailure(error, 1); return nil; }
         int descriptor = open(_fileURL.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
         if (descriptor == -1) {
@@ -85,31 +155,12 @@ static NSDictionary *StudyRecord(id record) {
             StudyFailure(error, 1);
             return nil;
         }
-        id root = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
-        if (![root isKindOfClass:NSDictionary.class] || [root count] != 2 ||
-            ![root[@"schema"] isKindOfClass:NSNumber.class] || ![root[@"schema"] isEqual:@1] ||
-            CFGetTypeID((__bridge CFTypeRef)root[@"schema"]) == CFBooleanGetTypeID() ||
-            ![root[@"records"] isKindOfClass:NSArray.class] || [root[@"records"] count] > MaximumStudyRecords) {
-            StudyFailure(error, 1);
-            return nil;
-        }
-        NSMutableArray *records = [NSMutableArray array];
-        NSMutableSet *identifiers = [NSMutableSet set];
-        for (id raw in root[@"records"]) {
-            NSDictionary *record = StudyRecord(raw);
-            NSString *identifier = [record[@"id"] uppercaseString];
-            if (record == nil || [identifiers containsObject:identifier]) { StudyFailure(error, 1); return nil; }
-            [identifiers addObject:identifier];
-            [records addObject:record];
-        }
-        return [records copy];
+        return YTNextDecodeStudyBackup(data, error);
     }
 }
 
-- (BOOL)writeRecords:(NSArray *)records error:(NSError **)error {
-    NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"schema": @1, @"records": records}
-        options:NSJSONWritingSortedKeys error:error];
-    if (data == nil || data.length > MaximumStudyBytes) return StudyFailure(error, 2);
+- (BOOL)writeData:(NSData *)data error:(NSError **)error {
+    if (data == nil) return NO;
     if (![NSFileManager.defaultManager createDirectoryAtURL:_fileURL.URLByDeletingLastPathComponent
         withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions: @0700} error:error]) return NO;
     NSDataWritingOptions options = NSDataWritingAtomic;
@@ -117,6 +168,21 @@ static NSDictionary *StudyRecord(id record) {
     options |= NSDataWritingFileProtectionComplete;
 #endif
     return [data writeToURL:_fileURL options:options error:error];
+}
+
+- (BOOL)writeRecords:(NSArray<NSDictionary *> *)records error:(NSError **)error {
+    return [self writeData:EncodeStudyBackup(records, error) error:error];
+}
+
+- (NSData *)backupDataWithError:(NSError **)error {
+    NSArray *records = [self recordsWithError:error];
+    return records == nil ? nil : EncodeStudyBackup(records, error);
+}
+
+- (BOOL)replaceWithTrustedBackupSnapshot:(NSData *)data error:(NSError **)error {
+    @synchronized (YTNextStudyLibrary.class) {
+        return YTNextDecodeStudyBackup(data, error) != nil && [self writeData:data error:error];
+    }
 }
 
 - (BOOL)saveKind:(NSString *)kind mediaID:(NSString *)mediaID title:(NSString *)title rows:(NSArray *)rows error:(NSError **)error {
@@ -152,8 +218,9 @@ static NSDictionary *StudyRecord(id record) {
 YTNextStudyLibrary *YTNextLocalStudyLibrary(void) {
     NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
     if (support == nil) return nil;
-    return [[YTNextStudyLibrary alloc] initWithFileURL:[[support URLByAppendingPathComponent:@"YTNext" isDirectory:YES]
-        URLByAppendingPathComponent:@"SavedStudy.json"]];
+    NSURL *folder = [support URLByAppendingPathComponent:@"YTNext" isDirectory:YES];
+    return [[YTNextStudyLibrary alloc] initWithFileURL:[folder URLByAppendingPathComponent:@"SavedStudy.json"]
+        restoreJournalURL:[folder URLByAppendingPathComponent:@"Bookmarks.json.restore"]];
 }
 
 NSArray<NSDictionary *> *YTNextFindStudyRecords(NSArray<NSDictionary *> *records, NSString *query, NSProgress *progress) {

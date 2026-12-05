@@ -40,18 +40,26 @@ static NSData *VerifySection(id section) {
 
 @implementation YTNextLibraryBackup
 
-- (instancetype)initWithBookmarks:(NSData *)bookmarks count:(NSUInteger)count organization:(NSDictionary *)organization {
+- (instancetype)initWithBookmarks:(NSData *)bookmarks count:(NSUInteger)count organization:(NSDictionary *)organization
+    studyRecords:(NSArray<NSDictionary *> *)studyRecords {
     self = [super init];
     if (self != nil) {
         _bookmarkData = [bookmarks copy];
         _bookmarkCount = count;
         _organization = [organization copy];
+        _studyRecords = [studyRecords copy];
     }
     return self;
 }
 
 + (NSData *)archiveBookmarks:(NSData *)bookmarks organization:(NSDictionary *)organization error:(NSError **)error {
-    if (YTNextBookmarkBackupCount(bookmarks, error) == nil) return nil;
+    return [self archiveBookmarks:bookmarks organization:organization studyData:nil error:error];
+}
+
++ (NSData *)archiveBookmarks:(NSData *)bookmarks organization:(NSDictionary *)organization studyData:(NSData *)studyData
+    error:(NSError **)error {
+    if (YTNextBookmarkBackupCount(bookmarks, error) == nil ||
+        (studyData != nil && YTNextDecodeStudyBackup(studyData, error) == nil)) return nil;
     NSDictionary *valid = YTNextValidateLibraryOrganization(organization);
     if (valid == nil) {
         BackupError(error, @"Library organization data is invalid.");
@@ -59,8 +67,9 @@ static NSData *VerifySection(id section) {
     }
     NSData *labels = [NSJSONSerialization dataWithJSONObject:valid options:NSJSONWritingSortedKeys error:error];
     if (labels == nil) return nil;
-    NSDictionary *archive = @{@"format": LibraryBackupFormat, @"version": @1,
-        @"bookmarks": BackupSection(bookmarks), @"organization": BackupSection(labels)};
+    NSMutableDictionary *archive = [@{@"format": LibraryBackupFormat, @"version": studyData != nil ? @2 : @1,
+        @"bookmarks": BackupSection(bookmarks), @"organization": BackupSection(labels)} mutableCopy];
+    if (studyData != nil) archive[@"study"] = BackupSection(studyData);
     NSData *encoded = [NSJSONSerialization dataWithJSONObject:archive options:NSJSONWritingSortedKeys error:error];
     if (encoded.length > YTNextMaximumLibraryBackupBytes) {
         BackupError(error, @"Library backup exceeds the size limit.");
@@ -77,14 +86,16 @@ static NSData *VerifySection(id section) {
     id root = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
     if (root == nil) return nil;
     id version = [root isKindOfClass:NSDictionary.class] ? root[@"version"] : nil;
-    if (![version isEqual:@1] || CFGetTypeID((__bridge CFTypeRef)version) == CFBooleanGetTypeID() ||
-        [root count] != 4 || ![root[@"format"] isEqual:LibraryBackupFormat]) {
+    BOOL hasStudy = [version isEqual:@2];
+    if ((!hasStudy && ![version isEqual:@1]) || CFGetTypeID((__bridge CFTypeRef)version) == CFBooleanGetTypeID() ||
+        [root count] != (hasStudy ? 5 : 4) || ![root[@"format"] isEqual:LibraryBackupFormat]) {
         BackupError(error, @"Library backup format or version is unsupported.");
         return nil;
     }
     NSData *bookmarks = VerifySection(root[@"bookmarks"]);
     NSData *organization = VerifySection(root[@"organization"]);
-    if (bookmarks == nil || organization == nil) {
+    NSData *studyData = hasStudy ? VerifySection(root[@"study"]) : nil;
+    if (bookmarks == nil || organization == nil || (hasStudy && studyData == nil)) {
         BackupError(error, @"Library backup failed its integrity check.");
         return nil;
     }
@@ -96,7 +107,9 @@ static NSData *VerifySection(id section) {
         BackupError(error, @"Library organization data is invalid.");
         return nil;
     }
-    return [[self alloc] initWithBookmarks:bookmarks count:count.unsignedIntegerValue organization:valid];
+    NSArray<NSDictionary *> *records = hasStudy ? YTNextDecodeStudyBackup(studyData, error) : nil;
+    if (hasStudy && records == nil) return nil;
+    return [[self alloc] initWithBookmarks:bookmarks count:count.unsignedIntegerValue organization:valid studyRecords:records];
 }
 
 @end
@@ -128,12 +141,17 @@ static NSData *ReadRestoreJournal(NSURL *url, NSError **error) {
 }
 
 static BOOL WriteRestoreJournal(NSURL *url, NSData *bookmarks, NSDictionary *organization, BOOL hadOrganization,
-    NSError **error) {
+    NSData *studyData, NSError **error) {
     NSData *organizationJSON = [NSJSONSerialization dataWithJSONObject:organization options:NSJSONWritingSortedKeys error:error];
     if (organizationJSON == nil) return NO;
-    NSData *serialized = [NSPropertyListSerialization dataWithPropertyList:@{@"schema": @1, @"bookmarks": bookmarks,
+    NSMutableDictionary *snapshot = [@{@"schema": studyData != nil ? @2 : @1, @"bookmarks": bookmarks,
         @"bookmarkHash": BackupDigest(bookmarks), @"organization": organization, @"hadOrganization": @(hadOrganization),
-        @"organizationHash": BackupDigest(organizationJSON)}
+        @"organizationHash": BackupDigest(organizationJSON)} mutableCopy];
+    if (studyData != nil) {
+        snapshot[@"study"] = studyData;
+        snapshot[@"studyHash"] = BackupDigest(studyData);
+    }
+    NSData *serialized = [NSPropertyListSerialization dataWithPropertyList:snapshot
         format:NSPropertyListBinaryFormat_v1_0 options:0 error:error];
     if (serialized == nil || serialized.length > YTNextMaximumLibraryBackupBytes) {
         BackupError(error, @"The pre-restore snapshot exceeds the library limit.");
@@ -143,13 +161,13 @@ static BOOL WriteRestoreJournal(NSURL *url, NSData *bookmarks, NSDictionary *org
         withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions: @0700} error:error]) return NO;
     NSDataWritingOptions options = NSDataWritingAtomic;
 #if TARGET_OS_IPHONE
-    options |= NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication;
+    options |= studyData != nil ? NSDataWritingFileProtectionComplete
+        : NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication;
 #endif
     return [serialized writeToURL:url options:options error:error];
 }
 
-// This journal couples an atomic bookmark file and one preference record. Flush the latter
-// before removing the recovery snapshot. Ordinary library edits still use normal defaults writes.
+// Flush preferences before removing the recovery snapshot. Ordinary edits still use normal defaults writes.
 static BOOL ApplyOrganization(NSUserDefaults *defaults, NSDictionary *items, BOOL exists) {
     NSDictionary *value = exists ? @{@"schema": @1, @"items": items} : nil;
     if (value != nil) [defaults setObject:value forKey:YTNextLibraryMetadataKey];
@@ -160,40 +178,74 @@ static BOOL ApplyOrganization(NSUserDefaults *defaults, NSDictionary *items, BOO
 }
 
 BOOL YTNextRecoverLibraryRestore(YTNextBookmarkStore *store, NSUserDefaults *defaults, NSError **error) {
+    return YTNextRecoverLibraryRestoreWithStudy(store, defaults, YTNextLocalStudyLibrary(), error);
+}
+
+NSData *YTNextExportLibraryBackup(YTNextBookmarkStore *store, NSUserDefaults *defaults, YTNextStudyLibrary *study,
+    NSError **error) {
     @synchronized (YTNextBookmarkStore.class) {
         @synchronized (YTNextLibraryEntry.class) {
-            if (!YTNextLibraryRestorePending(store)) return YES;
-            NSURL *journalURL = store.restoreJournalURL;
-            NSData *raw = ReadRestoreJournal(journalURL, error);
-            if (raw == nil) return NO;
-            id snapshot = [NSPropertyListSerialization propertyListWithData:raw options:NSPropertyListImmutable
-                format:NULL error:error];
-            if (![snapshot isKindOfClass:NSDictionary.class] || [snapshot count] != 6 ||
-                ![snapshot[@"schema"] isKindOfClass:NSNumber.class] ||
-                CFGetTypeID((__bridge CFTypeRef)snapshot[@"schema"]) == CFBooleanGetTypeID() ||
-                ![snapshot[@"schema"] isEqual:@1] || ![snapshot[@"bookmarks"] isKindOfClass:NSData.class] ||
-                ![snapshot[@"hadOrganization"] isKindOfClass:NSNumber.class] ||
-                CFGetTypeID((__bridge CFTypeRef)snapshot[@"hadOrganization"]) != CFBooleanGetTypeID()) {
-                BackupError(error, @"The library restore journal could not be verified.");
-                return NO;
+            @synchronized (YTNextStudyLibrary.class) {
+                NSData *bookmarks = [store backupDataWithError:error];
+                NSDictionary *organization = YTNextLibraryMetadataEntries(defaults);
+                if (bookmarks == nil || organization == nil) return nil;
+                NSData *studyData = study != nil ? [study backupDataWithError:error] : nil;
+                if (study != nil && studyData == nil) return nil;
+                return [YTNextLibraryBackup archiveBookmarks:bookmarks organization:organization studyData:studyData error:error];
             }
-            NSDictionary *items = YTNextValidateLibraryOrganization(snapshot[@"organization"]);
-            NSData *bookmarks = snapshot[@"bookmarks"];
-            NSData *organizationJSON = items != nil
-                ? [NSJSONSerialization dataWithJSONObject:items options:NSJSONWritingSortedKeys error:error] : nil;
-            BOOL hadOrganization = [snapshot[@"hadOrganization"] boolValue];
-            if (organizationJSON == nil || (!hadOrganization && items.count != 0) ||
-                ![BackupDigest(organizationJSON) isEqual:snapshot[@"organizationHash"]] ||
-                ![BackupDigest(bookmarks) isEqual:snapshot[@"bookmarkHash"]]) {
-                BackupError(error, @"The library restore snapshot could not be verified.");
-                return NO;
+        }
+    }
+}
+
+static BOOL RecoverLibrarySnapshot(YTNextBookmarkStore *store, NSUserDefaults *defaults, YTNextStudyLibrary *study,
+    NSError **error) {
+    if (!YTNextLibraryRestorePending(store)) return YES;
+    NSURL *journalURL = store.restoreJournalURL;
+    NSData *raw = ReadRestoreJournal(journalURL, error);
+    if (raw == nil) return NO;
+    id snapshot = [NSPropertyListSerialization propertyListWithData:raw options:NSPropertyListImmutable
+        format:NULL error:error];
+    id schema = [snapshot isKindOfClass:NSDictionary.class] ? snapshot[@"schema"] : nil;
+    BOOL hasStudy = [schema isEqual:@2];
+    if ((!hasStudy && ![schema isEqual:@1]) || [snapshot count] != (hasStudy ? 8 : 6) ||
+        CFGetTypeID((__bridge CFTypeRef)schema) == CFBooleanGetTypeID() ||
+        ![snapshot[@"bookmarks"] isKindOfClass:NSData.class] ||
+        ![snapshot[@"hadOrganization"] isKindOfClass:NSNumber.class] ||
+        CFGetTypeID((__bridge CFTypeRef)snapshot[@"hadOrganization"]) != CFBooleanGetTypeID()) {
+        BackupError(error, @"The library restore journal could not be verified.");
+        return NO;
+    }
+    NSDictionary *items = YTNextValidateLibraryOrganization(snapshot[@"organization"]);
+    NSData *bookmarks = snapshot[@"bookmarks"];
+    NSData *organizationJSON = items != nil
+        ? [NSJSONSerialization dataWithJSONObject:items options:NSJSONWritingSortedKeys error:error] : nil;
+    BOOL hadOrganization = [snapshot[@"hadOrganization"] boolValue];
+    NSData *studyData = hasStudy && [snapshot[@"study"] isKindOfClass:NSData.class] ? snapshot[@"study"] : nil;
+    if (organizationJSON == nil || (!hadOrganization && items.count != 0) ||
+        YTNextBookmarkBackupCount(bookmarks, nil) == nil ||
+        (hasStudy && (study == nil || YTNextDecodeStudyBackup(studyData, nil) == nil ||
+            ![BackupDigest(studyData) isEqual:snapshot[@"studyHash"]])) ||
+        ![BackupDigest(organizationJSON) isEqual:snapshot[@"organizationHash"]] ||
+        ![BackupDigest(bookmarks) isEqual:snapshot[@"bookmarkHash"]]) {
+        BackupError(error, @"The library restore snapshot could not be verified.");
+        return NO;
+    }
+    if (hasStudy && ![study replaceWithTrustedBackupSnapshot:studyData error:error]) return NO;
+    if (![store replaceWithTrustedBackupSnapshot:bookmarks error:error]) return NO;
+    if (!ApplyOrganization(defaults, items, hadOrganization)) {
+        BackupError(error, @"Library organization recovery could not be committed.");
+        return NO;
+    }
+    return [NSFileManager.defaultManager removeItemAtURL:journalURL error:error];
+}
+
+BOOL YTNextRecoverLibraryRestoreWithStudy(YTNextBookmarkStore *store, NSUserDefaults *defaults,
+    YTNextStudyLibrary *study, NSError **error) {
+    @synchronized (YTNextBookmarkStore.class) {
+        @synchronized (YTNextLibraryEntry.class) {
+            @synchronized (YTNextStudyLibrary.class) {
+                return RecoverLibrarySnapshot(store, defaults, study, error);
             }
-            if (![store replaceWithTrustedBackupSnapshot:bookmarks error:error]) return NO;
-            if (!ApplyOrganization(defaults, items, hadOrganization)) {
-                BackupError(error, @"Library organization recovery could not be committed.");
-                return NO;
-            }
-            return [NSFileManager.defaultManager removeItemAtURL:journalURL error:error];
         }
     }
 }
@@ -201,73 +253,96 @@ BOOL YTNextRecoverLibraryRestore(YTNextBookmarkStore *store, NSUserDefaults *def
 NSDictionary<NSString *, NSNumber *> *YTNextRestoreLibrarySections(YTNextLibraryBackup *backup,
     YTNextBookmarkStore *store, NSUserDefaults *defaults, BOOL bookmarks, BOOL organization, NSProgress *progress,
     NSError **error) {
-    if (backup == nil || store == nil || (!bookmarks && !organization)) {
+    return YTNextRestoreLibrarySectionsWithStudy(backup, store, defaults, bookmarks, organization, nil, progress, error);
+}
+
+NSDictionary<NSString *, NSNumber *> *YTNextRestoreLibrarySectionsWithStudy(YTNextLibraryBackup *backup,
+    YTNextBookmarkStore *store, NSUserDefaults *defaults, BOOL bookmarks, BOOL organization, YTNextStudyLibrary *study,
+    NSProgress *progress, NSError **error) {
+    if (backup == nil || store == nil || (!bookmarks && !organization && study == nil) ||
+        (study != nil && backup.studyRecords == nil)) {
         BackupError(error, @"Select library data to restore.");
         return nil;
     }
     @synchronized (YTNextBookmarkStore.class) {
         @synchronized (YTNextLibraryEntry.class) {
-            if (YTNextLibraryRestorePending(store)) {
-                BackupError(error, @"The library is waiting for restore recovery.");
-                return nil;
-            }
-            NSData *originalBookmarks = [store backupDataWithError:error];
-            NSDictionary *originalOrganization = YTNextLibraryMetadataEntries(defaults);
-            if (originalBookmarks == nil) return nil;
-            if (originalOrganization == nil) {
-                BackupError(error, @"Existing organization data is damaged or unsupported. It was preserved.");
-                return nil;
-            }
-            YTNextBookmarkMergePlan *plan = YTNextPlanBookmarkMerge(originalBookmarks, backup.bookmarkData, bookmarks, error);
-            if (plan == nil) return nil;
-            NSMutableDictionary *merged = [originalOrganization mutableCopy];
-            NSMutableSet *bookmarkIDs = [NSMutableSet set];
-            if (organization) {
-                NSArray<YTNextBookmark *> *local = [store search:@"" mediaKey:nil error:error];
-                if (local == nil) return nil;
-                for (YTNextBookmark *bookmark in local) [bookmarkIDs addObject:bookmark.identifier.UUIDString];
-                [bookmarkIDs addObjectsFromArray:plan.destinationIdentifiers.allValues];
-            }
-            NSUInteger omitted = 0;
-            if (organization) {
-                for (NSString *key in [backup.organization.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
-                    if (progress.isCancelled) return nil;
-                    NSString *target = key;
-                    if ([key hasPrefix:@"bookmark:"]) {
-                        NSString *source = [key substringFromIndex:9];
-                        NSString *destination = plan.destinationIdentifiers[source];
-                        if (destination == nil || ![bookmarkIDs containsObject:destination]) {
-                            omitted++;
-                            continue;
-                        }
-                        target = [@"bookmark:" stringByAppendingString:destination];
-                    }
-                    if (merged[target] == nil) merged[target] = backup.organization[key];
-                    else omitted++;
+            @synchronized (YTNextStudyLibrary.class) {
+                if (YTNextLibraryRestorePending(store)) {
+                    BackupError(error, @"The library is waiting for restore recovery.");
+                    return nil;
                 }
-            }
-            NSDictionary *validOrganization = YTNextValidateLibraryOrganization(merged);
-            if (validOrganization == nil) {
-                BackupError(error, @"The merged organization record exceeds the library limit.");
+                NSData *originalBookmarks = [store backupDataWithError:error];
+                NSDictionary *originalOrganization = YTNextLibraryMetadataEntries(defaults);
+                if (originalBookmarks == nil) return nil;
+                if (originalOrganization == nil) {
+                    BackupError(error, @"Existing organization data is damaged or unsupported. It was preserved.");
+                    return nil;
+                }
+                YTNextBookmarkMergePlan *plan = YTNextPlanBookmarkMerge(originalBookmarks, backup.bookmarkData, bookmarks, error);
+                if (plan == nil) return nil;
+                NSMutableDictionary *merged = [originalOrganization mutableCopy];
+                NSMutableSet *bookmarkIDs = [NSMutableSet set];
+                if (organization) {
+                    NSArray<YTNextBookmark *> *local = [store search:@"" mediaKey:nil error:error];
+                    if (local == nil) return nil;
+                    for (YTNextBookmark *bookmark in local) [bookmarkIDs addObject:bookmark.identifier.UUIDString];
+                    [bookmarkIDs addObjectsFromArray:plan.destinationIdentifiers.allValues];
+                }
+                NSUInteger omitted = 0;
+                if (organization) {
+                    for (NSString *key in [backup.organization.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+                        if (progress.isCancelled) return nil;
+                        NSString *target = key;
+                        if ([key hasPrefix:@"bookmark:"]) {
+                            NSString *source = [key substringFromIndex:9];
+                            NSString *destination = plan.destinationIdentifiers[source];
+                            if (destination == nil || ![bookmarkIDs containsObject:destination]) {
+                                omitted++;
+                                continue;
+                            }
+                            target = [@"bookmark:" stringByAppendingString:destination];
+                        }
+                        if (merged[target] == nil) merged[target] = backup.organization[key];
+                        else omitted++;
+                    }
+                }
+                NSDictionary *validOrganization = YTNextValidateLibraryOrganization(merged);
+                if (validOrganization == nil) {
+                    BackupError(error, @"The merged organization record exceeds the library limit.");
+                    return nil;
+                }
+                NSUInteger additions = validOrganization.count - originalOrganization.count;
+                NSUInteger imported = bookmarks ? plan.counts[@"imported"].unsignedIntegerValue : 0;
+                if (progress.isCancelled) return nil;
+                NSUInteger importedStudy = 0;
+                NSData *originalStudy = nil;
+                NSData *mergedStudy = nil;
+                if (study != nil) {
+                    originalStudy = [study backupDataWithError:error];
+                    NSArray *localStudy = originalStudy != nil ? YTNextDecodeStudyBackup(originalStudy, error) : nil;
+                    if (localStudy == nil) return nil;
+                    mergedStudy = YTNextMergeStudyBackup(localStudy, backup.studyRecords, &importedStudy, error);
+                    if (mergedStudy == nil) return nil;
+                }
+                NSDictionary *counts = @{@"bookmarks": @(imported), @"organization": @(additions),
+                    @"omitted": @(omitted), @"duplicateBookmarks": bookmarks ? plan.counts[@"skipped"] : @0,
+                    @"study": @(importedStudy), @"duplicateStudy": @(study != nil ? backup.studyRecords.count - importedStudy : 0)};
+                if (progress.isCancelled) return nil;
+                if (imported == 0 && additions == 0 && importedStudy == 0) return counts;
+
+                NSURL *journal = store.restoreJournalURL;
+                BOOL hadOrganization = [defaults objectForKey:YTNextLibraryMetadataKey] != nil;
+                if (!WriteRestoreJournal(journal, originalBookmarks, originalOrganization, hadOrganization,
+                    importedStudy > 0 ? originalStudy : nil, error)) return nil;
+                if ((imported == 0 || [store replaceWithTrustedBackupSnapshot:plan.snapshot error:error]) &&
+                    (additions == 0 || ApplyOrganization(defaults, validOrganization, YES)) &&
+                    (importedStudy == 0 || [study replaceWithTrustedBackupSnapshot:mergedStudy error:error]) &&
+                    [NSFileManager.defaultManager removeItemAtURL:journal error:error]) return counts;
+                BOOL restored = RecoverLibrarySnapshot(store, defaults, study, nil);
+                BackupError(error, restored ? @"Restore failed. The original library was recovered."
+                    : @"Restore failed. Keep the recovery snapshot and reopen the app.");
                 return nil;
             }
-            NSUInteger additions = validOrganization.count - originalOrganization.count;
-            NSUInteger imported = bookmarks ? plan.counts[@"imported"].unsignedIntegerValue : 0;
-            NSDictionary *counts = @{@"bookmarks": @(imported), @"organization": @(additions),
-                @"omitted": @(omitted), @"duplicateBookmarks": bookmarks ? plan.counts[@"skipped"] : @0};
-            if (progress.isCancelled) return nil;
-            if (imported == 0 && additions == 0) return counts;
-
-            NSURL *journal = store.restoreJournalURL;
-            BOOL hadOrganization = [defaults objectForKey:YTNextLibraryMetadataKey] != nil;
-            if (!WriteRestoreJournal(journal, originalBookmarks, originalOrganization, hadOrganization, error)) return nil;
-            if ((imported == 0 || [store replaceWithTrustedBackupSnapshot:plan.snapshot error:error]) &&
-                (additions == 0 || ApplyOrganization(defaults, validOrganization, YES)) &&
-                [NSFileManager.defaultManager removeItemAtURL:journal error:error]) return counts;
-            BOOL restored = YTNextRecoverLibraryRestore(store, defaults, nil);
-            BackupError(error, restored ? @"Restore failed. The original library was recovered."
-                : @"Restore failed. Keep the recovery snapshot and reopen the app.");
-            return nil;
         }
     }
 }

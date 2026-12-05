@@ -34,7 +34,7 @@
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    return section == 0 ? 2 : 3;
+    return section == 0 ? 3 : (self.preview.studyRecords != nil ? 4 : 3);
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -45,26 +45,34 @@
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     (void)tableView;
     if (self.busy) return YTKACELocalized(@"Working…");
-    return section == 0 ? YTKACELocalized(@"Includes bookmarks, notes, collections, tags and favorites.")
-        : YTKACELocalized(@"Restore both sections together or select one. Existing records win conflicts.");
+    return section == 0 ? YTKACELocalized(@"Files you export can be read by anyone with access to the copy.")
+        : YTKACELocalized(@"Restore all available sections or select one. Existing records win conflicts.");
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"library-backup" forIndexPath:indexPath];
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     if (indexPath.section == 0) {
-        content.text = YTKACELocalized(indexPath.row == 0 ? @"Export Library Backup" : @"Open Library Backup");
+        if (indexPath.row == 0) content.text = YTKACELocalized(@"Export Library Backup");
+        else if (indexPath.row == 1) {
+            content.text = YTKACELocalized(@"Export Library Backup with Saved Study");
+            content.secondaryText = YTKACELocalized(@"Includes saved caption text and model insights.");
+        } else content.text = YTKACELocalized(@"Open Library Backup");
     } else if (indexPath.row == 0) {
-        content.text = YTKACELocalized(@"Restore Bookmarks and Organization Together");
-        content.secondaryText = YTKACELocalized(@"A recoverable snapshot protects both sections.");
+        content.text = YTKACELocalized(@"Restore All Library Sections");
+        content.secondaryText = YTKACELocalized(@"A recoverable snapshot protects the library.");
     } else if (indexPath.row == 1) {
         content.text = YTKACELocalized(@"Merge Bookmarks and Notes");
         content.secondaryText = [NSString localizedStringWithFormat:YTKACELocalized(@"%lu bookmarks"),
             (unsigned long)self.preview.bookmarkCount];
-    } else {
+    } else if (indexPath.row == 2) {
         content.text = YTKACELocalized(@"Merge Collections, Tags and Favorites");
         content.secondaryText = [NSString localizedStringWithFormat:YTKACELocalized(@"%lu organized items"),
             (unsigned long)self.preview.organization.count];
+    } else {
+        content.text = YTKACELocalized(@"Merge Saved Captions and Insights");
+        content.secondaryText = [NSString localizedStringWithFormat:YTKACELocalized(@"%lu saved study records"),
+            (unsigned long)self.preview.studyRecords.count];
     }
     content.textProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
@@ -77,14 +85,15 @@
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (self.busy) return;
     if (indexPath.section == 1) {
-        [self restoreBookmarks:indexPath.row != 2 organization:indexPath.row != 1];
-    } else if (indexPath.row == 1) {
+        [self restoreBookmarks:indexPath.row <= 1 organization:indexPath.row == 0 || indexPath.row == 2
+            includeStudy:self.preview.studyRecords != nil && (indexPath.row == 0 || indexPath.row == 3)];
+    } else if (indexPath.row == 2) {
         UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
             initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
         picker.delegate = self;
         [self presentViewController:picker animated:YES completion:nil];
     } else {
-        [self exportBackup];
+        [self exportBackupWithStudy:indexPath.row == 1];
     }
 }
 
@@ -93,15 +102,15 @@
     [self.tableView reloadData];
 }
 
-- (void)exportBackup {
+- (void)exportBackupWithStudy:(BOOL)includeStudy {
     [self updateBusy:YES];
     __weak YTNextLibraryBackupController *weakSelf = self;
     dispatch_async(self.worker, ^{
         NSError *error = nil;
-        NSData *bookmarks = [YTNextLocalBookmarkStore() backupDataWithError:&error];
-        NSDictionary *organization = YTNextLibraryMetadataEntries(NSUserDefaults.standardUserDefaults);
-        NSData *data = bookmarks == nil || organization == nil ? nil
-            : [YTNextLibraryBackup archiveBookmarks:bookmarks organization:organization error:&error];
+        YTNextBookmarkStore *store = YTNextLocalBookmarkStore();
+        YTNextStudyLibrary *study = includeStudy ? YTNextLocalStudyLibrary() : nil;
+        NSData *data = store == nil || (includeStudy && study == nil) ? nil
+            : YTNextExportLibraryBackup(store, NSUserDefaults.standardUserDefaults, study, &error);
         NSFileManager *files = NSFileManager.defaultManager;
         NSURL *folder = [files.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
         NSURL *file = [folder URLByAppendingPathComponent:@"YTNext-Library-Backup.json"];
@@ -172,10 +181,14 @@
     self.navigationItem.rightBarButtonItem.enabled = NO;
 }
 
-- (void)restoreBookmarks:(BOOL)bookmarks organization:(BOOL)organization {
+- (void)restoreBookmarks:(BOOL)bookmarks organization:(BOOL)organization includeStudy:(BOOL)includeStudy {
     YTNextLibraryBackup *backup = self.preview;
     YTNextBookmarkStore *store = YTNextLocalBookmarkStore();
-    if (backup == nil || store == nil) return;
+    YTNextStudyLibrary *study = includeStudy ? YTNextLocalStudyLibrary() : nil;
+    if (backup == nil || store == nil || (includeStudy && study == nil)) {
+        YTKACEShowNotice(YTKACELocalized(@"Library storage is unavailable."));
+        return;
+    }
     [self updateBusy:YES];
     NSProgress *progress = [NSProgress progressWithTotalUnitCount:1];
     self.restoreProgress = progress;
@@ -184,8 +197,8 @@
     __weak YTNextLibraryBackupController *weakSelf = self;
     dispatch_async(self.worker, ^{
         NSError *error = nil;
-        NSDictionary *counts = YTNextRestoreLibrarySections(backup, store, NSUserDefaults.standardUserDefaults,
-            bookmarks, organization, progress, &error);
+        NSDictionary *counts = YTNextRestoreLibrarySectionsWithStudy(backup, store, NSUserDefaults.standardUserDefaults,
+            bookmarks, organization, study, progress, &error);
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextLibraryBackupController *page = weakSelf;
             page.restoreProgress = nil;
@@ -195,10 +208,12 @@
             NSString *message;
             if (counts != nil) {
                 message = [NSString localizedStringWithFormat:
-                    YTKACELocalized(@"Merged %lu bookmarks and %lu organization entries. Skipped %lu duplicates or unmatched entries."),
+                    YTKACELocalized(@"Merged %lu bookmarks, %lu organization entries and %lu study records. Skipped %lu duplicates or unmatched entries."),
                     (unsigned long)[counts[@"bookmarks"] unsignedIntegerValue],
                     (unsigned long)[counts[@"organization"] unsignedIntegerValue],
-                    (unsigned long)([counts[@"omitted"] unsignedIntegerValue] + [counts[@"duplicateBookmarks"] unsignedIntegerValue])];
+                    (unsigned long)[counts[@"study"] unsignedIntegerValue],
+                    (unsigned long)([counts[@"omitted"] unsignedIntegerValue] + [counts[@"duplicateBookmarks"] unsignedIntegerValue]
+                        + [counts[@"duplicateStudy"] unsignedIntegerValue])];
             } else if (progress.isCancelled && error == nil) {
                 message = YTKACELocalized(@"Restore cancelled.");
             } else {

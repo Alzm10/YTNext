@@ -177,7 +177,7 @@ jobs:
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_library_backup.m \
             Tweak/Product/YTNextLibraryCatalog.m Tweak/Product/YTNextLibraryBackup.m \
-            Tweak/Product/YTNextBookmarkStore.m -o "$fixture_dir/test-library-backup"
+            Tweak/Product/YTNextBookmarkStore.m Tweak/Product/YTNextStudyLibrary.m -o "$fixture_dir/test-library-backup"
           "$fixture_dir/test-library-backup"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation Tests/test_settings_organization.m -o "$fixture_dir/test-settings-organization"
