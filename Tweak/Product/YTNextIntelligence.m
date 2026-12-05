@@ -35,21 +35,38 @@ NSString *YTNextIntelligenceOperationName(YTNextIntelligenceOperation operation)
     return @"Intelligence";
 }
 
+static NSString *RequestArgument(YTNextIntelligenceOperation operation, NSString *detail) {
+    if (![YTNextOpenAICapabilities() containsIndex:operation]) return nil;
+    if (operation != YTNextIntelligenceQuestion && operation != YTNextIntelligenceTranslation) return @"";
+    if (![detail isKindOfClass:NSString.class] || detail.length > 400) return nil;
+    NSString *argument = [detail stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return argument.length == 0 ? nil : argument;
+}
+
+static NSDictionary *ValidatedCue(id cue, NSString *identifier) {
+    if (![cue isKindOfClass:NSDictionary.class]) return nil;
+    id text = cue[@"text"];
+    id time = cue[@"start"];
+    if (![text isKindOfClass:NSString.class] || [text length] > 4096 ||
+        ![time isKindOfClass:NSNumber.class] ||
+        CFGetTypeID((__bridge CFTypeRef)time) == CFBooleanGetTypeID() ||
+        [(NSString *)text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length == 0) return nil;
+    double position = [time doubleValue];
+    if (!isfinite(position) || position < 0 || position > 8640000.0) return nil;
+    return @{@"id": identifier, @"text": [text copy], @"start": @(position)};
+}
+
 @interface YTNextIntelligenceRequest ()
 @property(nonatomic, readonly) YTNextTranscriptRequest *consentRequest;
 - (instancetype)initWithOperation:(YTNextIntelligenceOperation)operation preview:(NSString *)preview
-    sources:(NSDictionary *)sources nextIndex:(NSUInteger)nextIndex hasMore:(BOOL)hasMore;
+    sources:(NSDictionary *)sources nextIndex:(NSUInteger)nextIndex hasMore:(BOOL)hasMore documents:(NSArray *)documents;
 @end
 
 @implementation YTNextIntelligenceRequest
 + (instancetype)requestWithCues:(NSArray *)cues startIndex:(NSUInteger)start
     operation:(YTNextIntelligenceOperation)operation detail:(NSString *)detail {
-    if (![YTNextOpenAICapabilities() containsIndex:operation] || start >= cues.count) return nil;
-    BOOL needsDetail = operation == YTNextIntelligenceQuestion || operation == YTNextIntelligenceTranslation;
-    if (needsDetail && (![detail isKindOfClass:NSString.class] || detail.length > 400)) return nil;
-    NSString *argument = needsDetail
-        ? [detail stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] : @"";
-    if (needsDetail && argument.length == 0) return nil;
+    NSString *argument = RequestArgument(operation, detail);
+    if (argument == nil || start >= cues.count) return nil;
 
     NSMutableArray *rows = [NSMutableArray array];
     NSMutableDictionary *sources = [NSMutableDictionary dictionary];
@@ -58,24 +75,16 @@ NSString *YTNextIntelligenceOperationName(YTNextIntelligenceOperation operation)
     // Limit traversal as well as the number of eligible rows.
     NSUInteger end = start + MIN(cues.count - start, MaximumCues);
     for (; next < end; next++) {
-        id cue = cues[next];
-        if (![cue isKindOfClass:NSDictionary.class]) continue;
-        id rawText = cue[@"text"];
-        id time = cue[@"start"];
-        if (![rawText isKindOfClass:NSString.class] || [rawText length] > 4096 ||
-            ![time isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)time) == CFBooleanGetTypeID()) continue;
-        NSString *value = [rawText copy];
-        if ([value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length == 0) continue;
-        double position = [time doubleValue];
-        if (!isfinite(position) || position < 0 || position > 8640000.0) continue;
         NSString *identifier = [NSString stringWithFormat:@"c%lu", (unsigned long)next + 1];
-        NSDictionary *row = @{@"id": identifier, @"text": value};
+        NSDictionary *cue = ValidatedCue(cues[next], identifier);
+        if (cue == nil) continue;
+        NSDictionary *row = @{@"id": identifier, @"text": cue[@"text"]};
         NSData *encoded = [NSJSONSerialization dataWithJSONObject:row options:0 error:nil];
         if (encoded == nil || encoded.length > MaximumContextBytes) continue;
         if (encoded.length + 1 > MaximumContextBytes - bytesUsed) break;
         bytesUsed += encoded.length + 1;
         [rows addObject:row];
-        sources[identifier] = @{@"id": identifier, @"text": value, @"start": @(position)};
+        sources[identifier] = cue;
     }
     if (rows.count == 0) return nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"operation": YTNextIntelligenceOperationName(operation),
@@ -83,11 +92,67 @@ NSString *YTNextIntelligenceOperationName(YTNextIntelligenceOperation operation)
     if (data == nil || data.length > MaximumContextBytes + 4096) return nil;
     NSString *preview = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     if (preview == nil) return nil;
-    return [[self alloc] initWithOperation:operation preview:preview sources:sources nextIndex:next hasMore:next < cues.count];
+    return [[self alloc] initWithOperation:operation preview:preview sources:sources nextIndex:next hasMore:next < cues.count documents:@[]];
+}
+
++ (instancetype)requestWithSavedTranscripts:(NSArray<NSDictionary *> *)records
+    operation:(YTNextIntelligenceOperation)operation detail:(NSString *)detail {
+    NSString *argument = RequestArgument(operation, detail);
+    if (argument == nil || records.count < 2 || records.count > 4) return nil;
+    NSMutableArray *remoteDocuments = [NSMutableArray arrayWithCapacity:records.count];
+    NSMutableArray *localDocuments = [NSMutableArray arrayWithCapacity:records.count];
+    NSMutableDictionary *sources = [NSMutableDictionary dictionary];
+    NSMutableSet *seen = [NSMutableSet set];
+    const NSUInteger cueLimit = MaximumCues / records.count;
+    const NSUInteger byteLimit = MaximumContextBytes / records.count;
+
+    for (id record in records) {
+        if (![record isKindOfClass:NSDictionary.class] || ![record[@"kind"] isEqual:@"transcript"]) return nil;
+        NSString *identity = record[@"id"];
+        NSString *title = record[@"title"];
+        NSString *media = record[@"mediaID"];
+        NSArray *cues = record[@"rows"];
+        if (![identity isKindOfClass:NSString.class] || identity.length != 36 ||
+            ![title isKindOfClass:NSString.class] || title.length > 240 ||
+            ![media isKindOfClass:NSString.class] || media.length != 11 || ![cues isKindOfClass:NSArray.class]) return nil;
+        NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:identity];
+        if (uuid == nil || [seen containsObject:uuid]) return nil;
+        [seen addObject:uuid];
+        NSString *alias = [NSString stringWithFormat:@"d%lu", (unsigned long)remoteDocuments.count + 1];
+        NSMutableArray *remoteCues = [NSMutableArray array];
+        NSUInteger bytes = 0;
+        for (NSUInteger index = 0; index < MIN(cueLimit, cues.count); index++) {
+            NSString *key = [NSString stringWithFormat:@"%@c%lu", alias, (unsigned long)index + 1];
+            NSDictionary *cue = ValidatedCue(cues[index], key);
+            if (cue == nil) continue;
+            NSDictionary *row = @{@"id": key, @"text": cue[@"text"]};
+            NSData *encoded = [NSJSONSerialization dataWithJSONObject:row options:0 error:nil];
+            if (encoded == nil || encoded.length + 1 > byteLimit - bytes) break;
+            bytes += encoded.length + 1;
+            NSMutableDictionary *evidence = [cue mutableCopy];
+            evidence[@"documentID"] = uuid.UUIDString;
+            evidence[@"documentTitle"] = [title copy];
+            evidence[@"documentAlias"] = alias;
+            evidence[@"mediaID"] = [media copy];
+            sources[key] = [evidence copy];
+            [remoteCues addObject:row];
+        }
+        if (remoteCues.count == 0) return nil;
+        [remoteDocuments addObject:@{@"id": alias, @"cues": remoteCues}];
+        [localDocuments addObject:@{@"id": uuid.UUIDString, @"title": [title copy], @"alias": alias,
+            @"included": @(remoteCues.count), @"total": @(cues.count)}];
+    }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"operation": YTNextIntelligenceOperationName(operation),
+        @"detail": argument, @"documents": remoteDocuments} options:NSJSONWritingSortedKeys error:nil];
+    if (data == nil || data.length > MaximumContextBytes + 4096) return nil;
+    NSString *preview = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (preview == nil) return nil;
+    return [[self alloc] initWithOperation:operation preview:preview sources:sources nextIndex:0 hasMore:NO
+        documents:localDocuments];
 }
 
 - (instancetype)initWithOperation:(YTNextIntelligenceOperation)operation preview:(NSString *)preview
-    sources:(NSDictionary *)sources nextIndex:(NSUInteger)nextIndex hasMore:(BOOL)hasMore {
+    sources:(NSDictionary *)sources nextIndex:(NSUInteger)nextIndex hasMore:(BOOL)hasMore documents:(NSArray *)documents {
     self = [super init];
     if (self != nil) {
         _operation = operation;
@@ -95,6 +160,7 @@ NSString *YTNextIntelligenceOperationName(YTNextIntelligenceOperation operation)
         _sourceCues = [sources copy];
         _nextIndex = nextIndex;
         _hasMore = hasMore;
+        _documents = [documents copy];
         _consentRequest = [[YTNextTranscriptRequest alloc] initWithSelectedText:preview
             operation:YTNextTranscriptStudyGuide];
         if (_consentRequest == nil) return nil;

@@ -1,3 +1,4 @@
+#import "YTNextIntelligenceController.h"
 #import "../Product/YTNextViewingHistory.h"
 #import "YTNextDataCenter.h"
 #import "YTNextControlCenter.h"
@@ -79,6 +80,13 @@ static NSString *StudyReaderTimestamp(NSDictionary *cue) {
             (unsigned long)((seconds / 60) % 60), (unsigned long)(seconds % 60)];
     }
     return [NSString stringWithFormat:@"%lu:%02lu", (unsigned long)(seconds / 60), (unsigned long)(seconds % 60)];
+}
+
+static NSString *StudyReaderEvidenceLabel(NSDictionary *cue) {
+    NSString *time = StudyReaderTimestamp(cue);
+    if (cue[@"documentID"] == nil) return time;
+    NSString *title = [cue[@"documentTitle"] length] > 0 ? cue[@"documentTitle"] : YTKACELocalized(@"Saved Transcript");
+    return [@[title, time] componentsJoinedByString:@" · "];
 }
 
 static void CopyStudyReaderText(NSString *text) {
@@ -221,7 +229,7 @@ static void CopyStudyReaderText(NSString *text) {
 - (NSString *)copyTextAtIndexPath:(NSIndexPath *)path {
     if ([self isResultSection:path.section]) return self.resultText;
     NSDictionary *cue = [self cuesInSection:path.section][(NSUInteger)path.row];
-    return [NSString stringWithFormat:@"%@  %@", StudyReaderTimestamp(cue), cue[@"text"]];
+    return [NSString stringWithFormat:@"%@  %@", StudyReaderEvidenceLabel(cue), cue[@"text"]];
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
@@ -232,7 +240,7 @@ static void CopyStudyReaderText(NSString *text) {
     } else {
         NSDictionary *cue = [self cuesInSection:path.section][(NSUInteger)path.row];
         content.text = cue[@"text"];
-        content.secondaryText = StudyReaderTimestamp(cue);
+        content.secondaryText = StudyReaderEvidenceLabel(cue);
     }
     content.textProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
@@ -692,6 +700,14 @@ static NSArray<NSString *> *LibraryScopeTitles(void) {
             [page.navigationController pushViewController:reader animated:YES];
         }];
     [studyActions addObject:evidence];
+    [studyActions addObject:[UIAction actionWithTitle:YTKACELocalized(@"Analyze Saved Transcripts")
+        image:[UIImage systemImageNamed:@"sparkles"] identifier:nil handler:^(__unused UIAction *selection) {
+            YTNextPersonalLibrary *page = weakSelf;
+            if (page == nil) return;
+            page.navigationItem.searchController.active = NO;
+            UIViewController *picker = YTNextMakeSavedTranscriptIntelligencePicker(page.studyRecords ?: @[]);
+            [page.navigationController pushViewController:picker animated:YES];
+        }]];
     [actions addObject:[UIMenu menuWithTitle:YTKACELocalized(@"Saved Study")
         image:[UIImage systemImageNamed:@"text.book.closed"] identifier:nil options:0 children:studyActions]];
     NSArray<NSString *> *names = [self collectionNames];

@@ -30,7 +30,10 @@ FOUNDATION_EXPORT NSError *YTNextIntelligenceError(YTNextIntelligenceFailure cod
 @property(nonatomic, readonly, copy) NSDictionary<NSString *, NSDictionary *> *sourceCues;
 @property(nonatomic, readonly) NSUInteger nextIndex;
 @property(nonatomic, readonly) BOOL hasMore;
+@property(nonatomic, readonly, copy) NSArray<NSDictionary *> *documents;
 + (nullable instancetype)requestWithCues:(NSArray *)cues startIndex:(NSUInteger)start
+    operation:(YTNextIntelligenceOperation)operation detail:(nullable NSString *)detail;
++ (nullable instancetype)requestWithSavedTranscripts:(NSArray<NSDictionary *> *)records
     operation:(YTNextIntelligenceOperation)operation detail:(nullable NSString *)detail;
 - (instancetype)init NS_UNAVAILABLE;
 @end

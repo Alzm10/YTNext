@@ -47,18 +47,40 @@ static NSDictionary *StudyRecord(id record) {
         if (!isfinite(time) || time < 0 || time > 8640000.0) return nil;
         bytes += [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
         if (bytes > 1024 * 1024) return nil;
-        [snapshot addObject:@{@"text": [text copy], @"start": @(time)}];
+        NSMutableDictionary *row = [@{@"text": [text copy], @"start": @(time)} mutableCopy];
+        id document = cue[@"documentID"];
+        id documentTitle = cue[@"documentTitle"];
+        if (document != nil || documentTitle != nil) {
+            if (![kind isEqual:@"insight"] || snapshot.count == 0 || !StudyString(document, 36, NO) ||
+                [document length] != 36 || !StudyString(documentTitle, 240, YES)) return nil;
+            NSUUID *sourceID = [[NSUUID alloc] initWithUUIDString:document];
+            if (sourceID == nil) return nil;
+            row[@"documentID"] = sourceID.UUIDString;
+            row[@"documentTitle"] = [documentTitle copy];
+        }
+        [snapshot addObject:[row copy]];
     }
     return @{@"id": [identifier copy], @"kind": [kind copy], @"title": [title copy],
         @"mediaID": [mediaID copy], @"rows": [snapshot copy]};
 }
 
+static BOOL HasDocumentEvidence(NSArray<NSDictionary *> *records) {
+    for (NSDictionary *record in records) {
+        if (![record[@"kind"] isEqual:@"insight"]) continue;
+        for (NSDictionary *cue in record[@"rows"]) {
+            if (cue[@"documentID"] != nil) return YES;
+        }
+    }
+    return NO;
+}
+
 NSArray<NSDictionary *> *YTNextDecodeStudyBackup(NSData *data, NSError **error) {
     if (data.length == 0 || data.length > MaximumStudyBytes) { StudyFailure(error, 1); return nil; }
     id root = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
+    NSNumber *schema = [root isKindOfClass:NSDictionary.class] ? root[@"schema"] : nil;
     if (![root isKindOfClass:NSDictionary.class] || [root count] != 2 ||
-        ![root[@"schema"] isKindOfClass:NSNumber.class] || ![root[@"schema"] isEqual:@1] ||
-        CFGetTypeID((__bridge CFTypeRef)root[@"schema"]) == CFBooleanGetTypeID() ||
+        (![schema isEqual:@1] && ![schema isEqual:@2]) ||
+        CFGetTypeID((__bridge CFTypeRef)schema) == CFBooleanGetTypeID() ||
         ![root[@"records"] isKindOfClass:NSArray.class] || [root[@"records"] count] > MaximumStudyRecords) {
         StudyFailure(error, 1);
         return nil;
@@ -72,12 +94,13 @@ NSArray<NSDictionary *> *YTNextDecodeStudyBackup(NSData *data, NSError **error) 
         [identifiers addObject:identifier];
         [records addObject:record];
     }
+    if ([schema isEqual:@1] && HasDocumentEvidence(records)) { StudyFailure(error, 1); return nil; }
     return [records copy];
 }
 
 static NSData *EncodeStudyBackup(NSArray<NSDictionary *> *records, NSError **error) {
     if (records.count > MaximumStudyRecords) { StudyFailure(error, 2); return nil; }
-    NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"schema": @1, @"records": records}
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"schema": HasDocumentEvidence(records) ? @2 : @1, @"records": records}
         options:NSJSONWritingSortedKeys error:error];
     if (data.length > MaximumStudyBytes) { StudyFailure(error, 2); return nil; }
     return data;

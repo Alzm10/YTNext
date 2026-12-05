@@ -86,7 +86,23 @@ int main(void) {
         assert([store recordsWithError:nil].count == 0);
         assert([reopened removeAllRecordsWithError:nil]);
 
-        NSData *future = [@"{\"schema\":2,\"records\":[]}" dataUsingEncoding:NSUTF8StringEncoding];
+        NSString *docOne = NSUUID.UUID.UUIDString;
+        NSString *docTwo = NSUUID.UUID.UUIDString;
+        NSArray *comparisonRows = @[@{@"text": @"AI comparison", @"start": @1},
+            @{@"text": @"Owned quote one", @"start": @1, @"documentID": docOne, @"documentTitle": @"First"},
+            @{@"text": @"Owned quote two", @"start": @6, @"documentID": docTwo, @"documentTitle": @"Second"}];
+        assert([store saveKind:@"insight" mediaID:@"AbcD_123-xy" title:@"Synthesis" rows:comparisonRows error:nil]);
+        NSData *protectedEvidence = [store backupDataWithError:nil];
+        NSDictionary *archive = [NSJSONSerialization JSONObjectWithData:protectedEvidence options:0 error:nil];
+        assert([archive[@"schema"] isEqual:@2]);
+        NSArray *restored = YTNextDecodeStudyBackup(protectedEvidence, nil);
+        assert([restored.firstObject[@"rows"][1][@"documentID"] isEqual:docOne]);
+        assert([restored.firstObject[@"rows"][2][@"documentID"] isEqual:docTwo]);
+        assert(YTNextSearchSavedCaptionEvidence(restored, @"comparison", nil).count == 0);
+        NSArray *quotes = YTNextSearchSavedCaptionEvidence(restored, @"owned quote", nil);
+        assert([quotes.firstObject[@"cues"][1][@"documentTitle"] isEqual:@"Second"]);
+
+        NSData *future = [@"{\"schema\":3,\"records\":[]}" dataUsingEncoding:NSUTF8StringEncoding];
         assert([future writeToURL:url options:NSDataWritingAtomic error:nil]);
         assert([reopened recordsWithError:nil] == nil);
         assert(![store saveKind:@"transcript" mediaID:@"AbcD_123-xy" title:@"Owned fixture" rows:cues error:nil]);

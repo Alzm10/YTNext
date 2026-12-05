@@ -1,10 +1,20 @@
 #import "YTNextIntelligenceController.h"
+#import "YTNextAppearanceStudio.h"
+#import "../Product/YTNextStudyLibrary.h"
 #import "../Runtime/Localization.h"
 #import "../UI/Notice.h"
 
 static NSString *Timestamp(NSDictionary *cue) {
     NSUInteger seconds = (NSUInteger)[cue[@"start"] doubleValue];
     return [NSString stringWithFormat:@"%lu:%02lu", (unsigned long)(seconds / 60), (unsigned long)(seconds % 60)];
+}
+
+static NSString *EvidenceLabel(NSDictionary *cue) {
+    NSString *source = cue[@"documentTitle"];
+    NSString *alias = cue[@"documentAlias"];
+    if (alias.length == 0) return Timestamp(cue);
+    return source.length == 0 ? [@[alias, Timestamp(cue)] componentsJoinedByString:@" · "] :
+        [@[alias, source, Timestamp(cue)] componentsJoinedByString:@" · "];
 }
 
 static NSString *FailureMessage(NSError *error) {
@@ -54,6 +64,7 @@ static NSString *FailureMessage(NSError *error) {
 
 @interface YTNextIntelligenceController : UITableViewController
 @property(nonatomic, copy) NSArray *cues;
+@property(nonatomic, copy, nullable) NSArray<NSDictionary *> *savedTranscripts;
 @property(nonatomic) NSUInteger startIndex;
 @property(nonatomic, strong, nullable) YTNextIntelligenceRequest *excerpt;
 @property(nonatomic, strong) id<YTNextIntelligenceProvider> provider;
@@ -73,8 +84,7 @@ static NSString *FailureMessage(NSError *error) {
     self.title = YTKACELocalized(@"AI Intelligence");
     [self refreshExcerpt];
     [self updateRequestLimitMenu];
-    self.tableView.rowHeight = UITableViewAutomaticDimension;
-    self.tableView.estimatedRowHeight = 56;
+    YTNextStyleStudioTable(self.tableView);
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"intelligence"];
 }
 
@@ -119,9 +129,15 @@ static NSString *FailureMessage(NSError *error) {
     self.navigationItem.rightBarButtonItem.accessibilityValue = [self remainingRequestsLabel];
 }
 
+- (YTNextIntelligenceRequest *)requestForOperation:(YTNextIntelligenceOperation)operation detail:(NSString *)detail {
+    if (self.savedTranscripts != nil) {
+        return [YTNextIntelligenceRequest requestWithSavedTranscripts:self.savedTranscripts operation:operation detail:detail];
+    }
+    return [YTNextIntelligenceRequest requestWithCues:self.cues startIndex:self.startIndex operation:operation detail:detail];
+}
+
 - (void)refreshExcerpt {
-    self.excerpt = [YTNextIntelligenceRequest requestWithCues:self.cues startIndex:self.startIndex
-        operation:YTNextIntelligenceSummary detail:nil];
+    self.excerpt = [self requestForOperation:YTNextIntelligenceSummary detail:nil];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -135,34 +151,42 @@ static NSString *FailureMessage(NSError *error) {
 }
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     (void)tableView;
-    return section == 0 ? YTKACELocalized(@"Transcript Excerpt") : YTKACELocalized(@"AI-Generated Result");
+    return section == 0 ? YTKACELocalized(self.savedTranscripts == nil ? @"Transcript Excerpt" : @"Selected Transcripts") :
+        YTKACELocalized(@"AI-Generated Result");
 }
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     (void)tableView;
     if (section == 1) return nil;
     if (self.status != nil) return self.status;
-    NSString *hint = YTKACELocalized(@"Choose a task for this excerpt. The offline Study tools remain available in the transcript.");
+    NSString *hint = YTKACELocalized(self.savedTranscripts == nil
+        ? @"Choose a task for this excerpt. The offline Study tools remain available in the transcript."
+        : @"Choose a task for the previewed excerpts from the selected transcripts.");
     return self.usageBudget != nil ? [NSString stringWithFormat:@"%@\n%@", hint, [self remainingRequestsLabel]] : hint;
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"intelligence" forIndexPath:path];
-    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
-    content.textProperties.numberOfLines = 0;
-    content.secondaryTextProperties.numberOfLines = 0;
+    UIListContentConfiguration *content = YTNextStudioRow(@"", @"", @"");
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if (path.section == 1) {
         NSDictionary *entry = self.response.sections[(NSUInteger)path.row];
         content.text = entry[@"text"];
         NSMutableArray *times = [NSMutableArray array];
-        for (NSDictionary *cue in entry[@"sourceCues"]) [times addObject:Timestamp(cue)];
+        for (NSDictionary *cue in entry[@"sourceCues"]) [times addObject:EvidenceLabel(cue)];
         content.secondaryText = [times componentsJoinedByString:@" · "];
     } else if (path.row == 0) {
         YTNextIntelligenceRequest *excerpt = self.excerpt;
-        NSString *format = YTKACELocalized(@"Caption lines %lu–%lu of %lu");
-        content.text = [NSString localizedStringWithFormat:format, (unsigned long)self.startIndex + 1,
-            (unsigned long)excerpt.nextIndex, (unsigned long)self.cues.count];
-        content.secondaryText = self.provider.endpoint.absoluteString;
+        if (self.savedTranscripts != nil) {
+            content.text = [NSString localizedStringWithFormat:YTKACELocalized(@"%lu saved transcripts"),
+                (unsigned long)self.savedTranscripts.count];
+        } else {
+            NSString *format = YTKACELocalized(@"Caption lines %lu–%lu of %lu");
+            content.text = excerpt == nil ? YTKACELocalized(@"No supported captions in this excerpt") :
+                [NSString localizedStringWithFormat:format, (unsigned long)self.startIndex + 1,
+                    (unsigned long)excerpt.nextIndex, (unsigned long)self.cues.count];
+        }
+        content.secondaryText = [NSString stringWithFormat:@"OpenAI · %@\n%@", self.provider.model,
+            YTKACELocalized(@"Internet connection and API key required.")];
         cell.accessoryType = UITableViewCellAccessoryNone;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if (path.row == 1) {
@@ -248,16 +272,23 @@ static NSString *FailureMessage(NSError *error) {
         YTKACEShowNotice(YTKACELocalized(FailureMessage(YTNextIntelligenceError(YTNextIntelligenceBudgetReached))));
         return;
     }
-    YTNextIntelligenceRequest *request = [YTNextIntelligenceRequest requestWithCues:self.cues startIndex:self.startIndex
-        operation:operation detail:detail];
+    YTNextIntelligenceRequest *request = [self requestForOperation:operation detail:detail];
     if (request == nil) { YTKACEShowNotice(YTKACELocalized(@"Check the excerpt, question or API key.")); return; }
     YTNextIntelligencePreview *preview = [YTNextIntelligencePreview new];
     NSString *disclosure = YTKACELocalized(@"Only the excerpt and task below are sent, with fixed grounding instructions. OpenAI applies its data policy and may bill your API project.");
     NSString *usage = budget != nil ? [NSString localizedStringWithFormat:
         YTKACELocalized(@"%@. The app allows up to %lu output tokens per request."),
         [self remainingRequestsLabel], (unsigned long)budget.responseTokenLimit] : @"";
-    preview.previewText = [NSString stringWithFormat:@"%@\n%@\n\n%@\n%@\n\n%@", self.provider.endpoint.absoluteString,
-        self.provider.model, disclosure, usage, request.preview];
+    NSMutableArray *mapping = [NSMutableArray array];
+    for (NSDictionary *document in request.documents) {
+        NSString *alias = document[@"alias"];
+        NSString *title = [document[@"title"] length] > 0 ? document[@"title"] : YTKACELocalized(@"Saved Transcript");
+        [mapping addObject:[NSString localizedStringWithFormat:YTKACELocalized(@"%@ · %@ · %@ of %@ caption lines"),
+            alias, title, document[@"included"], document[@"total"]]];
+    }
+    NSString *sourceList = mapping.count > 0 ? [NSString stringWithFormat:@"%@\n\n", [mapping componentsJoinedByString:@"\n"]] : @"";
+    preview.previewText = [NSString stringWithFormat:@"%@\n%@\n\n%@\n%@\n\n%@%@", self.provider.endpoint.absoluteString,
+        self.provider.model, disclosure, usage, sourceList, request.preview];
     __weak YTNextIntelligenceController *weakSelf = self;
     __weak YTNextIntelligencePreview *weakPreview = preview;
     preview.confirm = ^{ [weakSelf confirmRequest:request from:weakPreview]; };
@@ -334,8 +365,9 @@ static NSString *FailureMessage(NSError *error) {
     NSMutableArray *quotes = [NSMutableArray array];
     __weak YTNextIntelligenceController *weakSelf = self;
     for (NSDictionary *cue in sources) {
-        NSString *time = Timestamp(cue);
+        NSString *time = EvidenceLabel(cue);
         [quotes addObject:[NSString stringWithFormat:@"%@  %@", time, cue[@"text"]]];
+        if (self.savedTranscripts != nil) continue;
         [sheet addAction:[UIAlertAction actionWithTitle:time style:UIAlertActionStyleDefault
             handler:^(__unused UIAlertAction *action) {
                 YTNextIntelligenceController *page = weakSelf;
@@ -353,9 +385,20 @@ static NSString *FailureMessage(NSError *error) {
             NSString *text = [NSString stringWithFormat:@"%@\n%@", YTKACELocalized(@"AI-Generated Result"), entry[@"text"]];
             NSMutableArray *rows = [NSMutableArray arrayWithObject:@{@"text": text, @"start": first[@"start"]}];
             [rows addObjectsFromArray:sources];
-            page.saveStudy(rows);
+            if (page.savedTranscripts == nil) page.saveStudy(rows);
+            else {
+                NSString *mediaID = first[@"mediaID"];
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                    BOOL saved = [YTNextLocalStudyLibrary() saveKind:@"insight" mediaID:mediaID
+                        title:YTKACELocalized(@"Saved Transcript Analysis") rows:rows error:nil];
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        if (weakSelf.viewIfLoaded.window != nil) YTKACEShowNotice(YTKACELocalized(saved
+                            ? @"Saved to Personal Library." : @"The Study Library could not save the result."));
+                    });
+                });
+            }
         }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save AI Result as Note") style:UIAlertActionStyleDefault
+    if (self.savedTranscripts == nil) [sheet addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save AI Result as Note") style:UIAlertActionStyleDefault
         handler:^(__unused UIAlertAction *action) {
             YTNextIntelligenceController *page = weakSelf;
             if (page != nil && page.isCurrent() && sources.count > 0) {
@@ -380,4 +423,82 @@ UIViewController *YTNextMakeIntelligenceController(NSArray *cues, NSUInteger sta
     page.save = save;
     page.saveStudy = saveStudy;
     return page;
+}
+
+@interface YTNextIntelligenceSourcePicker : UITableViewController
+@property(nonatomic, copy) NSArray<NSDictionary *> *transcripts;
+@end
+
+@implementation YTNextIntelligenceSourcePicker
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = YTKACELocalized(@"Choose Saved Transcripts");
+    YTNextStyleStudioTable(self.tableView);
+    self.tableView.allowsMultipleSelection = YES;
+    [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"transcript-source"];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:YTKACELocalized(@"Continue")
+        style:UIBarButtonItemStyleDone target:self action:@selector(reviewSelection)];
+    self.navigationItem.rightBarButtonItem.enabled = NO;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    (void)tableView;
+    (void)section;
+    return (NSInteger)self.transcripts.count;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    (void)tableView;
+    (void)section;
+    return YTKACELocalized(self.transcripts.count >= 2
+        ? @"Select two to four transcripts. You will review the excerpts before sending."
+        : @"Save at least two transcripts to use this feature.");
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"transcript-source" forIndexPath:path];
+    NSDictionary *record = self.transcripts[(NSUInteger)path.row];
+    NSString *title = [record[@"title"] length] > 0 ? record[@"title"] : YTKACELocalized(@"Saved Transcript");
+    cell.contentConfiguration = YTNextStudioRow(title, @"", @"text.bubble");
+    cell.accessoryType = [tableView.indexPathsForSelectedRows containsObject:path]
+        ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    return cell;
+}
+
+- (NSIndexPath *)tableView:(UITableView *)tableView willSelectRowAtIndexPath:(NSIndexPath *)path {
+    return tableView.indexPathsForSelectedRows.count < 4 ? path : nil;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
+    [tableView cellForRowAtIndexPath:path].accessoryType = UITableViewCellAccessoryCheckmark;
+    self.navigationItem.rightBarButtonItem.enabled = tableView.indexPathsForSelectedRows.count >= 2;
+}
+
+- (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)path {
+    [tableView cellForRowAtIndexPath:path].accessoryType = UITableViewCellAccessoryNone;
+    self.navigationItem.rightBarButtonItem.enabled = tableView.indexPathsForSelectedRows.count >= 2;
+}
+
+- (void)reviewSelection {
+    NSArray<NSIndexPath *> *paths = [self.tableView.indexPathsForSelectedRows sortedArrayUsingSelector:@selector(compare:)];
+    if (paths.count < 2 || paths.count > 4) return;
+    NSMutableArray *selected = [NSMutableArray arrayWithCapacity:paths.count];
+    for (NSIndexPath *path in paths) [selected addObject:self.transcripts[(NSUInteger)path.row]];
+    YTNextIntelligenceController *page = [[YTNextIntelligenceController alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    page.savedTranscripts = selected;
+    page.provider = YTNextOpenAIProvider.sharedProvider;
+    page.isCurrent = ^BOOL { return YES; };
+    [self.navigationController pushViewController:page animated:YES];
+}
+@end
+
+UIViewController *YTNextMakeSavedTranscriptIntelligencePicker(NSArray<NSDictionary *> *records) {
+    YTNextIntelligenceSourcePicker *picker = [[YTNextIntelligenceSourcePicker alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    NSMutableArray *transcripts = [NSMutableArray array];
+    for (NSDictionary *record in records) {
+        if ([record[@"kind"] isEqual:@"transcript"]) [transcripts addObject:record];
+    }
+    picker.transcripts = transcripts;
+    return picker;
 }
