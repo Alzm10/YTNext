@@ -15,8 +15,57 @@
 @property(nonatomic, copy, nullable) NSString *resultText;
 @property(nonatomic, copy) NSArray<NSDictionary *> *cues;
 @property(nonatomic, copy) NSArray<NSDictionary *> *visibleCues;
+@property(nonatomic, copy, nullable) NSArray<NSDictionary *> *comparisonCandidates;
+@property(nonatomic, copy, nullable) NSDictionary *comparisonTranscript;
+@property(nonatomic, copy, nullable) NSString *firstTranscriptTitle;
+@property(nonatomic, copy, nullable) NSArray<NSDictionary *> *comparisonMatches;
+@property(nonatomic) BOOL hasComparisonQuery;
 @property(nonatomic, strong) dispatch_queue_t worker;
 @property(nonatomic, strong, nullable) NSProgress *searchTask;
+@end
+
+static NSString *SavedTranscriptTitle(NSDictionary *record) {
+    NSString *title = record[@"title"];
+    return title.length != 0 ? title : YTKACELocalized(@"Saved Transcript");
+}
+
+@interface YTNextStudyComparisonPicker : UITableViewController
+@property(nonatomic, copy) NSArray<NSDictionary *> *transcripts;
+@property(nonatomic, copy) void (^selectTranscript)(NSDictionary *record);
+@end
+
+@implementation YTNextStudyComparisonPicker
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = YTKACELocalized(@"Choose a Transcript");
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"compare-transcript"];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    (void)tableView; (void)section;
+    return (NSInteger)self.transcripts.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"compare-transcript" forIndexPath:path];
+    NSDictionary *record = self.transcripts[(NSUInteger)path.row];
+    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
+    content.text = SavedTranscriptTitle(record);
+    content.textProperties.numberOfLines = 0;
+    content.secondaryText = [NSString localizedStringWithFormat:YTKACELocalized(@"Caption cues · %lu"),
+        (unsigned long)[record[@"rows"] count]];
+    cell.contentConfiguration = content;
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
+    [tableView deselectRowAtIndexPath:path animated:YES];
+    self.selectTranscript(self.transcripts[(NSUInteger)path.row]);
+}
+
 @end
 
 static NSString *StudyReaderTimestamp(NSDictionary *cue) {
@@ -38,7 +87,12 @@ static void CopyStudyReaderText(NSString *text) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.visibleCues = self.cues;
+    self.visibleCues = self.comparisonTranscript == nil ? self.cues : @[];
+    if (self.comparisonCandidates.count != 0) {
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+            initWithTitle:YTKACELocalized(@"Compare") style:UIBarButtonItemStylePlain
+            target:self action:@selector(chooseComparison)];
+    }
     self.worker = dispatch_queue_create("org.ytnext.library.caption-search", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 54;
@@ -47,7 +101,8 @@ static void CopyStudyReaderText(NSString *text) {
     UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
     search.searchResultsUpdater = self;
     search.obscuresBackgroundDuringPresentation = NO;
-    search.searchBar.placeholder = YTKACELocalized(@"Search Saved Captions");
+    search.searchBar.placeholder = YTKACELocalized(self.comparisonTranscript == nil ? @"Search Saved Captions"
+        : @"Find a phrase in both transcripts");
     self.definesPresentationContext = YES;
     self.navigationItem.searchController = search;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
@@ -57,20 +112,43 @@ static void CopyStudyReaderText(NSString *text) {
     [_searchTask cancel];
 }
 
+- (void)chooseComparison {
+    self.navigationItem.searchController.active = NO;
+    YTNextStudyComparisonPicker *picker = [[YTNextStudyComparisonPicker alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    picker.transcripts = self.comparisonCandidates;
+    __weak YTNextSavedStudyReader *weakSelf = self;
+    picker.selectTranscript = ^(NSDictionary *record) {
+        YTNextSavedStudyReader *source = weakSelf;
+        if (source == nil) return;
+        YTNextSavedStudyReader *comparison = [[YTNextSavedStudyReader alloc] initWithStyle:UITableViewStyleInsetGrouped];
+        comparison.title = YTKACELocalized(@"Compare Saved Captions");
+        comparison.cues = source.cues;
+        comparison.firstTranscriptTitle = source.title;
+        comparison.comparisonTranscript = record;
+        [source.navigationController pushViewController:comparison animated:YES];
+    };
+    [self.navigationController pushViewController:picker animated:YES];
+}
+
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
     [self.searchTask cancel];
     NSProgress *task = [NSProgress progressWithTotalUnitCount:0];
     self.searchTask = task;
     NSString *query = searchController.searchBar.text ?: @"";
     NSArray *cues = self.cues;
+    NSArray *otherCues = self.comparisonTranscript[@"rows"];
     __weak YTNextSavedStudyReader *weakSelf = self;
     dispatch_async(self.worker, ^{
-        NSArray *results = YTNextFindStudyCues(cues, query, task);
+        NSArray<NSArray *> *pair = otherCues != nil ? YTNextCompareStudyCues(cues, otherCues, query, task) : nil;
+        NSArray *results = otherCues != nil ? pair.firstObject : YTNextFindStudyCues(cues, query, task);
+        BOOL hasQuery = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length != 0;
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextSavedStudyReader *reader = weakSelf;
             if (reader == nil || reader.searchTask != task || task.isCancelled) return;
             reader.searchTask = nil;
             reader.visibleCues = results ?: @[];
+            reader.comparisonMatches = pair.lastObject;
+            reader.hasComparisonQuery = hasQuery;
             [reader.tableView reloadData];
         });
     });
@@ -78,6 +156,7 @@ static void CopyStudyReaderText(NSString *text) {
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     (void)tableView;
+    if (self.comparisonTranscript != nil) return 2;
     if (self.resultText == nil) return 1;
     return self.cues.count == 0 ? 1 : 2;
 }
@@ -86,26 +165,39 @@ static void CopyStudyReaderText(NSString *text) {
     return self.resultText != nil && section == 0;
 }
 
+- (NSArray<NSDictionary *> *)cuesInSection:(NSInteger)section {
+    return self.comparisonTranscript != nil && section == 1 ? self.comparisonMatches : self.visibleCues;
+}
+
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    return [self isResultSection:section] ? 1 : (NSInteger)self.visibleCues.count;
+    return [self isResultSection:section] ? 1 : (NSInteger)[self cuesInSection:section].count;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     (void)tableView;
+    if (self.comparisonTranscript != nil) {
+        NSString *title = section == 0 ? self.firstTranscriptTitle : SavedTranscriptTitle(self.comparisonTranscript);
+        if (!self.hasComparisonQuery) return title;
+        return [NSString localizedStringWithFormat:YTKACELocalized(@"%@ · Matches %lu"),
+            title, (unsigned long)[self cuesInSection:section].count];
+    }
     if ([self isResultSection:section]) return YTKACELocalized(@"Saved Result");
     return self.resultText != nil ? YTKACELocalized(@"Caption Evidence") : nil;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     (void)tableView;
-    return ![self isResultSection:section] && self.visibleCues.count == 0
+    if (self.comparisonTranscript != nil && !self.hasComparisonQuery) {
+        return section == 0 ? YTKACELocalized(@"Enter a phrase to compare the saved captions offline.") : nil;
+    }
+    return ![self isResultSection:section] && [self cuesInSection:section].count == 0
         ? YTKACELocalized(@"No matching captions") : nil;
 }
 
 - (NSString *)copyTextAtIndexPath:(NSIndexPath *)path {
     if ([self isResultSection:path.section]) return self.resultText;
-    NSDictionary *cue = self.visibleCues[(NSUInteger)path.row];
+    NSDictionary *cue = [self cuesInSection:path.section][(NSUInteger)path.row];
     return [NSString stringWithFormat:@"%@  %@", StudyReaderTimestamp(cue), cue[@"text"]];
 }
 
@@ -115,7 +207,7 @@ static void CopyStudyReaderText(NSString *text) {
     if ([self isResultSection:path.section]) {
         content.text = self.resultText;
     } else {
-        NSDictionary *cue = self.visibleCues[(NSUInteger)path.row];
+        NSDictionary *cue = [self cuesInSection:path.section][(NSUInteger)path.row];
         content.text = cue[@"text"];
         content.secondaryText = StudyReaderTimestamp(cue);
     }
@@ -463,6 +555,13 @@ static void CopyStudyReaderText(NSString *text) {
             reader.cues = [rows subarrayWithRange:NSMakeRange(1, rows.count - 1)];
         } else {
             reader.cues = rows;
+            NSMutableArray *alternatives = [NSMutableArray array];
+            for (NSDictionary *candidate in self.studyRecords) {
+                if ([candidate[@"kind"] isEqual:@"transcript"] && ![candidate[@"id"] isEqual:record[@"id"]]) {
+                    [alternatives addObject:candidate];
+                }
+            }
+            reader.comparisonCandidates = alternatives;
         }
         [self.navigationController pushViewController:reader animated:YES];
         return;

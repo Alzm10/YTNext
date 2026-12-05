@@ -30,6 +30,16 @@ int main(void) {
         assert(YTNextFindStudyCues(captionRows, @"absent", nil).count == 0);
         NSString *longQuery = [@"" stringByPaddingToLength:257 withString:@"x" startingAtIndex:0];
         assert(YTNextFindStudyCues(captionRows, longQuery, nil).count == 0);
+        NSArray *other = @[@{@"text": @"Café menu", @"start": @0.25}, @{@"text": @"A second lesson", @"start": @40}];
+        NSArray<NSArray *> *comparison = YTNextCompareStudyCues(captionRows, other, @"cafe", nil);
+        assert(comparison.count == 2 && comparison[0].count == 2 && comparison[1].count == 1);
+        assert([comparison[0][0][@"start"] isEqual:@3.5] && [comparison[1][0][@"start"] isEqual:@0.25]);
+        assert([comparison[1][0][@"text"] isEqual:@"Café menu"]);
+        comparison = YTNextCompareStudyCues(captionRows, other, @"schedule", nil);
+        assert(comparison[0].count == 1 && comparison[1].count == 0);
+        assert(([YTNextCompareStudyCues(captionRows, other, @" ", nil) isEqual:@[@[], @[]]]));
+        assert(([YTNextCompareStudyCues(captionRows, other, longQuery, nil) isEqual:@[@[], @[]]]));
+        assert(YTNextCompareStudyCues(captionRows, other, @"cafe", cancelled) == nil);
         assert(![store saveKind:@"insight" mediaID:@"invalid/id!" title:@"Owned" rows:cues error:nil]);
         assert([store saveKind:@"insight" mediaID:@"AbcD_123-xy" title:@"Fixture insight" rows:cues error:nil]);
         NSString *identifier = records[0][@"id"];

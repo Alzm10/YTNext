@@ -284,3 +284,14 @@ NSArray<NSDictionary *> *YTNextFindStudyCues(NSArray<NSDictionary *> *cues, NSSt
     }
     return [matches copy];
 }
+
+NSArray<NSArray<NSDictionary *> *> *YTNextCompareStudyCues(NSArray<NSDictionary *> *first,
+    NSArray<NSDictionary *> *second, NSString *query, NSProgress *progress) {
+    if (progress.isCancelled) return nil;
+    NSString *term = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (term.length == 0 || term.length > 256) return @[@[], @[]];
+    NSArray *firstMatches = YTNextFindStudyCues(first, term, progress);
+    if (firstMatches == nil) return nil;
+    NSArray *secondMatches = YTNextFindStudyCues(second, term, progress);
+    return secondMatches == nil ? nil : @[firstMatches, secondMatches];
+}

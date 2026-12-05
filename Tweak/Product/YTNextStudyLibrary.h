@@ -32,4 +32,7 @@ FOUNDATION_EXPORT NSArray<NSDictionary *> *_Nullable YTNextFindStudyRecords(
 FOUNDATION_EXPORT NSArray<NSDictionary *> *_Nullable YTNextFindStudyCues(
     NSArray<NSDictionary *> *cues, NSString *query, NSProgress *_Nullable progress);
 
+FOUNDATION_EXPORT NSArray<NSArray<NSDictionary *> *> *_Nullable YTNextCompareStudyCues(
+    NSArray<NSDictionary *> *first, NSArray<NSDictionary *> *second, NSString *query, NSProgress *_Nullable progress);
+
 NS_ASSUME_NONNULL_END
