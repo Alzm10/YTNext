@@ -200,13 +200,36 @@ NSData *YTNextMergeStudyBackup(NSArray<NSDictionary *> *original, NSArray<NSDict
     }
 }
 
+static NSUInteger StudyIndex(NSArray<NSDictionary *> *records, NSString *identifier) {
+    return [records indexOfObjectPassingTest:^BOOL(NSDictionary *row, __unused NSUInteger item, __unused BOOL *stop) {
+        return [row[@"id"] caseInsensitiveCompare:identifier] == NSOrderedSame;
+    }];
+}
+
+- (BOOL)renameRecord:(NSString *)identifier title:(NSString *)title error:(NSError **)error {
+    NSString *clean = [[title stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]
+        precomposedStringWithCanonicalMapping];
+    if (!StudyString(clean, 240, NO) ||
+        [clean rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return StudyFailure(error, 2);
+    @synchronized (YTNextStudyLibrary.class) {
+        NSArray *existing = [self recordsWithError:error];
+        if (existing == nil) return NO;
+        NSUInteger index = StudyIndex(existing, identifier);
+        if (index == NSNotFound) return StudyFailure(error, 4);
+        if ([existing[index][@"title"] isEqual:clean]) return YES;
+        NSMutableDictionary *renamed = [existing[index] mutableCopy];
+        renamed[@"title"] = clean;
+        NSMutableArray *updated = [existing mutableCopy];
+        updated[index] = renamed;
+        return [self writeRecords:updated error:error];
+    }
+}
+
 - (BOOL)removeRecord:(NSString *)identifier error:(NSError **)error {
     @synchronized (YTNextStudyLibrary.class) {
         NSArray *existing = [self recordsWithError:error];
         if (existing == nil) return NO;
-        NSUInteger index = [existing indexOfObjectPassingTest:^BOOL(NSDictionary *row, __unused NSUInteger item, __unused BOOL *stop) {
-            return [row[@"id"] isEqual:identifier];
-        }];
+        NSUInteger index = StudyIndex(existing, identifier);
         if (index == NSNotFound) return YES;
         NSMutableArray *updated = [existing mutableCopy];
         [updated removeObjectAtIndex:index];
@@ -223,13 +246,16 @@ YTNextStudyLibrary *YTNextLocalStudyLibrary(void) {
         restoreJournalURL:[folder URLByAppendingPathComponent:@"Bookmarks.json.restore"]];
 }
 
-NSArray<NSDictionary *> *YTNextFindStudyRecords(NSArray<NSDictionary *> *records, NSString *query, NSProgress *progress) {
+NSArray<NSDictionary *> *YTNextFindStudyRecords(NSArray<NSDictionary *> *records, NSString *query,
+    YTNextStudyKindFilter filter, NSProgress *progress) {
     NSString *term = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (term.length > 256) return @[];
+    NSString *kind = filter == YTNextStudyTranscripts ? @"transcript" : filter == YTNextStudyInsights ? @"insight" : nil;
     NSMutableArray *matches = [NSMutableArray array];
     NSMutableArray *contents = [NSMutableArray array];
     for (NSDictionary *record in records) {
         if (progress.isCancelled) return nil;
+        if (kind != nil && ![record[@"kind"] isEqual:kind]) continue;
         if (term.length == 0 || [record[@"title"] localizedStandardContainsString:term]) {
             [matches addObject:record];
             continue;

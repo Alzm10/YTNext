@@ -51,6 +51,7 @@
 @property(nonatomic, copy) NSArray<NSDictionary *> *studyRecords;
 @property(nonatomic, copy) NSArray<NSDictionary *> *visibleStudy;
 @property(nonatomic) BOOL studyOnly;
+@property(nonatomic) YTNextStudyKindFilter studyKind;
 @property(nonatomic, copy, nullable) NSString *collection;
 @property(nonatomic, strong, nullable) NSProgress *searchTask;
 @property(nonatomic) NSUInteger catalogRevision;
@@ -139,11 +140,12 @@
     NSString *collection = self.collection;
     NSArray *study = self.studyRecords ?: @[];
     BOOL studyOnly = self.studyOnly;
+    YTNextStudyKindFilter studyKind = studyOnly ? self.studyKind : YTNextStudyAnyKind;
     BOOL searchStudy = studyOnly || (scope == YTNextLibraryAll && collection == nil);
     __weak YTNextPersonalLibrary *weakSelf = self;
     dispatch_async(self.worker, ^{
         NSArray *matches = studyOnly ? @[] : YTNextSearchLibraryCatalog(catalog, metadata, query, scope, collection, work);
-        NSArray *studyMatches = searchStudy ? YTNextFindStudyRecords(study, query, work) : @[];
+        NSArray *studyMatches = searchStudy ? YTNextFindStudyRecords(study, query, studyKind, work) : @[];
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextPersonalLibrary *controller = weakSelf;
             if (controller == nil || controller.searchTask != work || work.isCancelled) return;
@@ -210,16 +212,24 @@
             ? UIMenuElementStateOn : UIMenuElementStateOff;
         [actions addObject:action];
     }];
-    UIAction *study = [UIAction actionWithTitle:YTKACELocalized(@"Saved Study") image:[UIImage systemImageNamed:@"text.book.closed"]
-        identifier:nil handler:^(__unused UIAction *selection) {
-            YTNextPersonalLibrary *page = weakSelf;
-            page.studyOnly = YES;
-            page.collection = nil;
-            [page updateMenu];
-            [page updateSearchResultsForSearchController:page.navigationItem.searchController];
-        }];
-    study.state = self.studyOnly ? UIMenuElementStateOn : UIMenuElementStateOff;
-    [actions addObject:study];
+    NSMutableArray<UIAction *> *studyActions = [NSMutableArray array];
+    NSArray<NSString *> *studyTitles = @[@"All Saved Study", @"Saved Transcripts", @"Saved AI Insights"];
+    [studyTitles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, __unused BOOL *stop) {
+        UIAction *study = [UIAction actionWithTitle:YTKACELocalized(title) image:nil identifier:nil
+            handler:^(__unused UIAction *selection) {
+                YTNextPersonalLibrary *page = weakSelf;
+                page.studyOnly = YES;
+                page.studyKind = (YTNextStudyKindFilter)index;
+                page.collection = nil;
+                [page updateMenu];
+                [page updateSearchResultsForSearchController:page.navigationItem.searchController];
+            }];
+        study.state = self.studyOnly && self.studyKind == (YTNextStudyKindFilter)index
+            ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [studyActions addObject:study];
+    }];
+    [actions addObject:[UIMenu menuWithTitle:YTKACELocalized(@"Saved Study")
+        image:[UIImage systemImageNamed:@"text.book.closed"] identifier:nil options:0 children:studyActions]];
     NSArray<NSString *> *names = [self collectionNames];
     if (names.count != 0) {
         NSMutableArray *groups = [NSMutableArray array];
@@ -338,7 +348,8 @@
         NSDictionary *record = self.visibleStudy[(NSUInteger)indexPath.row];
         self.navigationItem.searchController.active = NO;
         YTNextSavedStudyReader *reader = [[YTNextSavedStudyReader alloc] initWithStyle:UITableViewStyleInsetGrouped];
-        reader.title = YTKACELocalized([record[@"kind"] isEqual:@"insight"] ? @"Saved AI Insight" : @"Saved Transcript");
+        reader.title = [record[@"title"] length] != 0 ? record[@"title"]
+            : YTKACELocalized([record[@"kind"] isEqual:@"insight"] ? @"Saved AI Insight" : @"Saved Transcript");
         reader.rows = record[@"rows"];
         [self.navigationController pushViewController:reader animated:YES];
         return;
@@ -390,14 +401,19 @@
     trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
     (void)tableView;
     if (indexPath.section == 2) {
-        NSString *identifier = self.visibleStudy[(NSUInteger)indexPath.row][@"id"];
+        NSDictionary *record = self.visibleStudy[(NSUInteger)indexPath.row];
         __weak YTNextPersonalLibrary *weakSelf = self;
         UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
             title:YTKACELocalized(@"Delete") handler:^(__unused UIContextualAction *action, __unused UIView *view, void (^finish)(BOOL)) {
-                [weakSelf confirmStudyRemoval:identifier];
+                [weakSelf confirmStudyRemoval:record[@"id"]];
                 finish(YES);
             }];
-        UISwipeActionsConfiguration *config = [UISwipeActionsConfiguration configurationWithActions:@[remove]];
+        UIContextualAction *rename = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+            title:YTKACELocalized(@"Rename") handler:^(__unused UIContextualAction *action, __unused UIView *view, void (^finish)(BOOL)) {
+                [weakSelf renameStudyRecord:record];
+                finish(YES);
+            }];
+        UISwipeActionsConfiguration *config = [UISwipeActionsConfiguration configurationWithActions:@[remove, rename]];
         config.performsFirstActionWithFullSwipe = NO;
         return config;
     }
@@ -421,6 +437,33 @@
     UISwipeActionsConfiguration *actions = [UISwipeActionsConfiguration configurationWithActions:@[organize, toggle]];
     actions.performsFirstActionWithFullSwipe = NO;
     return actions;
+}
+
+- (void)renameStudyRecord:(NSDictionary *)record {
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Rename Saved Study Item")
+        message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = record[@"title"];
+        field.placeholder = YTKACELocalized(@"Title");
+        field.accessibilityLabel = field.placeholder;
+    }];
+    __weak YTNextPersonalLibrary *weakSelf = self;
+    __weak UIAlertController *weakEditor = editor;
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            YTNextPersonalLibrary *page = weakSelf;
+            if (page == nil) return;
+            NSString *title = weakEditor.textFields.firstObject.text ?: @"";
+            dispatch_async(page.worker, ^{
+                BOOL saved = [YTNextLocalStudyLibrary() renameRecord:record[@"id"] title:title error:nil];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (saved) [weakSelf loadCatalog];
+                    else YTKACEShowNotice(YTKACELocalized(@"The title could not be saved. Enter up to 240 characters."));
+                });
+            });
+        }]];
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [[self libraryPresenter] presentViewController:editor animated:YES completion:nil];
 }
 
 - (void)confirmStudyRemoval:(NSString *)identifier {
