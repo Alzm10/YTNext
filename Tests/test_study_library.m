@@ -1,8 +1,35 @@
 #import "../Tweak/Product/YTNextStudyLibrary.h"
 #include <assert.h>
 
+static void CheckCaptionEvidence(void) {
+    NSDictionary *firstCue = @{@"text": @"Café evidence", @"start": @3.5};
+    NSDictionary *secondCue = @{@"text": @"Café closes", @"start": @3700.2};
+    NSDictionary *transcript = @{@"kind": @"transcript", @"title": @"First Lesson", @"rows": @[firstCue]};
+    NSDictionary *insight = @{@"kind": @"insight", @"title": @"Saved Notes", @"rows": @[
+        @{@"text": @"The model mentioned a café and a unicorn.", @"start": @0}, secondCue]};
+    NSArray *sources = @[transcript, insight];
+    NSArray *evidence = YTNextSearchSavedCaptionEvidence(sources, @"  CAFE  ", nil);
+    assert(evidence.count == 2);
+    assert([evidence[0][@"source"] isEqual:transcript]);
+    assert([evidence[1][@"source"] isEqual:insight]);
+    assert([evidence[0][@"cues"][0] isEqual:firstCue]);
+    assert([evidence[1][@"cues"][0] isEqual:secondCue]);
+    assert([evidence[1][@"cues"] count] == 1);
+    assert(YTNextSearchSavedCaptionEvidence(sources, @"unicorn", nil).count == 0);
+    assert(YTNextSearchSavedCaptionEvidence(sources, @"Saved Notes", nil).count == 0);
+    assert(YTNextSearchSavedCaptionEvidence(sources, @" ", nil).count == 0);
+    NSMutableArray *dense = [NSMutableArray array];
+    for (NSUInteger i = 0; i < 51; i++) [dense addObject:firstCue];
+    evidence = YTNextSearchSavedCaptionEvidence(@[@{@"kind": @"transcript", @"rows": dense}], @"café", nil);
+    assert([evidence[0][@"truncated"] boolValue] && [evidence[0][@"cues"] count] == 50);
+    NSProgress *cancelled = [NSProgress progressWithTotalUnitCount:0];
+    [cancelled cancel];
+    assert(YTNextSearchSavedCaptionEvidence(sources, @"café", cancelled) == nil);
+}
+
 int main(void) {
     @autoreleasepool {
+        CheckCaptionEvidence();
         NSURL *folder = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString
             isDirectory:YES];
         NSURL *url = [folder URLByAppendingPathComponent:@"SavedStudy.json"];
@@ -55,12 +82,24 @@ int main(void) {
         assert(YTNextFindStudyRecords(records, @"updated", YTNextStudyInsights, nil).count == 0);
         assert([store removeRecord:identifier error:nil]);
         assert([reopened recordsWithError:nil].count == 1);
+        assert([reopened removeAllRecordsWithError:nil]);
+        assert([store recordsWithError:nil].count == 0);
+        assert([reopened removeAllRecordsWithError:nil]);
 
         NSData *future = [@"{\"schema\":2,\"records\":[]}" dataUsingEncoding:NSUTF8StringEncoding];
         assert([future writeToURL:url options:NSDataWritingAtomic error:nil]);
         assert([reopened recordsWithError:nil] == nil);
         assert(![store saveKind:@"transcript" mediaID:@"AbcD_123-xy" title:@"Owned fixture" rows:cues error:nil]);
+        assert(![reopened removeAllRecordsWithError:nil]);
         assert([[NSData dataWithContentsOfURL:url] isEqual:future]);
+        NSURL *journal = [folder URLByAppendingPathComponent:@"restore"];
+        YTNextStudyLibrary *sanitary = [[YTNextStudyLibrary alloc]
+            initWithFileURL:[folder URLByAppendingPathComponent:@"separate.json"] restoreJournalURL:journal];
+        assert([sanitary saveKind:@"transcript" mediaID:@"AbcD_123-xy" title:@"Owned" rows:cues error:nil]);
+        assert([[@"" dataUsingEncoding:NSUTF8StringEncoding] writeToURL:journal atomically:YES]);
+        assert(![sanitary removeAllRecordsWithError:nil]);
+        assert([NSFileManager.defaultManager removeItemAtURL:journal error:nil]);
+        assert([sanitary recordsWithError:nil].count == 1);
         assert([NSFileManager.defaultManager removeItemAtURL:folder error:nil]);
     }
     return 0;

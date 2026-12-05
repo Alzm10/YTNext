@@ -1,5 +1,6 @@
 #import "YTNextDataCenter.h"
 #import "YTNextControlCenter.h"
+#import "YTNextAppearanceStudio.h"
 #import "YTKACESettingsPages.h"
 #import "YTKACESettingsSearch.h"
 #import "../Product/YTNextLibraryCatalog.h"
@@ -19,7 +20,9 @@
 @property(nonatomic, copy, nullable) NSDictionary *comparisonTranscript;
 @property(nonatomic, copy, nullable) NSString *firstTranscriptTitle;
 @property(nonatomic, copy, nullable) NSArray<NSDictionary *> *comparisonMatches;
-@property(nonatomic) BOOL hasComparisonQuery;
+@property(nonatomic) BOOL hasCaptionQuery;
+@property(nonatomic, copy, nullable) NSArray<NSDictionary *> *evidenceRecords;
+@property(nonatomic, copy, nullable) NSArray<NSDictionary *> *evidenceMatches;
 @property(nonatomic, strong) dispatch_queue_t worker;
 @property(nonatomic, strong, nullable) NSProgress *searchTask;
 @end
@@ -94,15 +97,14 @@ static void CopyStudyReaderText(NSString *text) {
             target:self action:@selector(chooseComparison)];
     }
     self.worker = dispatch_queue_create("org.ytnext.library.caption-search", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
-    self.tableView.rowHeight = UITableViewAutomaticDimension;
-    self.tableView.estimatedRowHeight = 54;
+    YTNextStyleStudioTable(self.tableView);
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"study-cue"];
-    if (self.cues.count == 0) return;
+    if (self.cues.count == 0 && self.evidenceRecords == nil) return;
     UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
     search.searchResultsUpdater = self;
     search.obscuresBackgroundDuringPresentation = NO;
-    search.searchBar.placeholder = YTKACELocalized(self.comparisonTranscript == nil ? @"Search Saved Captions"
-        : @"Find a phrase in both transcripts");
+    NSString *placeholder = self.comparisonTranscript != nil ? @"Find a phrase in both transcripts" : @"Search Saved Captions";
+    search.searchBar.placeholder = YTKACELocalized(placeholder);
     self.definesPresentationContext = YES;
     self.navigationItem.searchController = search;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
@@ -137,10 +139,13 @@ static void CopyStudyReaderText(NSString *text) {
     NSString *query = searchController.searchBar.text ?: @"";
     NSArray *cues = self.cues;
     NSArray *otherCues = self.comparisonTranscript[@"rows"];
+    NSArray *records = self.evidenceRecords;
     __weak YTNextSavedStudyReader *weakSelf = self;
     dispatch_async(self.worker, ^{
+        NSArray *evidence = records != nil ? YTNextSearchSavedCaptionEvidence(records, query, task) : nil;
         NSArray<NSArray *> *pair = otherCues != nil ? YTNextCompareStudyCues(cues, otherCues, query, task) : nil;
-        NSArray *results = otherCues != nil ? pair.firstObject : YTNextFindStudyCues(cues, query, task);
+        NSArray *results = nil;
+        if (records == nil) results = otherCues != nil ? pair.firstObject : YTNextFindStudyCues(cues, query, task);
         BOOL hasQuery = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length != 0;
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextSavedStudyReader *reader = weakSelf;
@@ -148,7 +153,8 @@ static void CopyStudyReaderText(NSString *text) {
             reader.searchTask = nil;
             reader.visibleCues = results ?: @[];
             reader.comparisonMatches = pair.lastObject;
-            reader.hasComparisonQuery = hasQuery;
+            reader.evidenceMatches = evidence;
+            reader.hasCaptionQuery = hasQuery;
             [reader.tableView reloadData];
         });
     });
@@ -156,6 +162,7 @@ static void CopyStudyReaderText(NSString *text) {
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     (void)tableView;
+    if (self.evidenceRecords != nil) return (NSInteger)MAX(1, self.evidenceMatches.count);
     if (self.comparisonTranscript != nil) return 2;
     if (self.resultText == nil) return 1;
     return self.cues.count == 0 ? 1 : 2;
@@ -166,6 +173,9 @@ static void CopyStudyReaderText(NSString *text) {
 }
 
 - (NSArray<NSDictionary *> *)cuesInSection:(NSInteger)section {
+    if (self.evidenceRecords != nil) {
+        return self.evidenceMatches.count == 0 ? @[] : self.evidenceMatches[(NSUInteger)section][@"cues"];
+    }
     return self.comparisonTranscript != nil && section == 1 ? self.comparisonMatches : self.visibleCues;
 }
 
@@ -176,9 +186,15 @@ static void CopyStudyReaderText(NSString *text) {
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     (void)tableView;
+    if (self.evidenceRecords != nil) {
+        if (self.evidenceMatches.count == 0) return nil;
+        NSDictionary *record = self.evidenceMatches[(NSUInteger)section][@"source"];
+        if ([record[@"title"] length] > 0) return record[@"title"];
+        return YTKACELocalized([record[@"kind"] isEqual:@"insight"] ? @"Saved AI Insight" : @"Saved Transcript");
+    }
     if (self.comparisonTranscript != nil) {
         NSString *title = section == 0 ? self.firstTranscriptTitle : SavedTranscriptTitle(self.comparisonTranscript);
-        if (!self.hasComparisonQuery) return title;
+        if (!self.hasCaptionQuery) return title;
         return [NSString localizedStringWithFormat:YTKACELocalized(@"%@ · Matches %lu"),
             title, (unsigned long)[self cuesInSection:section].count];
     }
@@ -188,7 +204,13 @@ static void CopyStudyReaderText(NSString *text) {
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     (void)tableView;
-    if (self.comparisonTranscript != nil && !self.hasComparisonQuery) {
+    if (self.evidenceRecords != nil) {
+        if (!self.hasCaptionQuery) return YTKACELocalized(@"Enter a phrase to find caption evidence across saved study items.");
+        if (self.evidenceMatches.count == 0) return YTKACELocalized(@"No matching captions");
+        return [self.evidenceMatches[(NSUInteger)section][@"truncated"] boolValue]
+            ? YTKACELocalized(@"Showing the first 50 matches. Refine the phrase to narrow the results.") : nil;
+    }
+    if (self.comparisonTranscript != nil && !self.hasCaptionQuery) {
         return section == 0 ? YTKACELocalized(@"Enter a phrase to compare the saved captions offline.") : nil;
     }
     return ![self isResultSection:section] && [self cuesInSection:section].count == 0
@@ -370,8 +392,7 @@ static NSArray<NSString *> *LibraryScopeTitles(void) {
     [super viewDidLoad];
     self.title = YTKACELocalized(@"Personal Library");
     self.worker = dispatch_queue_create("org.ytnext.library.catalog", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
-    self.tableView.rowHeight = UITableViewAutomaticDimension;
-    self.tableView.estimatedRowHeight = 64;
+    YTNextStyleStudioTable(self.tableView);
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"library-entry"];
     UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
     search.searchResultsUpdater = self;
@@ -534,6 +555,18 @@ static NSArray<NSString *> *LibraryScopeTitles(void) {
             ? UIMenuElementStateOn : UIMenuElementStateOff;
         [studyActions addObject:study];
     }];
+    UIAction *evidence = [UIAction actionWithTitle:YTKACELocalized(@"Search Caption Evidence")
+        image:[UIImage systemImageNamed:@"text.magnifyingglass"] identifier:nil
+        handler:^(__unused UIAction *action) {
+            YTNextPersonalLibrary *page = weakSelf;
+            if (page == nil) return;
+            page.navigationItem.searchController.active = NO;
+            YTNextSavedStudyReader *reader = [[YTNextSavedStudyReader alloc] initWithStyle:UITableViewStyleInsetGrouped];
+            reader.title = YTKACELocalized(@"Search Caption Evidence");
+            reader.evidenceRecords = page.studyRecords ?: @[];
+            [page.navigationController pushViewController:reader animated:YES];
+        }];
+    [studyActions addObject:evidence];
     [actions addObject:[UIMenu menuWithTitle:YTKACELocalized(@"Saved Study")
         image:[UIImage systemImageNamed:@"text.book.closed"] identifier:nil options:0 children:studyActions]];
     NSArray<NSString *> *names = [self collectionNames];

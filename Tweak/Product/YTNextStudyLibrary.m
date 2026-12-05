@@ -236,6 +236,15 @@ static NSUInteger StudyIndex(NSArray<NSDictionary *> *records, NSString *identif
         return [self writeRecords:updated error:error];
     }
 }
+
+- (BOOL)removeAllRecordsWithError:(NSError **)error {
+    @synchronized (YTNextStudyLibrary.class) {
+        NSArray *existing = [self recordsWithError:error];
+        if (existing == nil) return NO;
+        return existing.count == 0 || [self writeRecords:@[] error:error];
+    }
+}
+
 @end
 
 YTNextStudyLibrary *YTNextLocalStudyLibrary(void) {
@@ -294,4 +303,34 @@ NSArray<NSArray<NSDictionary *> *> *YTNextCompareStudyCues(NSArray<NSDictionary 
     if (firstMatches == nil) return nil;
     NSArray *secondMatches = YTNextFindStudyCues(second, term, progress);
     return secondMatches == nil ? nil : @[firstMatches, secondMatches];
+}
+
+NSArray<NSDictionary *> *YTNextSearchSavedCaptionEvidence(NSArray<NSDictionary *> *records, NSString *query,
+    NSProgress *progress) {
+    if (progress.isCancelled) return nil;
+    NSString *term = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (term.length == 0 || term.length > 256) return @[];
+    const NSUInteger displayLimit = 50;
+    NSMutableArray *sources = [NSMutableArray array];
+    for (NSDictionary *record in records) {
+        if (progress.isCancelled) return nil;
+        NSArray *rows = record[@"rows"];
+        NSUInteger firstCue = [record[@"kind"] isEqual:@"insight"] ? 1 : 0;
+        NSMutableArray *cues = [NSMutableArray array];
+        BOOL hasMore = NO;
+        for (NSUInteger index = firstCue; index < rows.count; index++) {
+            if (progress.isCancelled) return nil;
+            NSDictionary *cue = rows[index];
+            if (![cue[@"text"] localizedStandardContainsString:term]) continue;
+            if (cues.count == displayLimit) {
+                hasMore = YES;
+                break;
+            }
+            [cues addObject:cue];
+        }
+        if (cues.count > 0) {
+            [sources addObject:@{@"source": record, @"cues": [cues copy], @"truncated": @(hasMore)}];
+        }
+    }
+    return [sources copy];
 }
