@@ -257,7 +257,73 @@ def inspect_app(app, reference_dylib, bundle_id, host_build):
                 "The signing certificate is absent from the development provisioning profile.")
 
 
-def write_ipa(app, output, *, prepare=None):
+def ipa_identity(ipa):
+    """Read bounded metadata from one IPA without extracting or executing its contents."""
+    members = {entry.filename: entry for entry in ipa.infolist()}
+    require(len(members) == len(ipa.infolist()), "The IPA contains duplicate ZIP members.")
+    for name in members:
+        parts = name.rstrip("/").split("/")
+        require(not any(part in {"", ".", ".."} for part in parts) and "\\" not in name,
+                "The IPA contains an invalid ZIP member path.")
+    apps = {name.split("/")[1] for name in members if name.startswith("Payload/")
+            and len(name.split("/")) >= 3 and name.split("/")[1].endswith(".app")}
+    require(len(apps) == 1, "The IPA must contain one main application bundle.")
+    app = "Payload/" + apps.pop()
+
+    def read_info(bundle):
+        entry = members.get(bundle + "/Info.plist")
+        require(entry is not None and 0 < entry.file_size <= 1024 * 1024,
+                "The IPA contains missing or oversized bundle metadata.")
+        info = plist_dictionary(ipa.read(entry), "The IPA bundle Info.plist")
+        executable = bundle_executable(Path(bundle), info).as_posix()
+        image = members.get(executable)
+        require(image is not None and image.file_size > 0, "The IPA is missing a bundle executable.")
+        return info
+
+    main = read_info(app)
+    identifier = main.get("CFBundleIdentifier")
+    require(isinstance(identifier, str) and main.get("CFBundlePackageType") == "APPL"
+            and main.get("CFBundleSupportedPlatforms") == ["iPhoneOS"]
+            and main.get("CFBundleShortVersionString") == TARGET_HOST_VERSION,
+            "Unexpected iPhoneOS host metadata in the IPA.")
+    validate_bundle_id(identifier)
+    version_keys = ("CFBundleVersion", "CFBundleShortVersionString", "MinimumOSVersion")
+    host_versions = tuple(main.get(key) for key in version_keys)
+    require(all(isinstance(value, str) and value for value in host_versions),
+            "The IPA is missing host version metadata.")
+
+    prefix = app + "/PlugIns/"
+    extension_names = {name[len(prefix):].split("/")[0] for name in members if name.startswith(prefix)
+                       and name[len(prefix):].split("/")[0].endswith(".appex")}
+    extensions = {}
+    for name in sorted(extension_names):
+        info = read_info(prefix + name)
+        extension_id = info.get("CFBundleIdentifier")
+        attributes = info.get("NSExtension")
+        point = attributes.get("NSExtensionPointIdentifier") if isinstance(attributes, dict) else None
+        require(isinstance(extension_id, str) and extension_id.startswith(identifier + ".")
+                and re.fullmatch(BUNDLE_ID_PATTERN, extension_id)
+                and info.get("CFBundlePackageType") == "XPC!"
+                and info.get("CFBundleSupportedPlatforms", ["iPhoneOS"]) == ["iPhoneOS"]
+                and isinstance(point, str) and point.strip(),
+                "Unexpected iPhoneOS extension metadata in the IPA.")
+        folded_id = extension_id.casefold()
+        require(folded_id not in extensions, "The IPA contains duplicate extension identifiers.")
+        extensions[folded_id] = (extension_id, point, *(info.get(key, main[key]) for key in version_keys))
+    return identifier, host_versions, extensions
+
+
+def inspect_rollback(path, expected_sha256):
+    require(re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256), "Supply the recorded rollback IPA SHA-256.")
+    with path.open("rb") as source:
+        digest = hashlib.file_digest(source, "sha256").hexdigest()
+        require(digest == expected_sha256.lower(), "The rollback IPA SHA-256 does not match the recorded digest.")
+        source.seek(0)
+        with zipfile.ZipFile(source) as ipa:
+            return ipa_identity(ipa)
+
+
+def write_ipa(app, output, *, prepare=None, rollback_identity=None):
     checksum = output.with_suffix(".ipa.sha256")
     require(output.suffix == ".ipa" and not output.exists() and not checksum.exists(),
             "Choose a new .ipa output path and checksum path.")
@@ -280,30 +346,32 @@ def write_ipa(app, output, *, prepare=None):
                     and f"{prefix}Info.plist" in members and len(set(members)) == len(members)
                     and ipa.testzip() is None,
                     "The generated IPA did not pass integrity verification.")
-        digest = hashlib.sha256()
+            if rollback_identity is not None:
+                require(ipa_identity(ipa) == rollback_identity,
+                        "The staged IPA differs from the rollback IPA's host or extension identity.")
         with archive.open("rb") as handle:
-            for block in iter(lambda: handle.read(1024 * 1024), b""):
-                digest.update(block)
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
         digest_file = work / "SHA256"
-        digest_file.write_text(f"{digest.hexdigest()}  {output.name}\n", encoding="utf-8")
+        digest_file.write_text(f"{digest}  {output.name}\n", encoding="utf-8")
         output.hardlink_to(archive)
         try:
             checksum.hardlink_to(digest_file)
         except OSError:
             output.unlink()
             raise
-    print(f"Local IPA written. SHA-256 {digest.hexdigest()}")
+    print(f"Local IPA written. SHA-256 {digest}")
 
 
-def export(app, reference_dylib, bundle_id, host_build, output, signing):
+def export(app, reference_dylib, bundle_id, host_build, output, signing, *, rollback_identity=None):
     if signing == "development":
         inspect_app(app, reference_dylib, bundle_id, host_build)
-        write_ipa(app, output)
+        write_ipa(app, output, rollback_identity=rollback_identity)
     else:
         # Keep the SideStore preparation focused on the export copy.
         from sidestore_export import prepare
         inspect_metadata(app, None, host_build, allow_extensions=True)
-        write_ipa(app, output, prepare=lambda staged: prepare(staged, reference_dylib, bundle_id, host_build))
+        write_ipa(app, output, prepare=lambda staged: prepare(staged, reference_dylib, bundle_id, host_build),
+                  rollback_identity=rollback_identity)
 
 
 def main():
@@ -315,11 +383,15 @@ def main():
     parser.add_argument("--output", type=Path, default=Path.home() / "YTNext-Private" / BETA_FILENAME)
     parser.add_argument("--signing", choices=("sidestore", "development"), default="sidestore",
                         help="SideStore-managed signing or already Apple development-signed input")
+    parser.add_argument("--rollback-ipa", type=Path, help="private, approved IPA for the existing app")
+    parser.add_argument("--rollback-sha256", help="recorded SHA-256 of the approved rollback IPA")
     parser.add_argument("--authorized", action="store_true",
                         help="confirm authorization for this exact source, host and local device use")
     args = parser.parse_args()
     if sys.platform != "darwin" or not args.authorized:
         parser.error("Use an authorized Mac build and confirm authorization with --authorized.")
+    if (args.rollback_ipa is None) != (args.rollback_sha256 is None):
+        parser.error("Use --rollback-ipa and --rollback-sha256 together.")
     try:
         app = args.app.resolve()
         require(not app.is_relative_to(ROOT), "Keep the signed host app outside the repository.")
@@ -327,7 +399,15 @@ def main():
         require(output.parent.is_dir(), "Create a private local output directory first.")
         require(not output.is_relative_to(ROOT), "Save the IPA outside the repository.")
         require(shutil.which("xcrun"), "Install Xcode and select its developer directory.")
-        export(app, args.dylib.resolve(), args.bundle_id, args.host_build, output, args.signing)
+        rollback_identity = None
+        if args.rollback_ipa is not None:
+            rollback = args.rollback_ipa.resolve()
+            require(not rollback.is_relative_to(ROOT), "Keep the rollback IPA outside the repository.")
+            rollback_identity = inspect_rollback(rollback, args.rollback_sha256)
+            require(rollback_identity[0] == args.bundle_id and rollback_identity[1][0] == args.host_build,
+                    "The rollback IPA does not match the requested app ID and host build.")
+        export(app, args.dylib.resolve(), args.bundle_id, args.host_build, output, args.signing,
+               rollback_identity=rollback_identity)
     except (ValueError, OSError, zipfile.BadZipFile) as error:
         parser.exit(1, f"Beta packaging failed. {error}\n")
 

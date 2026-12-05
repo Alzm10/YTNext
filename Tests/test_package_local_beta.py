@@ -163,6 +163,48 @@ class BetaPackageTests(unittest.TestCase):
             beta.write_ipa(self.app, output)
         self.assertEqual(output.read_bytes(), b"existing")
 
+    def write_fixture_ipa(self, path, app_name, extension_info=None):
+        prefix = f"Payload/{app_name}.app/"
+        with zipfile.ZipFile(path, "w") as ipa:
+            ipa.writestr(prefix + "Info.plist", plistlib.dumps(self.info))
+            ipa.writestr(prefix + self.info["CFBundleExecutable"], b"owned host fixture")
+            if extension_info is not None:
+                bundle = prefix + "PlugIns/FixtureShare.appex/"
+                ipa.writestr(bundle + "Info.plist", plistlib.dumps(extension_info))
+                ipa.writestr(bundle + extension_info["CFBundleExecutable"], b"owned extension fixture")
+
+    def test_checkpoint_does_not_publish_a_mismatched_ipa(self):
+        _, extension = self.add_fixture_extension(self.bundle_id)
+        rollback = self.root / "rollback.ipa"
+        self.write_fixture_ipa(rollback, "Previous", extension)
+        digest = hashlib.sha256(rollback.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(ValueError, "does not match the recorded"):
+            beta.inspect_rollback(rollback, "0" * 64)
+        identity = beta.inspect_rollback(rollback, digest)
+        previous = rollback.read_bytes()
+        output = self.root / "next.ipa"
+
+        def stage_candidate(candidate):
+            def fake_run(label, *command):
+                if label == "IPA creation":
+                    self.write_fixture_ipa(Path(command[-1]), self.app.stem, candidate)
+            return patch.object(beta, "run", side_effect=fake_run)
+
+        wrong_id = {**extension, "CFBundleIdentifier": self.bundle_id + ".other"}
+        wrong_point = {**extension, "NSExtension": {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}}
+        for invalid in (None, wrong_id, wrong_point):
+            with self.subTest(invalid=invalid), stage_candidate(invalid):
+                with self.assertRaisesRegex(ValueError, "differs from the rollback"):
+                    beta.write_ipa(self.app, output, rollback_identity=identity)
+                self.assertFalse(output.exists())
+                self.assertFalse(output.with_suffix(".ipa.sha256").exists())
+
+        with stage_candidate(extension):
+            beta.write_ipa(self.app, output, rollback_identity=identity)
+        self.assertEqual(rollback.read_bytes(), previous)
+        self.assertEqual(output.with_suffix(".ipa.sha256").read_text().split(),
+                         [hashlib.sha256(output.read_bytes()).hexdigest(), output.name])
+
     def test_signing_requires_certificate_and_uses_only_the_beta_app_id(self):
         certificate = b"owned fixture certificate bytes"
         identity = hashlib.sha1(certificate).hexdigest()
@@ -337,6 +379,12 @@ class BetaPackageTests(unittest.TestCase):
             path.relative_to(self.app): path.read_bytes()
             for path in self.app.rglob("*") if path.is_file()
         }, original_files)
+
+        paired_output = self.root / "paired-fixture.ipa"
+        beta.export(self.app, reference, self.bundle_id, self.fixture_host_build, paired_output, "sidestore",
+                    rollback_identity=beta.inspect_rollback(output, checksum[0]))
+        with zipfile.ZipFile(paired_output) as paired, zipfile.ZipFile(output) as previous:
+            self.assertEqual(beta.ipa_identity(paired), beta.ipa_identity(previous))
 
         # The optional artifact contains only generated fixture binaries and a provenance note.
         # The temporary IPA, app assets, signatures and provisioning placeholders stay in the test.
