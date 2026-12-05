@@ -1,4 +1,5 @@
 #import "YTNextControlCenter.h"
+#import "YTNextAppearanceStudio.h"
 #import "YTNextSubtitleStudio.h"
 #import "YTKACERootOptionsController.h"
 #import "YTKACESettingsPages.h"
@@ -38,13 +39,14 @@ static NSDictionary *PageRow(NSString *page, NSString *title, NSString *detail, 
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.tableView.rowHeight = UITableViewAutomaticDimension;
-    self.tableView.estimatedRowHeight = 64;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"center-row"];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    YTNextApplySettingsTheme(self.navigationController);
+    YTNextStyleStudioTable(self.tableView);
+    [self.tableView reloadData];
     [self.navigationController setNavigationBarHidden:NO animated:animated];
 }
 
@@ -66,14 +68,7 @@ static NSDictionary *PageRow(NSString *page, NSString *title, NSString *detail, 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"center-row" forIndexPath:indexPath];
     NSDictionary *row = self.sections[(NSUInteger)indexPath.section][@"rows"][(NSUInteger)indexPath.row];
-    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
-    content.text = YTKACELocalized(row[@"title"]);
-    content.secondaryText = YTKACELocalized(row[@"detail"]);
-    content.image = [UIImage systemImageNamed:row[@"icon"]];
-    content.imageProperties.tintColor = UIColor.systemBlueColor;
-    content.textProperties.numberOfLines = 0;
-    content.secondaryTextProperties.numberOfLines = 0;
-    cell.contentConfiguration = content;
+    cell.contentConfiguration = YTNextStudioRow(row[@"title"], row[@"detail"], row[@"icon"]);
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     return cell;
 }
@@ -263,8 +258,6 @@ static UIViewController *MakeIntelligenceCenter(void) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = YTKACELocalized(@"YTNext Control Center");
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
-    self.navigationController.navigationBar.prefersLargeTitles = YES;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(closeCenter)];
     id saved = YTKACEPreferenceObject(CenterModeKey);
@@ -299,7 +292,9 @@ static NSArray<NSDictionary *> *ControlCenterSections(NSInteger mode) {
     if (mode >= 1) {
         [sections addObject:@{@"title": @"Customize", @"rows": @[
             PageRow(@"gestures", @"Gesture Studio", @"Adjust supported gestures and seek behavior.", @"hand.draw"),
-            PageRow(@"appearance", @"Appearance Studio", @"Adjust colors and navigation appearance.", @"circle.lefthalf.filled"),
+            CenterRow(@"Appearance Studio", @"Preview themes, accent colors and navigation.", @"circle.lefthalf.filled",
+                ^(UIViewController *source) { OpenCenterPage(source, YTNextMakeAppearanceStudio()); }),
+            PageRow(@"appearance", @"Host Appearance Controls", @"Open the existing host appearance and layout settings.", @"rectangle.3.group"),
             PageRow(@"organized-settings", @"Favorites and Recent Changes", @"Find pinned and recently edited settings.", @"star")
         ]}];
     }

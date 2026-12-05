@@ -183,6 +183,9 @@ jobs:
             -framework Foundation Tests/test_settings_organization.m -o "$fixture_dir/test-settings-organization"
           "$fixture_dir/test-settings-organization"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation Tests/test_appearance.m Tweak/Product/YTNextAppearance.m -o "$fixture_dir/test-appearance"
+          "$fixture_dir/test-appearance"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_transcript_processing.m Tweak/Product/YTNextTranscriptProcessing.m \
             Tweak/Features/Playback/CaptionCues.m \
             -o "$fixture_dir/test-transcript-processing"
@@ -249,6 +252,7 @@ jobs:
             Tweak/Features/Downloads/BackupRestoreTransaction.m Tweak/Runtime/ModuleRegistry.m \
             Tweak/Features/Downloads/YTKACEDownloadPlayerController.mm \
             Tweak/Settings/YTNextControlCenter.m Tweak/Settings/YTNextViewingProfilesController.m \
+            Tweak/Settings/YTNextAppearanceStudio.m Tweak/Product/YTNextAppearance.m \
             Tweak/Settings/YTNextSubtitleStudio.m Tweak/Product/YTNextHomeFilters.m \
             Tweak/Product/YTNextViewingProfileStore.m Tweak/Product/YTNextTranscriptProcessing.m \
             Tweak/Product/YTNextIntelligence.m Tweak/Product/YTNextOpenAIProvider.m Tweak/Settings/YTNextIntelligenceController.m \
