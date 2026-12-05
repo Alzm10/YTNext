@@ -158,13 +158,7 @@
         NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
         __block YTNextLibraryBackup *preview = nil;
         [coordinator coordinateReadingItemAtURL:URL options:0 error:nil byAccessor:^(NSURL *copy) {
-            NSDictionary *details = [copy resourceValuesForKeys:@[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey, NSURLFileSizeKey] error:nil];
-            if (![details[NSURLIsRegularFileKey] boolValue] || [details[NSURLIsSymbolicLinkKey] boolValue] ||
-                [details[NSURLFileSizeKey] unsignedLongLongValue] > YTNextMaximumLibraryBackupBytes) return;
-            NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:copy error:nil];
-            NSData *data = [handle readDataUpToLength:YTNextMaximumLibraryBackupBytes + 1 error:nil];
-            [handle closeAndReturnError:nil];
-            preview = [YTNextLibraryBackup inspectData:data ?: [NSData data] error:nil];
+            preview = [YTNextLibraryBackup inspectFileAtURL:copy error:nil];
         }];
         if (scoped) [URL stopAccessingSecurityScopedResource];
         dispatch_async(dispatch_get_main_queue(), ^{

@@ -38,6 +38,35 @@ static NSData *VerifySection(id section) {
     return data;
 }
 
+static NSData *ReadLibraryFile(NSURL *url, NSError **error) {
+    const char *path = url.isFileURL ? url.fileSystemRepresentation : NULL;
+    if (path == NULL) {
+        BackupError(error, @"Select a local library file.");
+        return nil;
+    }
+    int descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (descriptor == -1) {
+        BackupError(error, @"The library file could not be opened.");
+        return nil;
+    }
+    struct stat status;
+    if (fstat(descriptor, &status) != 0 || !S_ISREG(status.st_mode) || status.st_size <= 0 ||
+        (uint64_t)status.st_size > YTNextMaximumLibraryBackupBytes) {
+        close(descriptor);
+        BackupError(error, @"The library file has an invalid type or size.");
+        return nil;
+    }
+    NSUInteger length = (NSUInteger)status.st_size;
+    NSFileHandle *file = [[NSFileHandle alloc] initWithFileDescriptor:descriptor closeOnDealloc:YES];
+    NSData *data = [file readDataUpToLength:length + 1 error:nil];
+    BOOL closed = [file closeAndReturnError:nil];
+    if (!closed || data.length != length) {
+        BackupError(error, @"The library file could not be read completely.");
+        return nil;
+    }
+    return data;
+}
+
 @implementation YTNextLibraryBackup
 
 - (instancetype)initWithBookmarks:(NSData *)bookmarks count:(NSUInteger)count organization:(NSDictionary *)organization
@@ -76,6 +105,11 @@ static NSData *VerifySection(id section) {
         return nil;
     }
     return encoded;
+}
+
++ (instancetype)inspectFileAtURL:(NSURL *)url error:(NSError **)error {
+    NSData *data = ReadLibraryFile(url, error);
+    return data != nil ? [self inspectData:data error:error] : nil;
 }
 
 + (instancetype)inspectData:(NSData *)data error:(NSError **)error {
@@ -119,25 +153,6 @@ BOOL YTNextLibraryRestorePending(YTNextBookmarkStore *store) {
     if (file == nil) return NO;
     struct stat status;
     return lstat(file.fileSystemRepresentation, &status) == 0 || errno != ENOENT;
-}
-
-static NSData *ReadRestoreJournal(NSURL *url, NSError **error) {
-    int descriptor = open(url.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
-    if (descriptor == -1) {
-        BackupError(error, @"The library restore journal could not be opened.");
-        return nil;
-    }
-    struct stat status;
-    if (fstat(descriptor, &status) != 0 || !S_ISREG(status.st_mode) || status.st_size <= 0 ||
-        (uint64_t)status.st_size > YTNextMaximumLibraryBackupBytes) {
-        close(descriptor);
-        BackupError(error, @"The library restore journal has an invalid type or size.");
-        return nil;
-    }
-    NSFileHandle *file = [[NSFileHandle alloc] initWithFileDescriptor:descriptor closeOnDealloc:YES];
-    NSData *data = [file readDataUpToLength:YTNextMaximumLibraryBackupBytes + 1 error:error];
-    BOOL closed = [file closeAndReturnError:error];
-    return closed && data.length == (NSUInteger)status.st_size ? data : nil;
 }
 
 static BOOL WriteRestoreJournal(NSURL *url, NSData *bookmarks, NSDictionary *organization, BOOL hadOrganization,
@@ -201,7 +216,7 @@ static BOOL RecoverLibrarySnapshot(YTNextBookmarkStore *store, NSUserDefaults *d
     NSError **error) {
     if (!YTNextLibraryRestorePending(store)) return YES;
     NSURL *journalURL = store.restoreJournalURL;
-    NSData *raw = ReadRestoreJournal(journalURL, error);
+    NSData *raw = ReadLibraryFile(journalURL, error);
     if (raw == nil) return NO;
     id snapshot = [NSPropertyListSerialization propertyListWithData:raw options:NSPropertyListImmutable
         format:NULL error:error];

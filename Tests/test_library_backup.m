@@ -2,6 +2,7 @@
 #import "../Tweak/Product/YTNextLibraryCatalog.h"
 #import <CommonCrypto/CommonDigest.h>
 #include <assert.h>
+#include <unistd.h>
 
 static NSString *SHA256(NSData *data) {
     unsigned char digest[CC_SHA256_DIGEST_LENGTH];
@@ -56,6 +57,20 @@ int main(void) {
         assert(backup.bookmarkCount == 1);
         assert([backup.bookmarkData isEqualToData:original]);
         assert([backup.organization isEqualToDictionary:organization]);
+
+        NSURL *archiveFile = [folder URLByAppendingPathComponent:@"library.json"];
+        assert([archive writeToURL:archiveFile options:NSDataWritingAtomic error:nil]);
+        assert([YTNextLibraryBackup inspectFileAtURL:archiveFile error:nil].bookmarkCount == 1);
+        assert([YTNextLibraryBackup inspectFileAtURL:folder error:nil] == nil);
+        NSURL *alias = [folder URLByAppendingPathComponent:@"alias.json"];
+        assert([files createSymbolicLinkAtURL:alias withDestinationURL:archiveFile error:nil]);
+        assert([YTNextLibraryBackup inspectFileAtURL:alias error:nil] == nil);
+        assert([YTNextLibraryBackup inspectFileAtURL:[NSURL URLWithString:@"https://example.invalid/library.json"] error:nil] == nil);
+        NSURL *large = [folder URLByAppendingPathComponent:@"large.json"];
+        assert([[NSData data] writeToURL:large atomically:YES]);
+        assert([YTNextLibraryBackup inspectFileAtURL:large error:nil] == nil);
+        assert(truncate(large.fileSystemRepresentation, (off_t)YTNextMaximumLibraryBackupBytes + 1) == 0);
+        assert([YTNextLibraryBackup inspectFileAtURL:large error:nil] == nil);
 
         NSMutableDictionary *edited = [NSJSONSerialization JSONObjectWithData:archive options:NSJSONReadingMutableContainers error:nil];
         edited[@"bookmarks"][@"sha256"] = [@"0" stringByPaddingToLength:64 withString:@"0" startingAtIndex:0];

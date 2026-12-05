@@ -15,6 +15,7 @@ FOUNDATION_EXPORT const NSUInteger YTNextMaximumLibraryBackupBytes;
 + (nullable NSData *)archiveBookmarks:(NSData *)bookmarks organization:(NSDictionary *)organization
     studyData:(nullable NSData *)studyData error:(NSError **)error;
 + (nullable instancetype)inspectData:(NSData *)data error:(NSError **)error;
++ (nullable instancetype)inspectFileAtURL:(NSURL *)url error:(NSError **)error;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 @interface YTNextLibraryRestorePreview : NSObject
