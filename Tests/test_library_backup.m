@@ -233,6 +233,13 @@ int main(void) {
         assert([interrupted writeToURL:combined.restoreJournalURL options:NSDataWritingAtomic error:nil]);
         assert([study recordsWithError:nil] == nil);
         assert(![study saveKind:@"insight" mediaID:@"ABCDEFGHIJK" title:@"Uncommitted" rows:unique error:nil]);
+        combined.failAfterWrite = YES;
+        assert(!YTNextRecoverLibraryRestoreWithStudy(combined, defaults, study, nil));
+        assert(YTNextLibraryRestorePending(combined));
+        assert([[NSData dataWithContentsOfURL:combined.restoreJournalURL] isEqual:interrupted]);
+        assert([study recordsWithError:nil] == nil);
+        assert(YTNextRecoverLibraryRestoreWithStudy(combined, defaults, study, nil));
+        assert(!YTNextLibraryRestorePending(combined));
         assert(YTNextRecoverLibraryRestoreWithStudy(combined, defaults, study, nil));
         assert([[study backupDataWithError:nil] isEqual:originalStudy]);
         assert([[combined backupDataWithError:nil] isEqual:snapshotData]);

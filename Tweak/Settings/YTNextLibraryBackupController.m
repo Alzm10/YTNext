@@ -10,6 +10,7 @@
 @property(nonatomic, strong, nullable) YTNextLibraryBackup *preview;
 @property(nonatomic, strong, nullable) NSURL *exportDirectory;
 @property(nonatomic) BOOL busy;
+@property(nonatomic) BOOL recoveryPending;
 @property(nonatomic, strong, nullable) NSProgress *restoreProgress;
 @end
 
@@ -27,24 +28,31 @@
     if (_exportDirectory != nil) [NSFileManager.defaultManager removeItemAtURL:_exportDirectory error:nil];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self updateBusy:self.busy];
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     (void)tableView;
-    return self.preview != nil ? 2 : 1;
+    return !self.recoveryPending && self.preview != nil ? 2 : 1;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    return section == 0 ? 3 : (self.preview.studyRecords != nil ? 4 : 3);
+    return section == 0 ? (self.recoveryPending ? 1 : 3) : (self.preview.studyRecords != nil ? 4 : 3);
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     (void)tableView;
+    if (self.recoveryPending) return YTKACELocalized(@"Library Recovery");
     return YTKACELocalized(section == 0 ? @"Apple Files" : @"Verified Backup");
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     (void)tableView;
     if (self.busy) return YTKACELocalized(@"Working…");
+    if (self.recoveryPending) return YTKACELocalized(@"Finish the interrupted restore before exporting or merging library data.");
     return section == 0 ? YTKACELocalized(@"Files you export can be read by anyone with access to the copy.")
         : YTKACELocalized(@"Restore all available sections or select one. Existing records win conflicts.");
 }
@@ -52,7 +60,9 @@
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"library-backup" forIndexPath:indexPath];
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
-    if (indexPath.section == 0) {
+    if (self.recoveryPending) {
+        content.text = YTKACELocalized(@"Retry Library Recovery");
+    } else if (indexPath.section == 0) {
         if (indexPath.row == 0) content.text = YTKACELocalized(@"Export Library Backup");
         else if (indexPath.row == 1) {
             content.text = YTKACELocalized(@"Export Library Backup with Saved Study");
@@ -84,6 +94,10 @@
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (self.busy) return;
+    if (self.recoveryPending) {
+        [self retryRecovery];
+        return;
+    }
     if (indexPath.section == 1) {
         [self restoreBookmarks:indexPath.row <= 1 organization:indexPath.row == 0 || indexPath.row == 2
             includeStudy:self.preview.studyRecords != nil && (indexPath.row == 0 || indexPath.row == 3)];
@@ -99,7 +113,30 @@
 
 - (void)updateBusy:(BOOL)busy {
     self.busy = busy;
+    self.recoveryPending = YTNextLibraryRestorePending(YTNextLocalBookmarkStore());
+    if (self.recoveryPending) self.preview = nil;
     [self.tableView reloadData];
+}
+
+- (void)retryRecovery {
+    YTNextBookmarkStore *store = YTNextLocalBookmarkStore();
+    if (store == nil) {
+        YTKACEShowNotice(YTKACELocalized(@"Library storage is unavailable."));
+        return;
+    }
+    [self updateBusy:YES];
+    __weak YTNextLibraryBackupController *weakSelf = self;
+    dispatch_async(self.worker, ^{
+        NSError *error = nil;
+        BOOL recovered = YTNextRecoverLibraryRestore(store, NSUserDefaults.standardUserDefaults, &error);
+        NSString *message = recovered ? @"Library recovery finished." :
+            (error.localizedDescription ?: @"Library recovery is still pending.");
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextLibraryBackupController *page = weakSelf;
+            [page updateBusy:NO];
+            if (page.viewIfLoaded.window != nil) YTKACEShowNotice(YTKACELocalized(message));
+        });
+    });
 }
 
 - (void)exportBackupWithStudy:(BOOL)includeStudy {
