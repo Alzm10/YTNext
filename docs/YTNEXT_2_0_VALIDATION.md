@@ -65,6 +65,7 @@ The exact RC1 source remains in the branch history. The owner reported successfu
 ### Saved study and backup import checks
 
 - Open a saved transcript and an insight from Personal Library in airplane mode. Confirm an insight displays the AI result separately from its caption quotes. Search captions, clear the query, and type rapidly to check stale results. Copy a quote using a long press and VoiceOver. Confirm the copied time is the cue time and the result text has no added time.
+- Test bulk organization on `311f9f0` or later. Filter the library, open **Organize Multiple Items**, and select a bookmark and an owned local file. Assign a collection, then check both items in the collection and their prior tags and favorites. Clear the collection with a blank name, cancel another edit, and verify both results after relaunch and a Library Backup round trip. Repeat selection with VoiceOver and large Dynamic Type.
 - With owned captions, choose a low OpenAI session request limit. Confirm the preview shows remaining requests before consent. Cancel the preview, then complete an authorized live request and check the count. Confirm the limit is process-local and approve each send separately.
 - Open standard and Saved Study backups from Apple Files. Check valid imports, interrupted provider reads, and invalid files. After preview, edit a local record and confirm restore asks for a fresh review. Keep the pre-upgrade backup and verify the existing SideStore identity during upgrade and RC1 rollback.
 

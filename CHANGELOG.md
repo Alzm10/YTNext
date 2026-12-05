@@ -21,6 +21,8 @@
 - Set an OpenAI request limit for the current app session and see the remaining count before approving a send.
 - Validate Files backups and recovery journals against the open local file before reading, with size limits and symbolic-link rejection.
 - Compare a phrase across two saved transcripts offline. View matching cue counts and each transcript's original quotes and timestamps.
+- Assign or clear a collection for multiple bookmarks and local media items in one update while preserving their tags and favorites.
+- Verify an approved rollback archive's checksum and compare its app and extension identities with the staged SideStore checkpoint before exporting.
 - Consolidated privacy controls and a source artifact check.
 
 ## Unreleased
