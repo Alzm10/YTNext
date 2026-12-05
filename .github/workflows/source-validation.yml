@@ -254,6 +254,7 @@ jobs:
             Tweak/Settings/YTNextControlCenter.m Tweak/Settings/YTNextViewingProfilesController.m \
             Tweak/Settings/YTNextAppearanceStudio.m Tweak/Product/YTNextAppearance.m Tweak/Settings/YTNextAudioStudio.m \
             Tweak/Settings/YTNextSubtitleStudio.m Tweak/Product/YTNextHomeFilters.m \
+            Tweak/Settings/YTNextHomeFilterController.m Tweak/Runtime/YTNextConfigurationFile.m \
             Tweak/Product/YTNextViewingProfileStore.m Tweak/Product/YTNextTranscriptProcessing.m \
             Tweak/Product/YTNextIntelligence.m Tweak/Product/YTNextOpenAIProvider.m Tweak/Settings/YTNextIntelligenceController.m \
             Tweak/Product/YTNextLibraryBackup.m Tweak/Product/YTNextLibraryCatalog.m \

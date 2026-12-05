@@ -344,6 +344,40 @@ BOOL YTNextValidateHomeFilters(NSDictionary *configuration, NSError **error) {
     return [[YTNextHomeFilterPolicy alloc] initWithConfiguration:configuration error:error] != nil;
 }
 
+const NSUInteger YTNextMaximumHomeRuleArchiveBytes = 128 * 1024;
+static NSString *const HomeRuleArchiveFormat = @"org.ytnext.home-rules.v1";
+
+static NSDictionary *HomeRuleFields(void) {
+    return @{@"channels": @[], @"allowedChannels": @[], @"phrases": @[], @"wholeWords": @NO,
+        @"minimumDuration": @0, @"maximumDuration": @0};
+}
+
+NSData *YTNextExportHomeRules(NSDictionary *configuration) {
+    if (!YTNextValidateHomeFilters(configuration, nil)) return nil;
+    NSMutableDictionary *rules = [HomeRuleFields() mutableCopy];
+    for (NSString *key in rules.allKeys) {
+        if (configuration[key] != nil) rules[key] = configuration[key];
+    }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"format": HomeRuleArchiveFormat, @"rules": rules}
+        options:NSJSONWritingSortedKeys error:nil];
+    return data.length > YTNextMaximumHomeRuleArchiveBytes ? nil : data;
+}
+
+NSDictionary *YTNextImportHomeRules(NSData *data, NSDictionary *configuration) {
+    if (data.length == 0 || data.length > YTNextMaximumHomeRuleArchiveBytes) return nil;
+    id root = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![root isKindOfClass:NSDictionary.class] || [root count] != 2 || ![HomeRuleArchiveFormat isEqual:root[@"format"]]) return nil;
+    id rules = root[@"rules"];
+    NSDictionary *fields = HomeRuleFields();
+    if (![rules isKindOfClass:NSDictionary.class] || [rules count] != fields.count) return nil;
+    for (NSString *key in fields) {
+        if (rules[key] == nil) return nil;
+    }
+    NSMutableDictionary *updated = [configuration mutableCopy];
+    [updated addEntriesFromDictionary:rules];
+    return YTNextValidateHomeFilters(updated, nil) ? [updated copy] : nil;
+}
+
 static NSUInteger lastCount;
 static NSTimeInterval revealUntil;
 static NSString *mutedTopic;

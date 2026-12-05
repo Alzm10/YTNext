@@ -1,4 +1,7 @@
 #import "YTNextHomeFilterController.h"
+#import "YTNextAppearanceStudio.h"
+#import "../Runtime/YTNextConfigurationFile.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "../Product/YTNextHomeFilters.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/Preferences.h"
@@ -14,8 +17,10 @@ static NSNumber *MinutesToSeconds(NSString *value) {
     return minutes <= 1440 ? @(minutes * 60) : nil;
 }
 
-@interface YTNextHomeFilterController : UITableViewController
+@interface YTNextHomeFilterController : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic, copy) NSDictionary *configuration;
+@property(nonatomic, strong) NSURL *ruleExportFolder;
+@property(nonatomic) BOOL importingRules;
 @end
 
 @implementation YTNextHomeFilterController
@@ -23,8 +28,17 @@ static NSNumber *MinutesToSeconds(NSString *value) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = YTKACELocalized(@"Home Filters");
-    self.tableView.rowHeight = UITableViewAutomaticDimension;
-    self.tableView.estimatedRowHeight = 50;
+    YTNextStyleStudioTable(self.tableView);
+    __weak YTNextHomeFilterController *weakSelf = self;
+    UIAction *export = [UIAction actionWithTitle:YTKACELocalized(@"Export Home Rules")
+        image:[UIImage systemImageNamed:@"square.and.arrow.up"] identifier:nil
+        handler:^(__unused UIAction *action) { [weakSelf exportRules]; }];
+    UIAction *import = [UIAction actionWithTitle:YTKACELocalized(@"Import Home Rules")
+        image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil
+        handler:^(__unused UIAction *action) { [weakSelf pickRuleFile]; }];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:[UIMenu menuWithChildren:@[export, import]]];
+    self.navigationItem.rightBarButtonItem.accessibilityLabel = YTKACELocalized(@"Home Rule Files");
     self.configuration = YTNextHomeFilterConfiguration();
     if (!YTNextValidateHomeFilters(self.configuration, nil)) self.configuration = @{};
 }
@@ -344,6 +358,92 @@ static NSNumber *MinutesToSeconds(NSString *value) {
             YTKACEShowNotice(YTKACELocalized(result));
         }]];
     [self presentViewController:preview animated:YES completion:nil];
+}
+
+- (void)dealloc {
+    if (_ruleExportFolder != nil) [NSFileManager.defaultManager removeItemAtURL:_ruleExportFolder error:nil];
+}
+
+- (void)exportRules {
+    if (self.importingRules || self.ruleExportFolder != nil) return;
+    NSData *data = YTNextExportHomeRules(self.configuration);
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSURL *folder = [files.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
+    NSURL *file = [folder URLByAppendingPathComponent:@"YTNext-Home-Rules.json"];
+    if (data == nil || ![files createDirectoryAtURL:folder withIntermediateDirectories:NO attributes:nil error:nil] ||
+        ![data writeToURL:file options:NSDataWritingAtomic | NSDataWritingFileProtectionComplete error:nil]) {
+        [files removeItemAtURL:folder error:nil];
+        YTKACEShowNotice(YTKACELocalized(@"Home rules could not be exported."));
+        return;
+    }
+    self.ruleExportFolder = folder;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForExportingURLs:@[file] asCopy:YES];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)pickRuleFile {
+    if (self.importingRules || self.ruleExportFolder != nil) return;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+        initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)picker {
+    (void)picker;
+    if (self.ruleExportFolder != nil) [NSFileManager.defaultManager removeItemAtURL:self.ruleExportFolder error:nil];
+    self.ruleExportFolder = nil;
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)picker didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    if (self.ruleExportFolder != nil) {
+        [self documentPickerWasCancelled:picker];
+        return;
+    }
+    NSURL *url = urls.firstObject;
+    if (self.importingRules || !url.isFileURL) return;
+    self.importingRules = YES;
+    __weak YTNextHomeFilterController *weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *data = YTNextReadConfigurationFile(url, YTNextMaximumHomeRuleArchiveBytes);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextHomeFilterController *page = weakSelf;
+            page.importingRules = NO;
+            if (page.viewIfLoaded.window == nil) return;
+            NSDictionary *saved = YTNextHomeFilterConfiguration();
+            NSDictionary *updated = YTNextImportHomeRules(data, saved);
+            if (updated == nil) {
+                YTKACEShowNotice(YTKACELocalized(@"Home rule file is invalid or unsupported."));
+                return;
+            }
+            if ([saved isEqual:updated]) {
+                YTKACEShowNotice(YTKACELocalized(@"Those Home rules are already saved."));
+                return;
+            }
+            [page confirmImportOfRules:updated replacing:saved];
+        });
+    });
+}
+
+- (void)confirmImportOfRules:(NSDictionary *)updated replacing:(NSDictionary *)saved {
+    NSString *message = [NSString localizedStringWithFormat:YTKACELocalized(
+        @"Replace your global Home rules with %lu blocked channels, %lu channel exceptions and %lu title phrases. Filter activation stays as set."),
+        (unsigned long)[updated[@"channels"] count], (unsigned long)[updated[@"allowedChannels"] count],
+        (unsigned long)[updated[@"phrases"] count]];
+    UIAlertController *confirmation = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Replace Home Rules?")
+        message:message preferredStyle:UIAlertControllerStyleAlert];
+    __weak YTNextHomeFilterController *weakSelf = self;
+    [confirmation addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Replace")
+        style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *action) {
+            if (![YTNextHomeFilterConfiguration() isEqual:saved]) {
+                YTKACEShowNotice(YTKACELocalized(@"Home rules changed. Import the file again to review the replacement."));
+                return;
+            }
+            [weakSelf save:updated];
+        }]];
+    [confirmation addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:confirmation animated:YES completion:nil];
 }
 
 - (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)path {

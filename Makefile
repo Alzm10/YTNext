@@ -37,6 +37,7 @@ YTKACE_FILES = \
 	Tweak/Settings/YTNextBookmarkManager.m \
 	Tweak/Runtime/Hooking.mm \
 	Tweak/Runtime/ModuleRegistry.m \
+	Tweak/Runtime/YTNextConfigurationFile.m \
 	Tweak/Runtime/Availability.mm \
 	Tweak/Runtime/StartupRecovery.mm \
 	Tweak/Runtime/Preferences.mm \

@@ -5,9 +5,7 @@
 #import "../Runtime/Preferences.h"
 #import "../UI/Notice.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#import "../Runtime/YTNextConfigurationFile.h"
 
 static NSDictionary<NSString *, NSString *> *CurrentAppearance(void) {
     return YTNextValidateAppearance(YTKACEPreferenceObject(YTNextAppearancePreferenceKey)) ?: YTNextDefaultAppearance();
@@ -73,23 +71,6 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *ThemePresets(void) {
         @{@"mode": @"light", @"accent": @"teal", @"density": @"comfortable", @"navigation": @"large"},
         @{@"mode": @"oled", @"accent": @"indigo", @"density": @"compact", @"navigation": @"inline"}
     ];
-}
-
-static NSData *ReadTheme(NSURL *url) {
-    const char *path = url.isFileURL ? url.fileSystemRepresentation : NULL;
-    if (path == NULL) return nil;
-    int descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
-    if (descriptor < 0) return nil;
-    struct stat state;
-    if (fstat(descriptor, &state) != 0 || !S_ISREG(state.st_mode) || state.st_size <= 0 ||
-        (uint64_t)state.st_size > YTNextMaximumThemeBytes) {
-        close(descriptor);
-        return nil;
-    }
-    NSUInteger length = (NSUInteger)state.st_size;
-    NSFileHandle *file = [[NSFileHandle alloc] initWithFileDescriptor:descriptor closeOnDealloc:YES];
-    NSData *data = [file readDataUpToLength:length + 1 error:nil];
-    return [file closeAndReturnError:nil] && data.length == length ? data : nil;
 }
 
 @interface YTNextAppearanceStudio : UITableViewController <UIDocumentPickerDelegate>
@@ -250,13 +231,7 @@ static NSData *ReadTheme(NSURL *url) {
     self.importing = YES;
     __weak YTNextAppearanceStudio *weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        BOOL scoped = [url startAccessingSecurityScopedResource];
-        __block NSDictionary *theme = nil;
-        NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
-        [coordinator coordinateReadingItemAtURL:url options:0 error:nil byAccessor:^(NSURL *copy) {
-            theme = YTNextImportAppearance(ReadTheme(copy));
-        }];
-        if (scoped) [url stopAccessingSecurityScopedResource];
+        NSDictionary *theme = YTNextImportAppearance(YTNextReadConfigurationFile(url, YTNextMaximumThemeBytes));
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextAppearanceStudio *page = weakSelf;
             page.importing = NO;

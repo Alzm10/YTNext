@@ -45,8 +45,42 @@ static YTIVideoRenderer *Video(NSString *title, NSString *channel) {
     return card;
 }
 
+static void CheckHomeRuleArchives(void) {
+    NSDictionary *rules = @{@"channels": @[@"UCabcdefghijklmnopqrstuv"], @"phrases": @[@"café"],
+        @"wholeWords": @YES, @"minimumDuration": @60, @"maximumDuration": @300, @"enabled": @YES, @"useProfileRules": @NO};
+    NSData *file = YTNextExportHomeRules(rules);
+    assert(file != nil);
+    NSDictionary *previous = @{@"enabled": @NO, @"useProfileRules": @YES, @"phrases": @[@"old rule"],
+        @"extra": @"locally retained"};
+    NSDictionary *merged = YTNextImportHomeRules(file, previous);
+    assert([merged[@"channels"] isEqual:rules[@"channels"]]);
+    assert([merged[@"phrases"] isEqual:rules[@"phrases"]]);
+    assert([merged[@"minimumDuration"] isEqual:@60] && [merged[@"maximumDuration"] isEqual:@300]);
+    assert([merged[@"wholeWords"] boolValue]);
+    assert(![merged[@"enabled"] boolValue] && [merged[@"useProfileRules"] boolValue]);
+    assert([merged[@"extra"] isEqual:@"locally retained"]);
+    assert([previous[@"phrases"] isEqual:(@[@"old rule"])]);
+    assert(YTNextImportHomeRules([NSMutableData dataWithLength:YTNextMaximumHomeRuleArchiveBytes + 1], previous) == nil);
+    assert(YTNextImportHomeRules(nil, previous) == nil);
+
+    NSMutableDictionary *archive = [NSJSONSerialization JSONObjectWithData:file
+        options:NSJSONReadingMutableContainers error:nil];
+    archive[@"rules"][@"minimumDuration"] = @601;
+    NSData *invalidRange = [NSJSONSerialization dataWithJSONObject:archive options:0 error:nil];
+    assert(YTNextImportHomeRules(invalidRange, previous) == nil);
+    archive[@"rules"][@"minimumDuration"] = @60;
+    archive[@"rules"][@"enabled"] = @YES;
+    NSData *unexpected = [NSJSONSerialization dataWithJSONObject:archive options:0 error:nil];
+    assert(YTNextImportHomeRules(unexpected, previous) == nil);
+    [archive[@"rules"] removeObjectForKey:@"enabled"];
+    archive[@"format"] = @"org.ytnext.home-rules.v2";
+    NSData *unsupported = [NSJSONSerialization dataWithJSONObject:archive options:0 error:nil];
+    assert(YTNextImportHomeRules(unsupported, previous) == nil);
+}
+
 int main(void) {
     @autoreleasepool {
+        CheckHomeRuleArchives();
         NSString *blocked = @"UCabcdefghijklmnopqrstuv";
         assert([YTNextChannelIdentifier(@"https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv?x=1") isEqual:blocked]);
         assert(YTNextChannelIdentifier(@"https://www.youtube.com.evil.example/channel/UCabcdefghijklmnopqrstuv") == nil);
