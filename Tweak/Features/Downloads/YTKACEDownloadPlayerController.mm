@@ -4,6 +4,7 @@
 #import "../../Product/YTNextLocalGestureSettings.h"
 #import "../../Product/YTNextLocalSubtitleStyle.h"
 #import "../../Product/YTNextViewingProfileStore.h"
+#import "../../Product/YTNextViewingHistory.h"
 #import "../../Settings/YTNextSubtitleStudio.h"
 #import "../../Runtime/Localization.h"
 #import "../../Runtime/Preferences.h"
@@ -194,6 +195,7 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, strong, nullable) NSNumber *localAutoplayOverride;
 @property(nonatomic, strong, nullable) NSNumber *localRepeatOverride;
 @property(nonatomic, strong, nullable) NSTimer *profileSessionTimer;
+@property(nonatomic, weak, nullable) AVPlayerItem *observedHistoryItem;
 @end
 
 @implementation YTKACEDownloadPlaybackSession
@@ -1181,6 +1183,21 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     }
 }
 
+- (void)recordCurrentViewingHistory {
+    if (![NSUserDefaults.standardUserDefaults boolForKey:YTNextViewingHistoryEnabledKey] ||
+        self.player.timeControlStatus != AVPlayerTimeControlStatusPlaying || !self.currentURL.isFileURL) return;
+    AVPlayerItem *item = self.player.currentItem;
+    if (item == nil || item == self.observedHistoryItem) return;
+    self.observedHistoryItem = item;
+    NSURL *url = self.currentURL;
+    NSDate *playedAt = NSDate.date;
+    NSURL *root = [YTKACEApplicationSupportDirectory() URLByAppendingPathComponent:@"Downloads" isDirectory:YES];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSString *identifier = YTNextHistoryMediaIdentifier(url, root);
+        if (identifier != nil) [YTNextLocalViewingHistory() recordLocalItem:identifier atDate:playedAt];
+    });
+}
+
 - (void)beginTrackingPosition {
     if (self.sponsorObserver == nil) {
         __weak YTKACEDownloadPlaybackSession *weakSelf = self;
@@ -1200,7 +1217,10 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
                                      queue:dispatch_get_main_queue()
                                 usingBlock:^(__unused CMTime time) {
         YTKACEDownloadPlaybackSession *strongSelf = weakSelf;
-        if (strongSelf.player.rate != 0.0f) [strongSelf rememberPosition];
+        if (strongSelf.player.rate != 0.0f) {
+            [strongSelf rememberPosition];
+            [strongSelf recordCurrentViewingHistory];
+        }
     }];
 }
 

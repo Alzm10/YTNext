@@ -31,3 +31,7 @@ OpenAI receives the approved caption excerpt and task at its Responses endpoint.
 The separate Study Library stores explicitly saved caption tracks and AI insights with their source cues in a protected local file. Offline search keeps the source captions and timestamps distinct from generated text. Privacy Center can delete all Saved Study records after confirmation. Separately saved bookmark notes and previously exported copies remain available. Library Backup can optionally include saved captions and insights, and offers password protection for both archive variants. The passphrase is entered for export or import and is kept out of preferences, diagnostics and archives. Theme files contain appearance choices. Home rule files can contain private channel identifiers and phrases.
 
 YTNext does not change the host application's own history, storage or data controls through these features.
+
+## Local viewing history
+
+Viewing History starts disabled and requires confirmation in Privacy Center. It records the latest play date for a file in an eligible local library folder after the player reports active playback. Stored keys use library-relative filenames. The history excludes host browsing, account information and other app activity. Keeping history for 7, 30, 90 or 365 days prunes older entries at the next history read or write. Users can stop recording, clear retained entries or export a separate document to Files. The protected iOS history directory is excluded from device backup. The current Library Backup and settings ZIP omit history and consent.

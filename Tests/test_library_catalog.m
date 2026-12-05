@@ -78,6 +78,24 @@ int main(void) {
         assert(YTNextSearchLibraryCatalog(catalog, cleared, @"", YTNextLibraryUnfiled, nil, nil).count == 2);
         assert([cleared[ID][@"favorite"] boolValue] && [cleared[ID][@"tags"] isEqual:metadata[ID][@"tags"]]);
 
+        NSString *studyID = YTNextStudyCatalogIdentifier(NSUUID.UUID.UUIDString.lowercaseString);
+        assert(studyID != nil && [studyID hasPrefix:@"study:"]);
+        assert(YTNextStudyCatalogIdentifier(@"invalid") == nil);
+        assert(YTNextSetLibraryMetadata(defaults, studyID, YES, @"Field Notes", @[@"Study"]));
+        assert(YTNextSetLibraryCollection(defaults, [selection setByAddingObject:studyID], @"Grouped"));
+        NSDictionary *studyMetadata = YTNextLibraryMetadataEntries(defaults);
+        assert([studyMetadata[studyID][@"collection"] isEqual:@"Grouped"] && [studyMetadata[studyID][@"favorite"] boolValue]);
+        assert(YTNextClearStudyOrganization(defaults));
+        assert(YTNextLibraryMetadataEntries(defaults)[studyID] == nil && YTNextLibraryMetadataEntries(defaults)[ID] != nil);
+        assert(YTNextSaveLibrarySmartCollection(defaults, @" Café favorites ", @" Café ", YTNextLibraryFavorites, @"Grouped"));
+        assert(!YTNextSaveLibrarySmartCollection(defaults, @"CAFE\u0301 FAVORITES", @"", YTNextLibraryAll, @""));
+        assert(!YTNextSaveLibrarySmartCollection(defaults, @"Invalid Scope", @"", (YTNextLibraryScope)999, @""));
+        NSDictionary *smart = YTNextLibrarySmartCollections(defaults).firstObject;
+        assert([smart[@"name"] isEqual:@"Café favorites"] && [smart[@"query"] isEqual:@"Café"]);
+        assert([smart[@"scope"] integerValue] == YTNextLibraryFavorites);
+        assert(YTNextRemoveLibrarySmartCollection(defaults, @"Café Favorites"));
+        assert(YTNextLibrarySmartCollections(defaults).count == 0);
+
         NSDictionary *future = @{@"schema": @2, @"items": @{}};
         [defaults setObject:future forKey:YTNextLibraryMetadataKey];
         assert(!YTNextSetLibraryMetadata(defaults, ID, NO, @"", @[]));

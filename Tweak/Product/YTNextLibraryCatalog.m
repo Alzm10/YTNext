@@ -105,11 +105,20 @@ static NSDictionary *CatalogMetadata(BOOL favorite, NSString *collection, NSArra
     return @{@"favorite": @(favorite), @"collection": group, @"tags": [validTags copy]};
 }
 
+NSString *YTNextStudyCatalogIdentifier(id identifier) {
+    if (![identifier isKindOfClass:NSString.class] || [identifier length] != 36) return nil;
+    NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:identifier];
+    return uuid == nil ? nil : [@"study:" stringByAppendingString:uuid.UUIDString];
+}
+
 static BOOL CatalogIdentifierIsValid(id identifier) {
     if (![identifier isKindOfClass:NSString.class] || [identifier length] > 512 ||
         [identifier rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
     if ([identifier hasPrefix:@"bookmark:"]) {
         return [[NSUUID alloc] initWithUUIDString:[identifier substringFromIndex:9]] != nil;
+    }
+    if ([identifier hasPrefix:@"study:"]) {
+        return [identifier isEqual:YTNextStudyCatalogIdentifier([identifier substringFromIndex:6])];
     }
     if (![identifier hasPrefix:@"media:"]) return NO;
     NSArray *parts = [[identifier substringFromIndex:6] componentsSeparatedByString:@"/"];
@@ -208,6 +217,95 @@ NSNumber *YTNextMergeLibraryOrganization(NSUserDefaults *defaults, NSDictionary 
         NSUInteger added = updated.count - old.count;
         if (added != 0) [defaults setObject:@{@"schema": @1, @"items": updated} forKey:YTNextLibraryMetadataKey];
         return @(added);
+    }
+}
+
+static NSString *const SmartCollectionsKey = @"YTKACE.Preference.Library.SmartCollections";
+
+static NSDictionary *ValidateSmartCollection(id record) {
+    if (![record isKindOfClass:NSDictionary.class] || [record count] != 4) return nil;
+    NSString *name = CatalogLabel(record[@"name"]);
+    NSString *collection = CatalogLabel(record[@"collection"]);
+    id rawQuery = record[@"query"];
+    id rawScope = record[@"scope"];
+    if (name.length == 0 || collection == nil || ![rawQuery isKindOfClass:NSString.class] ||
+        [rawQuery length] > 256 || ![rawScope isKindOfClass:NSNumber.class] ||
+        CFGetTypeID((__bridge CFTypeRef)rawScope) == CFBooleanGetTypeID()) return nil;
+    double scope = [rawScope doubleValue];
+    if (!isfinite(scope) || floor(scope) != scope || scope < YTNextLibraryAll ||
+        scope > YTNextLibraryRecentlyViewed) return nil;
+    NSString *query = [rawQuery stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if ([query rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return nil;
+    return @{@"name": name, @"scope": @((NSInteger)scope), @"collection": collection, @"query": query};
+}
+
+NSArray<NSDictionary *> *YTNextLibrarySmartCollections(NSUserDefaults *defaults) {
+    id raw = [defaults objectForKey:SmartCollectionsKey];
+    if (raw == nil) return @[];
+    if (![raw isKindOfClass:NSDictionary.class] || [raw count] != 2 ||
+        ![raw[@"format"] isEqual:@"org.ytnext.smart-collections.v1"]) return nil;
+    NSArray *items = raw[@"collections"];
+    if (![items isKindOfClass:NSArray.class] || items.count > 20) return nil;
+    NSMutableArray *result = [NSMutableArray arrayWithCapacity:items.count];
+    NSMutableSet *names = [NSMutableSet setWithCapacity:items.count];
+    for (id item in items) {
+        NSDictionary *record = ValidateSmartCollection(item);
+        if (record == nil) return nil;
+        NSString *name = [record[@"name"] precomposedStringWithCanonicalMapping].lowercaseString;
+        if ([names containsObject:name]) return nil;
+        [names addObject:name];
+        [result addObject:record];
+    }
+    return [result copy];
+}
+
+static NSUInteger IndexOfSmartCollection(NSArray<NSDictionary *> *collections, NSString *name) {
+    NSString *normalized = name.precomposedStringWithCanonicalMapping.lowercaseString;
+    return [collections indexOfObjectPassingTest:^BOOL(NSDictionary *item, __unused NSUInteger index, __unused BOOL *stop) {
+        return [[item[@"name"] precomposedStringWithCanonicalMapping].lowercaseString isEqual:normalized];
+    }];
+}
+
+static void SaveSmartCollections(NSUserDefaults *defaults, NSArray *collections) {
+    [defaults setObject:@{@"format": @"org.ytnext.smart-collections.v1", @"collections": collections}
+                 forKey:SmartCollectionsKey];
+}
+
+BOOL YTNextSaveLibrarySmartCollection(NSUserDefaults *defaults, NSString *name, NSString *query,
+    YTNextLibraryScope scope, NSString *collection) {
+    NSDictionary *record = ValidateSmartCollection(@{@"name": name, @"query": query, @"scope": @(scope),
+        @"collection": collection});
+    if (record == nil) return NO;
+    @synchronized (YTNextLibraryEntry.class) {
+        NSArray *old = YTNextLibrarySmartCollections(defaults);
+        if (old == nil || old.count >= 20 || IndexOfSmartCollection(old, record[@"name"]) != NSNotFound) return NO;
+        SaveSmartCollections(defaults, [old arrayByAddingObject:record]);
+        return YES;
+    }
+}
+
+BOOL YTNextRemoveLibrarySmartCollection(NSUserDefaults *defaults, NSString *name) {
+    @synchronized (YTNextLibraryEntry.class) {
+        NSArray *old = YTNextLibrarySmartCollections(defaults);
+        if (old == nil) return NO;
+        NSUInteger index = IndexOfSmartCollection(old, name);
+        if (index == NSNotFound) return NO;
+        NSMutableArray *updated = [old mutableCopy];
+        [updated removeObjectAtIndex:index];
+        SaveSmartCollections(defaults, updated);
+        return YES;
+    }
+}
+
+BOOL YTNextClearStudyOrganization(NSUserDefaults *defaults) {
+    @synchronized (YTNextLibraryEntry.class) {
+        NSDictionary *old = YTNextLibraryMetadataEntries(defaults);
+        if (old == nil) return NO;
+        NSMutableDictionary *updated = [old mutableCopy];
+        for (NSString *identifier in old) {
+            if ([identifier hasPrefix:@"study:"]) [updated removeObjectForKey:identifier];
+        }
+        return WriteMetadataEntries(defaults, old, updated);
     }
 }
 

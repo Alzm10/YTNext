@@ -169,6 +169,11 @@ jobs:
             "$fixture_dir/YTNextLocalSubtitleStyle.o" -o "$fixture_dir/test-profiles"
           "$fixture_dir/test-profiles"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
+            -framework Foundation -framework CoreFoundation Tests/test_viewing_history.m \
+            Tweak/Product/YTNextViewingHistory.m Tweak/Runtime/YTNextConfigurationFile.m \
+            -o "$fixture_dir/test-history"
+          "$fixture_dir/test-history"
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_bookmark_store.m \
             Tweak/Product/YTNextBookmarkStore.m -o "$fixture_dir/test-bookmarks"
           "$fixture_dir/test-bookmarks"
@@ -262,6 +267,7 @@ jobs:
             Tweak/Settings/YTNextControlCenter.m Tweak/Settings/YTNextViewingProfilesController.m \
             Tweak/Settings/YTNextAppearanceStudio.m Tweak/Product/YTNextAppearance.m Tweak/Settings/YTNextAudioStudio.m \
             Tweak/Settings/YTNextSubtitleStudio.m Tweak/Product/YTNextHomeFilters.m \
+            Tweak/Product/YTNextViewingHistory.m Tweak/Settings/YTNextViewingHistoryController.m \
             Tweak/Settings/YTNextHomeFilterController.m Tweak/Runtime/YTNextConfigurationFile.m \
             Tweak/Product/YTNextViewingProfileStore.m Tweak/Product/YTNextTranscriptProcessing.m \
             Tweak/Product/YTNextIntelligence.m Tweak/Product/YTNextOpenAIProvider.m Tweak/Settings/YTNextIntelligenceController.m \

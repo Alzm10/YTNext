@@ -265,6 +265,24 @@ int main(void) {
         assert([counts[@"study"] isEqual:@0] && [counts[@"duplicateStudy"] isEqual:@2]);
         assert([counts[@"bookmarks"] isEqual:@1] && [counts[@"organization"] isEqual:@1]);
 
+        NSString *donorTranscriptKey = YTNextStudyCatalogIdentifier([donor recordsWithError:nil].lastObject[@"id"]);
+        NSString *localTranscriptKey = YTNextStudyCatalogIdentifier(localStudyID);
+        NSDictionary *labels = @{@"favorite": @YES, @"collection": @"Saved Research", @"tags": @[@"Owned"]};
+        assert(![donorTranscriptKey isEqual:localTranscriptKey]);
+        NSData *archiveWithLabels = [YTNextLibraryBackup archiveBookmarks:studyBackup.bookmarkData
+            organization:@{donorTranscriptKey: labels} studyData:[donor backupDataWithError:nil] error:nil];
+        YTNextLibraryBackup *withLabels = [YTNextLibraryBackup inspectData:archiveWithLabels error:nil];
+        assert([withLabels.organization[donorTranscriptKey] isEqual:labels]);
+        NSData *archiveWithoutStudy = [YTNextLibraryBackup archiveBookmarks:studyBackup.bookmarkData
+            organization:@{donorTranscriptKey: labels} error:nil];
+        assert([YTNextLibraryBackup inspectData:archiveWithoutStudy error:nil].organization.count == 0);
+        counts = YTNextRestoreLibrarySectionsWithStudy(withLabels, combined, defaults, NO, YES, nil, nil, nil);
+        assert([counts[@"organization"] isEqual:@0] && [counts[@"omitted"] isEqual:@1]);
+        counts = YTNextRestoreLibrarySectionsWithStudy(withLabels, combined, defaults, NO, YES, study, nil, nil);
+        assert([counts[@"organization"] isEqual:@1]);
+        assert([YTNextLibraryMetadataEntries(defaults)[localTranscriptKey] isEqual:labels]);
+        assert(YTNextLibraryMetadataEntries(defaults)[donorTranscriptKey] == nil);
+
         NSMutableDictionary *interruptedStudyJournal = [journal mutableCopy];
         interruptedStudyJournal[@"schema"] = @2;
         interruptedStudyJournal[@"study"] = originalStudy;

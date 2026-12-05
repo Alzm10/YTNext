@@ -72,6 +72,19 @@ NSData *YTNextReadLibraryBackupDocument(NSURL *url, NSError **error) {
     return ReadLibraryFile(url, YTNextMaximumLibraryBackupBytes + YTNextSealedBackupOverhead, error);
 }
 
+static NSDictionary<NSString *, NSDictionary *> *StudyRecordsByCatalogKey(NSArray<NSDictionary *> *records) {
+    NSMutableDictionary *indexed = [NSMutableDictionary dictionaryWithCapacity:records.count];
+    for (NSDictionary *record in records) {
+        NSString *key = YTNextStudyCatalogIdentifier(record[@"id"]);
+        if (key != nil) indexed[key] = record;
+    }
+    return [indexed copy];
+}
+
+static NSArray *StudyOrganizationIdentity(NSDictionary *record) {
+    return @[record[@"mediaID"], record[@"kind"], record[@"rows"]];
+}
+
 @implementation YTNextLibraryBackup
 
 - (instancetype)initWithBookmarks:(NSData *)bookmarks count:(NSUInteger)count organization:(NSDictionary *)organization
@@ -92,16 +105,26 @@ NSData *YTNextReadLibraryBackupDocument(NSURL *url, NSError **error) {
 
 + (NSData *)archiveBookmarks:(NSData *)bookmarks organization:(NSDictionary *)organization studyData:(NSData *)studyData
     error:(NSError **)error {
-    if (YTNextBookmarkBackupCount(bookmarks, error) == nil ||
-        (studyData != nil && YTNextDecodeStudyBackup(studyData, error) == nil)) return nil;
+    if (YTNextBookmarkBackupCount(bookmarks, error) == nil) return nil;
+    NSArray *studyRecords = studyData == nil ? nil : YTNextDecodeStudyBackup(studyData, error);
+    if (studyData != nil && studyRecords == nil) return nil;
     NSDictionary *valid = YTNextValidateLibraryOrganization(organization);
     if (valid == nil) {
         BackupError(error, @"Library organization data is invalid.");
         return nil;
     }
-    NSData *labels = [NSJSONSerialization dataWithJSONObject:valid options:NSJSONWritingSortedKeys error:error];
+    NSDictionary *studyIndex = StudyRecordsByCatalogKey(studyRecords ?: @[]);
+    NSMutableDictionary *included = [valid mutableCopy];
+    BOOL hasStudyOrganization = NO;
+    for (NSString *key in valid) {
+        if (![key hasPrefix:@"study:"]) continue;
+        if (studyIndex[key] == nil) [included removeObjectForKey:key];
+        else hasStudyOrganization = YES;
+    }
+    NSData *labels = [NSJSONSerialization dataWithJSONObject:included options:NSJSONWritingSortedKeys error:error];
     if (labels == nil) return nil;
-    NSMutableDictionary *archive = [@{@"format": LibraryBackupFormat, @"version": studyData != nil ? @2 : @1,
+    NSNumber *version = hasStudyOrganization ? @3 : (studyData != nil ? @2 : @1);
+    NSMutableDictionary *archive = [@{@"format": LibraryBackupFormat, @"version": version,
         @"bookmarks": BackupSection(bookmarks), @"organization": BackupSection(labels)} mutableCopy];
     if (studyData != nil) archive[@"study"] = BackupSection(studyData);
     NSData *encoded = [NSJSONSerialization dataWithJSONObject:archive options:NSJSONWritingSortedKeys error:error];
@@ -125,7 +148,8 @@ NSData *YTNextReadLibraryBackupDocument(NSURL *url, NSError **error) {
     id root = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
     if (root == nil) return nil;
     id version = [root isKindOfClass:NSDictionary.class] ? root[@"version"] : nil;
-    BOOL hasStudy = [version isEqual:@2];
+    BOOL hasStudyOrganization = [version isEqual:@3];
+    BOOL hasStudy = [version isEqual:@2] || hasStudyOrganization;
     if ((!hasStudy && ![version isEqual:@1]) || CFGetTypeID((__bridge CFTypeRef)version) == CFBooleanGetTypeID() ||
         [root count] != (hasStudy ? 5 : 4) || ![root[@"format"] isEqual:LibraryBackupFormat]) {
         BackupError(error, @"Library backup format or version is unsupported.");
@@ -148,6 +172,13 @@ NSData *YTNextReadLibraryBackupDocument(NSURL *url, NSError **error) {
     }
     NSArray<NSDictionary *> *records = hasStudy ? YTNextDecodeStudyBackup(studyData, error) : nil;
     if (hasStudy && records == nil) return nil;
+    NSDictionary *studyIndex = StudyRecordsByCatalogKey(records ?: @[]);
+    for (NSString *key in valid) {
+        if ([key hasPrefix:@"study:"] && (!hasStudyOrganization || studyIndex[key] == nil)) {
+            BackupError(error, @"Library backup includes organization for missing Saved Study records.");
+            return nil;
+        }
+    }
     return [[self alloc] initWithBookmarks:bookmarks count:count.unsignedIntegerValue organization:valid studyRecords:records];
 }
 
@@ -318,6 +349,28 @@ static NSDictionary<NSString *, NSNumber *> *MergeLibrarySections(YTNextLibraryB
                     for (YTNextBookmark *bookmark in local) [bookmarkIDs addObject:bookmark.identifier.UUIDString];
                     [bookmarkIDs addObjectsFromArray:plan.destinationIdentifiers.allValues];
                 }
+                NSUInteger importedStudy = 0;
+                NSData *originalStudy = nil;
+                NSData *mergedStudy = nil;
+                NSMutableDictionary<NSArray *, NSString *> *studyDestinations = [NSMutableDictionary dictionary];
+                NSDictionary *incomingStudy = StudyRecordsByCatalogKey(backup.studyRecords ?: @[]);
+                if (study != nil) {
+                    originalStudy = [study backupDataWithError:error];
+                    NSArray *localStudy = originalStudy != nil ? YTNextDecodeStudyBackup(originalStudy, error) : nil;
+                    if (localStudy == nil) return nil;
+                    mergedStudy = YTNextMergeStudyBackup(localStudy, backup.studyRecords, &importedStudy, error);
+                    NSArray *mergedRecords = mergedStudy == nil ? nil : YTNextDecodeStudyBackup(mergedStudy, error);
+                    if (mergedRecords == nil) return nil;
+                    if (organization) {
+                        for (NSDictionary *record in mergedRecords) {
+                            if (progress.isCancelled) return nil;
+                            NSString *key = YTNextStudyCatalogIdentifier(record[@"id"]);
+                            if (key != nil && studyDestinations[StudyOrganizationIdentity(record)] == nil) {
+                                studyDestinations[StudyOrganizationIdentity(record)] = key;
+                            }
+                        }
+                    }
+                }
                 NSUInteger omitted = 0;
                 if (organization) {
                     for (NSString *key in [backup.organization.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
@@ -331,6 +384,13 @@ static NSDictionary<NSString *, NSNumber *> *MergeLibrarySections(YTNextLibraryB
                                 continue;
                             }
                             target = [@"bookmark:" stringByAppendingString:destination];
+                        } else if ([key hasPrefix:@"study:"]) {
+                            NSDictionary *record = incomingStudy[key];
+                            target = record == nil ? nil : studyDestinations[StudyOrganizationIdentity(record)];
+                            if (target == nil) {
+                                omitted++;
+                                continue;
+                            }
                         }
                         if (merged[target] == nil) merged[target] = backup.organization[key];
                         else omitted++;
@@ -344,16 +404,6 @@ static NSDictionary<NSString *, NSNumber *> *MergeLibrarySections(YTNextLibraryB
                 NSUInteger additions = validOrganization.count - originalOrganization.count;
                 NSUInteger imported = bookmarks ? plan.counts[@"imported"].unsignedIntegerValue : 0;
                 if (progress.isCancelled) return nil;
-                NSUInteger importedStudy = 0;
-                NSData *originalStudy = nil;
-                NSData *mergedStudy = nil;
-                if (study != nil) {
-                    originalStudy = [study backupDataWithError:error];
-                    NSArray *localStudy = originalStudy != nil ? YTNextDecodeStudyBackup(originalStudy, error) : nil;
-                    if (localStudy == nil) return nil;
-                    mergedStudy = YTNextMergeStudyBackup(localStudy, backup.studyRecords, &importedStudy, error);
-                    if (mergedStudy == nil) return nil;
-                }
                 NSDictionary *counts = @{@"bookmarks": @(imported), @"organization": @(additions),
                     @"omitted": @(omitted), @"duplicateBookmarks": bookmarks ? plan.counts[@"skipped"] : @0,
                     @"study": @(importedStudy), @"duplicateStudy": @(study != nil ? backup.studyRecords.count - importedStudy : 0)};

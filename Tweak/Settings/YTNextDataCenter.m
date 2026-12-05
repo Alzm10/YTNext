@@ -1,7 +1,9 @@
 #import "YTNextDataCenter.h"
+#import "YTNextViewingHistoryController.h"
 #import "YTNextAppearanceStudio.h"
 #import "YTNextLibraryBackupController.h"
 #import "../Product/YTNextStudyLibrary.h"
+#import "../Product/YTNextLibraryCatalog.h"
 #import "../UI/Notice.h"
 #import "YTKACESettingsPages.h"
 #import "../Features/SponsorBlock/DeArrow.h"
@@ -66,8 +68,10 @@
         [self confirmStudyDeletion];
         return;
     }
-    UIViewController *destination = [page isEqual:@"library-backup"] ?
-        YTNextMakeLibraryBackupController() : YTKACEMakeSettingsPage(page);
+    UIViewController *destination;
+    if ([page isEqual:@"library-backup"]) destination = YTNextMakeLibraryBackupController();
+    else if ([page isEqual:@"viewing-history"]) destination = YTNextMakeViewingHistoryController();
+    else destination = YTKACEMakeSettingsPage(page);
     if (destination != nil) [self.navigationController pushViewController:destination animated:YES];
 }
 
@@ -84,7 +88,13 @@
             if (page == nil || page.deletingStudy) return;
             page.deletingStudy = YES;
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                BOOL removed = [YTNextLocalStudyLibrary() removeAllRecordsWithError:nil];
+                BOOL removed;
+                @synchronized (YTNextLibraryEntry.class) {
+                    @synchronized (YTNextStudyLibrary.class) {
+                        removed = [YTNextLocalStudyLibrary() removeAllRecordsWithError:nil];
+                        if (removed) YTNextClearStudyOrganization(NSUserDefaults.standardUserDefaults);
+                    }
+                }
                 dispatch_async(dispatch_get_main_queue(), ^{
                     YTNextDataCenter *current = weakSelf;
                     current.deletingStudy = NO;
@@ -110,6 +120,8 @@ UIViewController *YTNextMakePrivacyCenter(void) {
             @"symbol": @"sparkles"},
         @{@"title": @"Library Backup", @"detail": @"Export local library data to Files with optional password protection.",
             @"page": @"library-backup", @"symbol": @"lock.doc"},
+        @{@"title": @"Viewing History", @"detail": @"Choose whether to record and keep local playback dates.",
+            @"page": @"viewing-history", @"symbol": @"clock"},
         @{@"title": @"Delete Saved Study", @"detail": @"Remove local saved transcripts and AI insights.",
             @"page": @"delete-study", @"symbol": @"trash"},
         @{@"title": @"SponsorBlock", @"detail": @"SponsorBlock receives the video ID for enabled lookups.",
