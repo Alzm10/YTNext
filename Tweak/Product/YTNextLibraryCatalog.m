@@ -220,6 +220,7 @@ NSArray<YTNextLibraryEntry *> *YTNextSearchLibraryCatalog(NSArray<YTNextLibraryE
         if (![info isKindOfClass:NSDictionary.class]) info = @{};
         NSString *group = CatalogLabel(info[@"collection"]);
         if (collection != nil && ![collection isEqualToString:group]) continue;
+        if (scope == YTNextLibraryUnfiled && group.length != 0) continue;
         if (scope == YTNextLibraryFavorites &&
             (![info[@"favorite"] isKindOfClass:NSNumber.class] || ![info[@"favorite"] boolValue])) continue;
         if (scope == YTNextLibraryInProgress && entry.progress <= 0) continue;

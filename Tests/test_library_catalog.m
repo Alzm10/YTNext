@@ -35,17 +35,22 @@ int main(void) {
         assert(YTNextSearchLibraryCatalog(catalog, metadata, @"", YTNextLibraryAll, nil, cancelled) == nil);
 
         NSString *mediaID = inProgress.firstObject.identifier;
+        NSArray<YTNextLibraryEntry *> *unfiled = YTNextSearchLibraryCatalog(catalog, metadata, @"cafe",
+            YTNextLibraryUnfiled, nil, nil);
+        assert(unfiled.count == 1 && [unfiled.firstObject.identifier isEqual:mediaID]);
         NSSet<NSString *> *selection = [NSSet setWithArray:@[ID, mediaID]];
         assert(YTNextSetLibraryCollection(defaults, selection, @"  Field Notes  "));
         NSDictionary *moved = YTNextLibraryMetadataEntries(defaults);
         assert([moved[ID][@"favorite"] boolValue] && [moved[ID][@"tags"] isEqual:metadata[ID][@"tags"]]);
         assert(YTNextSearchLibraryCatalog(catalog, moved, @"", YTNextLibraryAll, @"Field Notes", nil).count == 2);
+        assert(YTNextSearchLibraryCatalog(catalog, moved, @"", YTNextLibraryUnfiled, nil, nil).count == 0);
         assert(!YTNextSetLibraryCollection(defaults, [selection setByAddingObject:@"media:Video/.."], @"Invalid"));
         assert(!YTNextSetLibraryCollection(defaults, selection, @"Invalid\nname"));
         assert([YTNextLibraryMetadataEntries(defaults) isEqual:moved]);
         assert(YTNextSetLibraryCollection(defaults, selection, @""));
         NSDictionary *cleared = YTNextLibraryMetadataEntries(defaults);
         assert(cleared[mediaID] == nil && [cleared[ID][@"collection"] isEqual:@""]);
+        assert(YTNextSearchLibraryCatalog(catalog, cleared, @"", YTNextLibraryUnfiled, nil, nil).count == 2);
         assert([cleared[ID][@"favorite"] boolValue] && [cleared[ID][@"tags"] isEqual:metadata[ID][@"tags"]]);
 
         NSDictionary *future = @{@"schema": @2, @"items": @{}};

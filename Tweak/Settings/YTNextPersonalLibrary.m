@@ -359,6 +359,11 @@ static void CopyStudyReaderText(NSString *text) {
 @property(nonatomic) YTNextLibraryScope scope;
 @end
 
+static NSArray<NSString *> *LibraryScopeTitles(void) {
+    return @[@"All Items", @"Favorites", @"Continue Watching", @"Bookmarks and Study Notes", @"Saved Media",
+        @"Unfiled"];
+}
+
 @implementation YTNextPersonalLibrary
 
 - (void)viewDidLoad {
@@ -505,7 +510,7 @@ static void CopyStudyReaderText(NSString *text) {
 - (void)updateMenu {
     __weak YTNextPersonalLibrary *weakSelf = self;
     NSMutableArray *actions = [NSMutableArray array];
-    NSArray<NSString *> *titles = @[@"All Items", @"Favorites", @"Continue Watching", @"Bookmarks and Study Notes", @"Saved Media"];
+    NSArray<NSString *> *titles = LibraryScopeTitles();
     [titles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, __unused BOOL *stop) {
         UIAction *action = [UIAction actionWithTitle:YTKACELocalized(title) image:nil identifier:nil
             handler:^(__unused UIAction *selection) { [weakSelf setLibraryScope:(YTNextLibraryScope)index collection:nil]; }];
@@ -587,8 +592,7 @@ static void CopyStudyReaderText(NSString *text) {
     if (section == 2) return YTKACELocalized(@"Saved Study");
     if (self.studyOnly) return nil;
     if (self.collection != nil) return self.collection;
-    NSArray<NSString *> *titles = @[@"All Items", @"Favorites", @"Continue Watching", @"Bookmarks and Study Notes", @"Saved Media"];
-    return YTKACELocalized(titles[(NSUInteger)self.scope]);
+    return YTKACELocalized(LibraryScopeTitles()[(NSUInteger)self.scope]);
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {

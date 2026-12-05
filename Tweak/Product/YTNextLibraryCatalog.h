@@ -11,6 +11,7 @@ typedef NS_ENUM(NSInteger, YTNextLibraryScope) {
     YTNextLibraryInProgress,
     YTNextLibraryBookmarks,
     YTNextLibraryMedia,
+    YTNextLibraryUnfiled,
 };
 
 @interface YTNextLibraryEntry : NSObject
