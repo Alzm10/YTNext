@@ -252,7 +252,7 @@ jobs:
             Tweak/Features/Downloads/BackupRestoreTransaction.m Tweak/Runtime/ModuleRegistry.m \
             Tweak/Features/Downloads/YTKACEDownloadPlayerController.mm \
             Tweak/Settings/YTNextControlCenter.m Tweak/Settings/YTNextViewingProfilesController.m \
-            Tweak/Settings/YTNextAppearanceStudio.m Tweak/Product/YTNextAppearance.m \
+            Tweak/Settings/YTNextAppearanceStudio.m Tweak/Product/YTNextAppearance.m Tweak/Settings/YTNextAudioStudio.m \
             Tweak/Settings/YTNextSubtitleStudio.m Tweak/Product/YTNextHomeFilters.m \
             Tweak/Product/YTNextViewingProfileStore.m Tweak/Product/YTNextTranscriptProcessing.m \
             Tweak/Product/YTNextIntelligence.m Tweak/Product/YTNextOpenAIProvider.m Tweak/Settings/YTNextIntelligenceController.m \

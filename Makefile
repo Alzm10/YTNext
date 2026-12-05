@@ -28,6 +28,7 @@ YTKACE_FILES = \
 	Tweak/Product/YTNextLibraryBackup.m \
 	Tweak/Product/YTNextAppearance.m \
 	Tweak/Settings/YTNextAppearanceStudio.m \
+	Tweak/Settings/YTNextAudioStudio.m \
 	Tweak/Settings/YTNextControlCenter.m \
 	Tweak/Settings/YTNextSubtitleStudio.m \
 	Tweak/Product/YTNextHomeFilters.m \

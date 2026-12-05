@@ -1,5 +1,6 @@
 #import "YTNextControlCenter.h"
 #import "YTNextAppearanceStudio.h"
+#import "YTNextAudioStudio.h"
 #import "YTNextSubtitleStudio.h"
 #import "YTKACERootOptionsController.h"
 #import "YTKACESettingsPages.h"
@@ -205,6 +206,8 @@ static UIViewController *MakeLocalGestureStudio(void) {
 static NSArray<NSDictionary *> *PlayerStudioSections(void) {
     return @[
         @{@"title": @"Local Playback", @"rows": @[
+            CenterRow(@"Audio Studio", @"View the active output and choose an AirPlay destination.", @"waveform",
+                ^(UIViewController *source) { OpenCenterPage(source, YTNextMakeAudioStudio()); }),
             CenterRow(@"Local Speed Presets", @"Choose the rates shown in your audio and video players.", @"speedometer",
                 ^(UIViewController *source) { PresentSpeedPresets(source); }),
             PageRow(@"media-library", @"Media Library", @"Play saved media and set an A–B repeat range in player options.", @"play.rectangle"),
