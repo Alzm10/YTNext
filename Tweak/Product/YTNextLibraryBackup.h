@@ -17,6 +17,16 @@ FOUNDATION_EXPORT const NSUInteger YTNextMaximumLibraryBackupBytes;
 + (nullable instancetype)inspectData:(NSData *)data error:(NSError **)error;
 - (instancetype)init NS_UNAVAILABLE;
 @end
+@interface YTNextLibraryRestorePreview : NSObject
+@property(nonatomic, readonly, copy) NSDictionary<NSString *, NSNumber *> *counts;
+- (nullable NSDictionary<NSString *, NSNumber *> *)applyWithProgress:(nullable NSProgress *)progress error:(NSError **)error;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+FOUNDATION_EXPORT YTNextLibraryRestorePreview *_Nullable YTNextPreviewLibraryRestore(
+    YTNextLibraryBackup *backup, YTNextBookmarkStore *store, NSUserDefaults *defaults, BOOL bookmarks, BOOL organization,
+    YTNextStudyLibrary *_Nullable study, NSProgress *_Nullable progress, NSError **error);
+
 FOUNDATION_EXPORT BOOL YTNextLibraryRestorePending(YTNextBookmarkStore *_Nullable store);
 FOUNDATION_EXPORT BOOL YTNextRecoverLibraryRestore(YTNextBookmarkStore *store, NSUserDefaults *defaults, NSError **error);
 FOUNDATION_EXPORT BOOL YTNextRecoverLibraryRestoreWithStudy(YTNextBookmarkStore *store, NSUserDefaults *defaults,

@@ -250,6 +250,10 @@ BOOL YTNextRecoverLibraryRestoreWithStudy(YTNextBookmarkStore *store, NSUserDefa
     }
 }
 
+static NSDictionary<NSString *, NSNumber *> *MergeLibrarySections(YTNextLibraryBackup *backup,
+    YTNextBookmarkStore *store, NSUserDefaults *defaults, BOOL bookmarks, BOOL organization, YTNextStudyLibrary *study,
+    NSString *expectedState, NSString **previewState, NSProgress *progress, NSError **error);
+
 NSDictionary<NSString *, NSNumber *> *YTNextRestoreLibrarySections(YTNextLibraryBackup *backup,
     YTNextBookmarkStore *store, NSUserDefaults *defaults, BOOL bookmarks, BOOL organization, NSProgress *progress,
     NSError **error) {
@@ -259,6 +263,12 @@ NSDictionary<NSString *, NSNumber *> *YTNextRestoreLibrarySections(YTNextLibrary
 NSDictionary<NSString *, NSNumber *> *YTNextRestoreLibrarySectionsWithStudy(YTNextLibraryBackup *backup,
     YTNextBookmarkStore *store, NSUserDefaults *defaults, BOOL bookmarks, BOOL organization, YTNextStudyLibrary *study,
     NSProgress *progress, NSError **error) {
+    return MergeLibrarySections(backup, store, defaults, bookmarks, organization, study, nil, NULL, progress, error);
+}
+
+static NSDictionary<NSString *, NSNumber *> *MergeLibrarySections(YTNextLibraryBackup *backup,
+    YTNextBookmarkStore *store, NSUserDefaults *defaults, BOOL bookmarks, BOOL organization, YTNextStudyLibrary *study,
+    NSString *expectedState, NSString **previewState, NSProgress *progress, NSError **error) {
     if (backup == nil || store == nil || (!bookmarks && !organization && study == nil) ||
         (study != nil && backup.studyRecords == nil)) {
         BackupError(error, @"Select library data to restore.");
@@ -328,10 +338,27 @@ NSDictionary<NSString *, NSNumber *> *YTNextRestoreLibrarySectionsWithStudy(YTNe
                     @"omitted": @(omitted), @"duplicateBookmarks": bookmarks ? plan.counts[@"skipped"] : @0,
                     @"study": @(importedStudy), @"duplicateStudy": @(study != nil ? backup.studyRecords.count - importedStudy : 0)};
                 if (progress.isCancelled) return nil;
+                BOOL hadOrganization = [defaults objectForKey:YTNextLibraryMetadataKey] != nil;
+                if (previewState != NULL || expectedState != nil) {
+                    NSData *organizationJSON = [NSJSONSerialization dataWithJSONObject:originalOrganization
+                        options:NSJSONWritingSortedKeys error:error];
+                    if (organizationJSON == nil) return nil;
+                    NSString *state = [NSString stringWithFormat:@"%@:%d:%@:%@", BackupDigest(originalBookmarks),
+                        (int)hadOrganization, BackupDigest(organizationJSON),
+                        originalStudy != nil ? BackupDigest(originalStudy) : @""];
+                    if (previewState != NULL) {
+                        *previewState = state;
+                        return counts;
+                    }
+                    if (![state isEqualToString:expectedState]) {
+                        BackupError(error, @"The library changed after review. Open the restore preview again.");
+                        return nil;
+                    }
+                }
+                if (progress.isCancelled) return nil;
                 if (imported == 0 && additions == 0 && importedStudy == 0) return counts;
 
                 NSURL *journal = store.restoreJournalURL;
-                BOOL hadOrganization = [defaults objectForKey:YTNextLibraryMetadataKey] != nil;
                 if (!WriteRestoreJournal(journal, originalBookmarks, originalOrganization, hadOrganization,
                     importedStudy > 0 ? originalStudy : nil, error)) return nil;
                 if ((imported == 0 || [store replaceWithTrustedBackupSnapshot:plan.snapshot error:error]) &&
@@ -345,4 +372,49 @@ NSDictionary<NSString *, NSNumber *> *YTNextRestoreLibrarySectionsWithStudy(YTNe
             }
         }
     }
+}
+
+@implementation YTNextLibraryRestorePreview {
+    YTNextLibraryBackup *_backup;
+    YTNextBookmarkStore *_bookmarkStore;
+    NSUserDefaults *_defaults;
+    BOOL _includeBookmarks;
+    BOOL _includeOrganization;
+    YTNextStudyLibrary *_study;
+    NSString *_state;
+}
+
+- (instancetype)initWithBackup:(YTNextLibraryBackup *)backup store:(YTNextBookmarkStore *)store defaults:(NSUserDefaults *)defaults
+    bookmarks:(BOOL)bookmarks organization:(BOOL)organization study:(YTNextStudyLibrary *)study
+    counts:(NSDictionary<NSString *, NSNumber *> *)counts state:(NSString *)state {
+    self = [super init];
+    if (self != nil) {
+        _backup = backup;
+        _bookmarkStore = store;
+        _defaults = defaults;
+        _includeBookmarks = bookmarks;
+        _includeOrganization = organization;
+        _study = study;
+        _counts = [counts copy];
+        _state = [state copy];
+    }
+    return self;
+}
+
+- (NSDictionary<NSString *, NSNumber *> *)applyWithProgress:(NSProgress *)progress error:(NSError **)error {
+    return MergeLibrarySections(_backup, _bookmarkStore, _defaults, _includeBookmarks, _includeOrganization,
+        _study, _state, NULL, progress, error);
+}
+
+@end
+
+YTNextLibraryRestorePreview *YTNextPreviewLibraryRestore(YTNextLibraryBackup *backup, YTNextBookmarkStore *store,
+    NSUserDefaults *defaults, BOOL bookmarks, BOOL organization, YTNextStudyLibrary *study, NSProgress *progress,
+    NSError **error) {
+    NSString *state = nil;
+    NSDictionary *counts = MergeLibrarySections(backup, store, defaults, bookmarks, organization, study, nil,
+        &state, progress, error);
+    if (counts == nil || state == nil) return nil;
+    return [[YTNextLibraryRestorePreview alloc] initWithBackup:backup store:store defaults:defaults bookmarks:bookmarks
+        organization:organization study:study counts:counts state:state];
 }

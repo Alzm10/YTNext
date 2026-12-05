@@ -181,6 +181,32 @@
     self.navigationItem.rightBarButtonItem.enabled = NO;
 }
 
+static NSString *RestoreSummary(NSDictionary<NSString *, NSNumber *> *counts, BOOL preview) {
+    return [NSString localizedStringWithFormat:YTKACELocalized(preview
+        ? @"Will merge %lu bookmarks, %lu organization entries and %lu study records. Will skip %lu duplicates or unmatched entries."
+        : @"Merged %lu bookmarks, %lu organization entries and %lu study records. Skipped %lu duplicates or unmatched entries."),
+        (unsigned long)[counts[@"bookmarks"] unsignedIntegerValue],
+        (unsigned long)[counts[@"organization"] unsignedIntegerValue],
+        (unsigned long)[counts[@"study"] unsignedIntegerValue],
+        (unsigned long)([counts[@"omitted"] unsignedIntegerValue] + [counts[@"duplicateBookmarks"] unsignedIntegerValue]
+            + [counts[@"duplicateStudy"] unsignedIntegerValue])];
+}
+
+- (NSProgress *)startRestoreWork {
+    [self updateBusy:YES];
+    NSProgress *progress = [NSProgress progressWithTotalUnitCount:1];
+    self.restoreProgress = progress;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancelRestore)];
+    return progress;
+}
+
+- (void)finishRestoreWork {
+    self.restoreProgress = nil;
+    self.navigationItem.rightBarButtonItem = nil;
+    [self updateBusy:NO];
+}
+
 - (void)restoreBookmarks:(BOOL)bookmarks organization:(BOOL)organization includeStudy:(BOOL)includeStudy {
     YTNextLibraryBackup *backup = self.preview;
     YTNextBookmarkStore *store = YTNextLocalBookmarkStore();
@@ -189,37 +215,43 @@
         YTKACEShowNotice(YTKACELocalized(@"Library storage is unavailable."));
         return;
     }
-    [self updateBusy:YES];
-    NSProgress *progress = [NSProgress progressWithTotalUnitCount:1];
-    self.restoreProgress = progress;
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancelRestore)];
+    NSProgress *progress = [self startRestoreWork];
     __weak YTNextLibraryBackupController *weakSelf = self;
     dispatch_async(self.worker, ^{
         NSError *error = nil;
-        NSDictionary *counts = YTNextRestoreLibrarySectionsWithStudy(backup, store, NSUserDefaults.standardUserDefaults,
+        YTNextLibraryRestorePreview *preview = YTNextPreviewLibraryRestore(backup, store, NSUserDefaults.standardUserDefaults,
             bookmarks, organization, study, progress, &error);
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextLibraryBackupController *page = weakSelf;
-            page.restoreProgress = nil;
-            page.navigationItem.rightBarButtonItem = nil;
-            [page updateBusy:NO];
-            if (page.viewIfLoaded.window == nil) return;
-            NSString *message;
-            if (counts != nil) {
-                message = [NSString localizedStringWithFormat:
-                    YTKACELocalized(@"Merged %lu bookmarks, %lu organization entries and %lu study records. Skipped %lu duplicates or unmatched entries."),
-                    (unsigned long)[counts[@"bookmarks"] unsignedIntegerValue],
-                    (unsigned long)[counts[@"organization"] unsignedIntegerValue],
-                    (unsigned long)[counts[@"study"] unsignedIntegerValue],
-                    (unsigned long)([counts[@"omitted"] unsignedIntegerValue] + [counts[@"duplicateBookmarks"] unsignedIntegerValue]
-                        + [counts[@"duplicateStudy"] unsignedIntegerValue])];
-            } else if (progress.isCancelled && error == nil) {
-                message = YTKACELocalized(@"Restore cancelled.");
-            } else {
-                message = YTKACELocalized(error.localizedDescription ?: @"Library backup could not be merged.");
+            [page finishRestoreWork];
+            if (page.viewIfLoaded.window == nil || page.preview != backup || progress.isCancelled) return;
+            if (preview == nil) {
+                YTKACEShowNotice(YTKACELocalized(error.localizedDescription ?: @"Library backup could not be reviewed."));
+                return;
             }
-            YTKACEShowNotice(message);
+            UIAlertController *confirm = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Review Library Restore")
+                message:RestoreSummary(preview.counts, YES) preferredStyle:UIAlertControllerStyleAlert];
+            [confirm addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+            [confirm addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Merge") style:UIAlertActionStyleDefault
+                handler:^(__unused UIAlertAction *action) { [weakSelf applyRestorePreview:preview]; }]];
+            [page presentViewController:confirm animated:YES completion:nil];
+        });
+    });
+}
+
+- (void)applyRestorePreview:(YTNextLibraryRestorePreview *)preview {
+    NSProgress *progress = [self startRestoreWork];
+    __weak YTNextLibraryBackupController *weakSelf = self;
+    dispatch_async(self.worker, ^{
+        NSError *error = nil;
+        NSDictionary *counts = [preview applyWithProgress:progress error:&error];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextLibraryBackupController *page = weakSelf;
+            [page finishRestoreWork];
+            if (page.viewIfLoaded.window == nil) return;
+            if (counts != nil) YTKACEShowNotice(RestoreSummary(counts, NO));
+            else if (progress.isCancelled && error == nil) YTKACEShowNotice(YTKACELocalized(@"Restore cancelled."));
+            else YTKACEShowNotice(YTKACELocalized(error.localizedDescription ?: @"Library backup could not be merged."));
         });
     });
 }

@@ -173,6 +173,25 @@ int main(void) {
         assert([YTNextLibraryBackup inspectData:invalid error:nil] == nil);
         assert(YTNextRestoreLibrarySectionsWithStudy(studyBackup, combined, defaults, YES, YES, study, cancelled, nil) == nil);
 
+        YTNextLibraryRestorePreview *review = YTNextPreviewLibraryRestore(studyBackup, combined, defaults,
+            YES, YES, study, nil, nil);
+        assert([review.counts[@"bookmarks"] isEqual:@1] && [review.counts[@"study"] isEqual:@1]);
+        assert([[study backupDataWithError:nil] isEqual:originalStudy]);
+        assert([[combined backupDataWithError:nil] isEqual:snapshotData]);
+        assert(!YTNextLibraryRestorePending(combined));
+        NSString *localStudyID = [study recordsWithError:nil].firstObject[@"id"];
+        assert([study renameRecord:localStudyID title:@"Edited after review" error:nil]);
+        assert([review applyWithProgress:nil error:nil] == nil);
+        assert([review applyWithProgress:cancelled error:nil] == nil);
+        assert([[study recordsWithError:nil].firstObject[@"title"] isEqual:@"Edited after review"]);
+        assert([[combined backupDataWithError:nil] isEqual:snapshotData]);
+        assert([study replaceWithTrustedBackupSnapshot:originalStudy error:nil]);
+        assert([review applyWithProgress:nil error:nil] != nil);
+        assert([review applyWithProgress:nil error:nil] == nil);
+        assert([combined replaceWithTrustedBackupSnapshot:snapshotData error:nil]);
+        assert([study replaceWithTrustedBackupSnapshot:originalStudy error:nil]);
+        [defaults setObject:@{@"schema": @1, @"items": snapshotOrg} forKey:YTNextLibraryMetadataKey];
+
         // Fail after publishing all three stores. The pre-restore snapshot must roll back every store.
         study.failAfterWrite = YES;
         assert(YTNextRestoreLibrarySectionsWithStudy(studyBackup, combined, defaults, YES, YES, study, nil, nil) == nil);
