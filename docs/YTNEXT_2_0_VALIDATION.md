@@ -100,3 +100,23 @@ The owned regression fixture covers a reference vector produced with Python and 
 
 - [RFC 7518 section 5.2.5](https://www.rfc-editor.org/rfc/rfc7518.html#section-5.2.5)
 - [Apple CommonCrypto headers](https://github.com/apple-oss-distributions/CommonCrypto/tree/main/include)
+
+### Device acceptance for the continuation
+
+Use the [device checklist and rollback procedure](YTNEXT_2_0_CHECKPOINT.md) for installation continuity, upgrade, account, settings, bookmarks, local media, coexistence, playback, recovery and baseline performance. Record the exact revision, archive SHA-256, device model, iOS build and the installed signing identity before entering any result. Use owned content for inputs.
+
+| Status | Check | Required evidence |
+| --- | --- | --- |
+| Pending, mandatory | Appearance Studio and navigation | Apply light, dark, OLED and system modes. Verify accent, compact and comfortable layout, large/inline titles, navigation, imported themes and invalid-file recovery. Check Control Center, all Studios, Saved Study, Library, Profiles, Content Control, Backup, Privacy, System Health, search, What’s New and About. |
+| Pending, mandatory | Accessibility | VoiceOver labels and focus, Dynamic Type, Reduce Transparency, keyboard input, one-handed use, and portrait/landscape on the target phone. Confirm iOS 17 fallback where a compatible device is available. |
+| Pending, mandatory | Audio Studio and local playback | Current output changes accurately, picker opens and dismisses, audio and video maintain state through mini-player and interruptions, and rapid track changes drop stale actions. Exercise local chapter, timer, scrubbing and resume. |
+| Pending, mandatory | Gestures, captions and profiles | Exercise selected actions, competing recognizers, reset, sidecar styling, captions, profile restore after the temporary session, and channel speed precedence. |
+| Pending, mandatory | Content Control | Export and reimport rules through Files. Cancel once, confirm a valid replacement, reject damaged/unsupported input, preserve activation and refresh Home. Check mute, reveal, exceptions, counts and unknown cards. |
+| Pending, mandatory | Library views | Verify recently modified media, name, file date, file size and progress sorting on owned items. Compare results with Continue Watching and confirm ordinary study and bookmark search still works. |
+| Pending, mandatory | Saved Study | Search a distinctive phrase present in two sources and confirm copied timestamps. Confirm a phrase found only in generated text is absent from evidence results. Check deletion confirmation, backup round trip, retained bookmark notes and rejected writes during restore. |
+| Pending, mandatory | Password-protected Library Backup | Export with and without Saved Study. Test unlock, wrong password, tamper, truncated and oversized copies. Confirm preview, merge and backward-compatible unencrypted restore. Exercise low storage and interrupted recovery. |
+| Pending, mandatory | Privacy and diagnostics | Inspect the redacted export and data scopes. Confirm saved-study removal remains local. Confirm provider consent, cancellation and no credential or caption payload in diagnostics or backups. |
+| Pending, mandatory | Performance and rollback | Use the comparable workload in the performance baseline. Verify cold and warm startup, sustained playback, memory and exact authorized rollback continuity. |
+| Pending, optional hardware | Ecosystem | AirPlay destination playback, Bluetooth connect/disconnect, iPad window resizing and paired Watch system media controls where hardware is available. |
+| Pending, optional permission | Live remote AI | Exercise source quality and response behavior using owned captions and a user-entered authorized key after explicit approval for billable traffic. |
+| Unsupported in current package | New Widgets, Live Activities, App Intents, Siri actions and automatic iCloud synchronization | Requires separately qualified signed targets, app metadata or capabilities. See the [matrix](YTNEXT_2_0_FEATURE_MATRIX.md). |

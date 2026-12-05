@@ -2,6 +2,11 @@
 
 ## Unreleased — 2.0 Ultimate Edition Preview
 
+- Added a native Appearance Studio with light, dark and OLED themes, accent colors, density and navigation preferences, live preview and Files interchange.
+- Added password protection to Library Backup, including the optional Saved Study payload, with bounded unlock and existing archive verification.
+- Added offline caption evidence search across Saved Study and a confirmed Saved Study deletion action in Privacy Center. The library now sorts by name, file date, file size or watch progress and includes a recently modified media view.
+- Added an Audio Studio with current output and the system AirPlay picker, plus confirmed import and export for Home rule files.
+
 - Managed module capability diagnostics, restart-based recovery controls, startup work timing and revision attribution.
 - Custom sleep countdowns, quiet completion and end-of-video identity checks.
 - Nine viewing profile presets, editable custom copies, favorites, bounded import/export and reversible permanent and temporary preferences.

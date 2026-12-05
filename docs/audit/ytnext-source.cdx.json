@@ -1,0 +1,92 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "YTNext"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "FFmpeg",
+      "name": "FFmpeg",
+      "version": "8.1.2",
+      "properties": [
+        {
+          "name": "ytnext:vendored-path",
+          "value": "Vendor/FFmpeg"
+        },
+        {
+          "name": "ytnext:directory-sha256",
+          "value": "1f9476266c322a5d0372d67928a0b5ae3a2fbd0627bdafc15778654761b42a5b"
+        },
+        {
+          "name": "ytnext:license-review",
+          "value": "Static relinking materials and source distribution still under review"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://git.ffmpeg.org/ffmpeg.git"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "DuoKit",
+      "name": "DuoKit",
+      "version": "98a79dc846ebb9577afa3a0ebc56f140b371562e",
+      "properties": [
+        {
+          "name": "ytnext:vendored-path",
+          "value": "Vendor/DuoKit"
+        },
+        {
+          "name": "ytnext:directory-sha256",
+          "value": "9320031282633121394613dc6934aad261541145373fdea1a649b5267881cd19"
+        },
+        {
+          "name": "ytnext:license-review",
+          "value": "Origin and redistribution terms still under review"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "yt-dlp EJS and bundled parsers",
+      "name": "yt-dlp EJS and bundled parsers",
+      "version": "0.8.0",
+      "properties": [
+        {
+          "name": "ytnext:vendored-path",
+          "value": "Resources/YTKACE.bundle/ejs"
+        },
+        {
+          "name": "ytnext:directory-sha256",
+          "value": "fd05668a128cf06f290574abb82e9946c5ebac6c714bc8c7df2aff805923d4f1"
+        },
+        {
+          "name": "ytnext:license-review",
+          "value": "Inherited Unlicense, ISC and MIT notices. Host stream use still under authorization review"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/yt-dlp/ejs"
+        }
+      ]
+    }
+  ]
+}

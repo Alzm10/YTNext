@@ -1,5 +1,16 @@
 # YTNext 2.0 source validation
 
+## Ultimate Edition continuation
+
+| Revision | Result |
+| --- | --- |
+| `fdf8e91` | [Run 47537058979](https://github.com/Alzm10/YTNext/actions/runs/47537058979) passed four applicable jobs. Apple SDK, Theos, owned fixtures and static analysis validated Appearance Studio and protected Library Backup. |
+| `5853d55` | [Run 47537614570](https://github.com/Alzm10/YTNext/actions/runs/47537614570) passed all five jobs, including FFmpeg 8.1.4 qualification, owned packaging and native coverage through Home rule files, Audio Studio and corpus-wide caption evidence. |
+| `a903c83` | [Run 47538099968](https://github.com/Alzm10/YTNext/actions/runs/47538099968) failed the newly added catalog assertion on an accented filename and reported a nullable Saved Study recovery input in Clang analysis. |
+| `97f8328` | The catalog fixture compares canonical Unicode and checks the date separately. Recovery rejects a missing or incorrectly typed study snapshot before parsing. [Run 47539273029](https://github.com/Alzm10/YTNext/actions/runs/47539273029) passed all five jobs on this exact code revision after retrying a timed-out NVD request. Native validation compiled and linked 149 iPhoneOS units, rebuilt the pinned FFmpeg and Theos inputs, passed the owned regressions and analyzed 25 units. |
+
+The local portable run passed 21 Python tests, with two macOS packaging tests left to the Apple workflow. Startup state, playback range and local rule fixtures passed with AddressSanitizer and UndefinedBehaviorSanitizer. The dependency inventory verifies all three vendored groups. The [audit and reproducible source manifest](YTNEXT_2_0_INTEGRATION_AUDIT.md) records build inputs and unresolved release gates.
+
 | Revision | Automated evidence |
 | --- | --- |
 | [78327a0](https://github.com/Alzm10/YTNext/commit/78327a044ba4d1e9ab23a54c2baa3642c101c7bf) | [Run 47439513426](https://github.com/Alzm10/YTNext/actions/runs/47439513426) passed portable and supply-chain checks, candidate and baseline Apple SDK compilation and linking, pinned Theos, owned packaging, native fixtures and Apple Clang static analysis. This revision includes caption evidence, the shared local timer, chapter boundaries, the compatible profile rule editor and Subtitle Studio. |
