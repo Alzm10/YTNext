@@ -3,6 +3,7 @@
 #import "../../Product/YTNextLocalSpeedPresets.h"
 #import "../../Product/YTNextLocalGestureSettings.h"
 #import "../../Product/YTNextLocalSubtitleStyle.h"
+#import "../../Product/YTNextViewingProfileStore.h"
 #import "../../Settings/YTNextSubtitleStudio.h"
 #import "../../Runtime/Localization.h"
 #import "../../Runtime/Preferences.h"
@@ -188,9 +189,18 @@ static NSArray<YTKACESubtitleCue *> *YTKACEReadSubtitles(NSURL *mediaURL) {
 @property(nonatomic, assign) BOOL interrupted;
 @property(nonatomic, weak, nullable) AVPlayerItem *interruptedItem;
 @property(nonatomic, assign) NSUInteger audioProcessingRevision;
+@property(nonatomic, strong) YTNextViewingProfile *localViewingProfile;
+@property(nonatomic, strong, nullable) NSNumber *localRateOverride;
+@property(nonatomic, strong, nullable) NSNumber *localAutoplayOverride;
+@property(nonatomic, strong, nullable) NSNumber *localRepeatOverride;
+@property(nonatomic, strong, nullable) NSTimer *profileSessionTimer;
 @end
 
 @implementation YTKACEDownloadPlaybackSession
+
+@synthesize autoplayEnabled = _autoplayEnabled;
+@synthesize repeatEnabled = _repeatEnabled;
+@synthesize playbackRate = _playbackRate;
 
 static YTKACEDownloadPlaybackSession *YTKACESharedPlaybackSession;
 static char YTKACELocalExternalPlaybackContext;
@@ -226,11 +236,14 @@ static char YTKACELocalExternalPlaybackContext;
     self.sponsorSegments = @[];
     self.handledSegments = [NSMutableSet set];
     self.currentIndex = NSNotFound;
-    self.autoplayEnabled = YES;
+    _autoplayEnabled = YES;
     self.gesturesEnabled = NO;
-    self.repeatEnabled = NO;
+    _repeatEnabled = NO;
     double defaultRate = YTKACEStartPlaybackRate();
-    self.playbackRate = defaultRate >= 0.25 ? (float)defaultRate : 1.0f;
+    _playbackRate = defaultRate >= 0.25 ? (float)defaultRate : 1.0f;
+    self.localViewingProfile = YTNextViewingProfileStore.sharedStore.activeProfile;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(localProfileChanged:)
+        name:YTNextViewingProfileDidChangeNotification object:YTNextViewingProfileStore.sharedStore];
     self.player.allowsExternalPlayback = YES;
     self.player.appliesMediaSelectionCriteriaAutomatically = NO;
     if (@available(iOS 15.0, *)) {
@@ -486,6 +499,76 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
                         options:0 error:nil] && [session setActive:YES error:nil];
 }
 
+- (void)clearProfileSessionLimit {
+    [self.profileSessionTimer invalidate];
+    self.profileSessionTimer = nil;
+}
+
+- (void)startProfileSessionLimitIfNeeded {
+    if (self.profileSessionTimer != nil || self.player.currentItem == nil || !self.wantsPlayback) return;
+    NSInteger minutes = [self.localViewingProfile.overrides[@"sessionMinutes"] integerValue];
+    if (minutes <= 0) return;
+    __weak YTKACEDownloadPlaybackSession *weakSelf = self;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:(NSTimeInterval)minutes * 60.0 repeats:NO
+        block:^(NSTimer *fired) {
+            YTKACEDownloadPlaybackSession *session = weakSelf;
+            if (session == nil || session.profileSessionTimer != fired) return;
+            [session clearProfileSessionLimit];
+            if (session.player.currentItem == nil) return;
+            [session pause];
+            if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+                YTKACEShowNotice(YTKACELocalized(@"Local session limit reached."));
+            }
+        }];
+    self.profileSessionTimer = timer;
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+}
+
+- (BOOL)refreshLocalViewingProfile {
+    YTNextViewingProfile *profile = YTNextViewingProfileStore.sharedStore.activeProfile;
+    if (profile == self.localViewingProfile) return NO;
+    BOOL sameSessionLimit = [profile.identifier isEqual:self.localViewingProfile.identifier] &&
+        [profile.overrides[@"sessionMinutes"] isEqual:self.localViewingProfile.overrides[@"sessionMinutes"]];
+    if (!sameSessionLimit) [self clearProfileSessionLimit];
+    self.localViewingProfile = profile;
+    self.localRateOverride = nil;
+    self.localRepeatOverride = nil;
+    self.localAutoplayOverride = nil;
+    if (self.player.rate != 0.0f) self.player.rate = self.playbackRate;
+    [self startProfileSessionLimitIfNeeded];
+    return YES;
+}
+
+- (void)localProfileChanged:(NSNotification *)notification {
+    (void)notification;
+    if ([self refreshLocalViewingProfile] && self.player.currentItem != nil) [self notifyChange];
+}
+
+- (BOOL)autoplayEnabled {
+    NSNumber *value = self.localAutoplayOverride ?: self.localViewingProfile.overrides[@"localAutoplay"];
+    return value == nil ? _autoplayEnabled : value.boolValue;
+}
+
+- (void)setAutoplayEnabled:(BOOL)enabled {
+    if (self.localViewingProfile.overrides[@"localAutoplay"] != nil) self.localAutoplayOverride = @(enabled);
+    else _autoplayEnabled = enabled;
+}
+
+- (BOOL)repeatEnabled {
+    NSNumber *value = self.localRepeatOverride ?: self.localViewingProfile.overrides[@"localRepeat"];
+    return value == nil ? _repeatEnabled : value.boolValue;
+}
+
+- (void)setRepeatEnabled:(BOOL)enabled {
+    if (self.localViewingProfile.overrides[@"localRepeat"] != nil) self.localRepeatOverride = @(enabled);
+    else _repeatEnabled = enabled;
+}
+
+- (float)playbackRate {
+    NSNumber *value = self.localRateOverride ?: self.localViewingProfile.playback[@"speed"];
+    return value == nil ? _playbackRate : value.floatValue;
+}
+
 - (void)refreshLocalAudioProcessing {
     if (!NSThread.isMainThread) {
         __weak YTKACEDownloadPlaybackSession *weakSelf = self;
@@ -672,6 +755,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     [self.player removeObserver:self forKeyPath:@"externalPlaybackActive"
         context:&YTKACELocalExternalPlaybackContext];
     [self clearLocalSleepTimer];
+    [self clearProfileSessionLimit];
     [self rememberPosition];
     [self clearLocalLoop];
     [self endTrackingPosition];
@@ -944,6 +1028,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
         field.keyboardType = UIKeyboardTypeNumberPad;
         field.placeholder = YTKACELocalized(@"Minutes");
         field.accessibilityLabel = field.placeholder;
+        field.text = [self.localViewingProfile.overrides[@"sleepMinutes"] stringValue];
     }];
     [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Start Timer") style:UIAlertActionStyleDefault
         handler:^(__unused UIAlertAction *entry) {
@@ -1125,7 +1210,9 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
         [self pause];
         return;
     }
+    [self refreshLocalViewingProfile];
     self.wantsPlayback = YES;
+    [self startProfileSessionLimitIfNeeded];
     YTKACEPauseYouTubePlayer();
     [self configureRemoteCommands];
     [self beginTrackingPosition];
@@ -1148,9 +1235,11 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)setPlaybackRate:(float)playbackRate {
-    _playbackRate = MAX(0.25f, MIN(playbackRate, 5.0f));
+    float rate = MAX(0.25f, MIN(playbackRate, 5.0f));
+    if (self.localViewingProfile.playback[@"speed"] != nil) self.localRateOverride = @(rate);
+    else _playbackRate = rate;
     if (self.player.rate != 0.0f) {
-        self.player.rate = _playbackRate;
+        self.player.rate = rate;
     }
     [self notifyChange];
 }
@@ -1202,6 +1291,10 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
 }
 
 - (void)stop {
+    [self clearProfileSessionLimit];
+    self.localRateOverride = nil;
+    self.localRepeatOverride = nil;
+    self.localAutoplayOverride = nil;
     self.wantsPlayback = NO;
     self.interruptedItem = nil;
     [self rememberPosition];
@@ -1237,6 +1330,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
     NSTimeInterval duration = CMTimeGetSeconds(item.duration);
     NSTimeInterval position = CMTimeGetSeconds(item.currentTime);
     YTKACEStoreCompleted(self.currentURL, duration, position);
+    if (!self.wantsPlayback) return;
     if ((self.localSleepAtTrackEnd || self.localSleepChapterEnd > 0) && item == self.localSleepItem) {
         [self clearLocalSleepTimer];
         [self pause];
@@ -1246,7 +1340,7 @@ static void YTKACEStoreCompleted(NSURL *URL, NSTimeInterval duration,
             if (!finished) return;
             dispatch_async(dispatch_get_main_queue(), ^{
                 YTKACEDownloadPlaybackSession *session = weakSelf;
-                if (session.player.currentItem == item) [session play];
+                if (session.wantsPlayback && session.player.currentItem == item) [session play];
             });
         }];
     } else if (self.autoplayEnabled) {
@@ -2299,7 +2393,8 @@ static BOOL YTKACECanForceOrientation(void) {
 }
 
 - (void)refreshSubtitleStyle {
-    NSDictionary *style = YTNextLocalSubtitleStyle(YTKACEPreferenceObject(YTNextLocalSubtitleStyleKey));
+    NSDictionary *style = YTNextLocalSubtitleStyle(YTNextViewingProfileStore.sharedStore.activeProfile.overrides[@"subtitles"] ?:
+        YTKACEPreferenceObject(YTNextLocalSubtitleStyleKey));
     YTNextApplyLocalSubtitleStyle(self.subtitleLabel, style);
     BOOL atTop = [style[@"position"] boolValue];
     self.subtitleTop.active = NO;
@@ -2309,7 +2404,8 @@ static BOOL YTKACECanForceOrientation(void) {
 }
 
 - (void)refreshLocalGestures {
-    self.localGestures = YTNextLocalGestureSettings(YTKACEPreferenceObject(YTNextLocalGestureSettingsKey));
+    self.localGestures = YTNextLocalGestureSettings(YTNextViewingProfileStore.sharedStore.activeProfile.overrides[@"gestures"] ?:
+        YTKACEPreferenceObject(YTNextLocalGestureSettingsKey));
     self.localDoubleTap.enabled = self.localGestures[@"doubleTap"].unsignedIntegerValue != YTNextLocalGestureOff;
     self.localTripleTap.enabled = self.localGestures[@"tripleTap"].unsignedIntegerValue != YTNextLocalGestureOff;
     self.localLongPress.enabled = self.localGestures[@"longPress"].unsignedIntegerValue != YTNextLocalGestureOff;
@@ -2321,6 +2417,12 @@ static BOOL YTKACECanForceOrientation(void) {
     if ([key isEqual:YTNextLocalGestureSettingsKey]) [self refreshLocalGestures];
 }
 
+- (void)localPlayerProfileChanged:(NSNotification *)notification {
+    (void)notification;
+    [self refreshSubtitleStyle];
+    [self refreshLocalGestures];
+}
+
 - (void)observePlayback {
     __weak YTKACEDownloadPlayerController *weakSelf = self;
     self.timeObserver = [self.session.player addPeriodicTimeObserverForInterval:
@@ -2330,6 +2432,8 @@ static BOOL YTKACECanForceOrientation(void) {
         }];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(localPlayerPreferenceChanged:) name:YTKACEPreferencesDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(localPlayerProfileChanged:)
+        name:YTNextViewingProfileDidChangeNotification object:YTNextViewingProfileStore.sharedStore];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(playbackChanged:)
         name:YTKACEDownloadPlaybackDidChangeNotification object:self.session];

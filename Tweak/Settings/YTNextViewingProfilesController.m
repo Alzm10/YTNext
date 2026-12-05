@@ -1,4 +1,7 @@
 #import "YTNextViewingProfilesController.h"
+#import "YTNextAppearanceStudio.h"
+#import "YTNextSubtitleStudio.h"
+#import "YTNextControlCenter.h"
 #import "../Product/YTNextViewingProfileStore.h"
 #import "../Product/YTNextHomeFilters.h"
 #import "../Runtime/Localization.h"
@@ -26,6 +29,7 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
         [parts addObject:YTKACELocalized([playback[@"stopAutoplay"] boolValue] ? @"Stop autoplay" : @"Use YouTube autoplay")];
     }
     if (profile.hasContentRules) [parts addObject:YTKACELocalized(@"Home rules")];
+    if (profile.overrides.count > 0) [parts addObject:YTKACELocalized(@"Personalized Studios")];
     return parts.count > 0 ? [parts componentsJoinedByString:@" · "] : YTKACELocalized(@"Use global preferences");
 }
 
@@ -40,6 +44,8 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
     [super viewDidLoad];
     self.store = YTNextViewingProfileStore.sharedStore;
     self.title = YTKACELocalized(@"Viewing Profiles");
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(profileDidChange:)
+        name:YTNextViewingProfileDidChangeNotification object:self.store];
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"profile"];
     if (self.store.canModify) {
@@ -64,7 +70,14 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
     [self refresh];
 }
 
+- (void)profileDidChange:(NSNotification *)notification {
+    (void)notification;
+    if (self.navigationController.topViewController == self && self.viewIfLoaded.window != nil) [self refresh];
+}
+
 - (void)refresh {
+    YTNextApplySettingsTheme(self.navigationController);
+    YTNextStyleStudioTable(self.tableView);
     NSMutableArray *favorites = [NSMutableArray array];
     NSMutableArray *others = [NSMutableArray array];
     NSSet *selected = self.store.favoriteIdentifiers;
@@ -94,15 +107,15 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"profile" forIndexPath:path];
     YTNextViewingProfile *profile = self.profiles[(NSUInteger)path.row];
     BOOL active = [self.store.activeProfile.identifier isEqual:profile.identifier];
-    UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
-    content.text = ProfileName(profile, self.store);
-    content.secondaryText = ProfileDetail(profile);
     BOOL favorite = [self.store.favoriteIdentifiers containsObject:profile.identifier];
-    content.image = favorite ? [UIImage systemImageNamed:@"star.fill"] : nil;
-    content.imageProperties.tintColor = UIColor.systemOrangeColor;
-    cell.accessibilityValue = favorite ? YTKACELocalized(@"Favorite Profile") : nil;
-    content.textProperties.numberOfLines = 0;
-    content.secondaryTextProperties.numberOfLines = 0;
+    BOOL scheduled = [self.store.dailySchedule[@"profile"] isEqual:profile.identifier.UUIDString];
+    UIListContentConfiguration *content = YTNextStudioRow(ProfileName(profile, self.store), ProfileDetail(profile),
+        favorite ? @"star.fill" : (scheduled ? @"clock" : @"person.crop.circle"));
+    NSMutableArray *status = [NSMutableArray array];
+    if (active) [status addObject:YTKACELocalized(@"Active")];
+    if (scheduled) [status addObject:YTKACELocalized(@"Scheduled")];
+    if (favorite) [status addObject:YTKACELocalized(@"Favorite Profile")];
+    cell.accessibilityValue = status.count > 0 ? [status componentsJoinedByString:@", "] : nil;
     cell.contentConfiguration = content;
     cell.accessoryType = active ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryDisclosureIndicator;
     cell.accessibilityTraits = UIAccessibilityTraitButton | (active ? UIAccessibilityTraitSelected : 0);
@@ -121,6 +134,8 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
             style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
                 if ([weakSelf.store activateTemporaryProfile:profile.identifier duration:30 * 60]) [weakSelf refresh];
             }]];
+        [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Daily Schedule")
+            style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) { [weakSelf editSchedule:profile]; }]];
         if (self.store.hasTemporaryProfile && [self.store.activeProfile.identifier isEqual:profile.identifier]) {
             [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"End Temporary Profile")
                 style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
@@ -142,6 +157,8 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
                 if ([weakSelf.store setFavorite:!favorite forProfile:profile.identifier]) [weakSelf refresh];
             }]];
         if (!builtin) {
+            [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Studio Preferences")
+                style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) { [weakSelf editStudios:profile]; }]];
             [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Duplicate Profile")
                 style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
                     [weakSelf editProfile:profile duplicate:YES];
@@ -175,6 +192,178 @@ static NSString *ProfileDetail(YTNextViewingProfile *profile) {
         }]];
     [actions addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:actions animated:YES completion:nil];
+}
+
+static NSInteger ScheduleMinute(NSString *input) {
+    NSArray<NSString *> *parts = [input componentsSeparatedByString:@":"];
+    if (parts.count != 2 || parts[0].length < 1 || parts[0].length > 2 || parts[1].length != 2) return -1;
+    NSCharacterSet *notDigits = [[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet];
+    for (NSString *part in parts) if ([part rangeOfCharacterFromSet:notDigits].location != NSNotFound) return -1;
+    NSInteger hour = parts[0].integerValue;
+    NSInteger minute = parts[1].integerValue;
+    return hour < 24 && minute < 60 ? hour * 60 + minute : -1;
+}
+
+- (void)editSchedule:(YTNextViewingProfile *)profile {
+    BOOL scheduled = [self.store.dailySchedule[@"profile"] isEqual:profile.identifier.UUIDString];
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Daily Schedule")
+        message:YTKACELocalized(@"Enter start and end in 24-hour time. The daily profile takes over during this window and restores your selection afterward.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    NSArray *fields = @[@"start", @"end"];
+    NSArray *labels = @[@"Start time", @"End time"];
+    for (NSUInteger index = 0; index < fields.count; index++) {
+        [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+            field.placeholder = YTKACELocalized(labels[index]);
+            field.accessibilityLabel = field.placeholder;
+            field.keyboardType = UIKeyboardTypeNumbersAndPunctuation;
+            if (scheduled) {
+                NSInteger minutes = [self.store.dailySchedule[fields[index]] integerValue];
+                field.text = [NSString stringWithFormat:@"%02ld:%02ld", (long)(minutes / 60), (long)(minutes % 60)];
+            }
+        }];
+    }
+    __weak UIAlertController *weakEditor = editor;
+    __weak YTNextViewingProfilesController *weakSelf = self;
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            NSInteger start = ScheduleMinute(weakEditor.textFields.firstObject.text);
+            NSInteger end = ScheduleMinute(weakEditor.textFields.lastObject.text);
+            if (start < 0 || end < 0 || start == end ||
+                ![weakSelf.store setDailyScheduleForProfile:profile.identifier startMinute:(NSUInteger)start endMinute:(NSUInteger)end]) {
+                YTKACEShowNotice(YTKACELocalized(@"Schedule could not be saved. Enter two different times."));
+                return;
+            }
+            [weakSelf refresh];
+        }]];
+    if (scheduled) {
+        [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Remove Schedule") style:UIAlertActionStyleDestructive
+            handler:^(__unused UIAlertAction *action) {
+                if ([weakSelf.store clearDailySchedule]) [weakSelf refresh];
+            }]];
+    }
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
+- (BOOL)saveOverride:(id)value key:(NSString *)key identifier:(NSUUID *)identifier {
+    for (YTNextViewingProfile *current in self.store.profiles) {
+        if (![current.identifier isEqual:identifier]) continue;
+        NSMutableDictionary *overrides = [current.overrides mutableCopy];
+        overrides[key] = value;
+        YTNextViewingProfile *updated = [current profileWithOverrides:overrides error:nil];
+        return updated != nil && [self.store saveProfile:updated];
+    }
+    return NO;
+}
+
+- (void)editLimit:(NSString *)key title:(NSString *)title maximum:(NSInteger)maximum profile:(YTNextViewingProfile *)profile {
+    BOOL session = [key isEqual:@"sessionMinutes"];
+    NSString *message = session ? @"A local session runs from the first play across pauses and track changes. Leave blank to turn off the limit."
+        : @"Prefills the local sleep timer. Leave blank to use its standard choices.";
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(title)
+        message:YTKACELocalized(message) preferredStyle:UIAlertControllerStyleAlert];
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = [profile.overrides[key] stringValue];
+        field.placeholder = YTKACELocalized(@"Minutes");
+        field.accessibilityLabel = field.placeholder;
+        field.keyboardType = UIKeyboardTypeNumberPad;
+    }];
+    __weak UIAlertController *weakEditor = editor;
+    __weak YTNextViewingProfilesController *weakSelf = self;
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Save") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) {
+            NSString *text = weakEditor.textFields.firstObject.text ?: @"";
+            NSScanner *scanner = [NSScanner scannerWithString:text];
+            NSInteger minutes = 0;
+            if (text.length > 0 && (text.length > 3 || ![scanner scanInteger:&minutes] || !scanner.isAtEnd ||
+                minutes < 1 || minutes > maximum)) {
+                YTKACEShowNotice(YTKACELocalized(@"Enter a valid duration in minutes."));
+                return;
+            }
+            if (![weakSelf saveOverride:text.length == 0 ? nil : @(minutes) key:key identifier:profile.identifier]) {
+                YTKACEShowNotice(YTKACELocalized(@"Could Not Save Profile"));
+            }
+        }]];
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
+- (void)editLocalPlayback:(YTNextViewingProfile *)profile {
+    UIAlertController *choices = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Local Playback")
+        message:YTKACELocalized(@"Repeat takes precedence over advancing to the next item.") preferredStyle:UIAlertControllerStyleAlert];
+    NSDictionary *labels = @{@"localAutoplay": @"Autoplay next item", @"localRepeat": @"Repeat current item"};
+    __weak YTNextViewingProfilesController *weakSelf = self;
+    for (NSString *key in @[@"localAutoplay", @"localRepeat"]) {
+        NSNumber *current = profile.overrides[key];
+        NSString *detail = current == nil ? @"Default" : (current.boolValue ? @"On" : @"Off");
+        NSString *label = [NSString stringWithFormat:@"%@ · %@", YTKACELocalized(labels[key]), YTKACELocalized(detail)];
+        [choices addAction:[UIAlertAction actionWithTitle:label style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            id next = current == nil ? @YES : (current.boolValue ? @NO : nil);
+            if (![weakSelf saveOverride:next key:key identifier:profile.identifier]) {
+                YTKACEShowNotice(YTKACELocalized(@"Could Not Save Profile"));
+            } else {
+                for (YTNextViewingProfile *updated in weakSelf.store.profiles) {
+                    if ([updated.identifier isEqual:profile.identifier]) [weakSelf editLocalPlayback:updated];
+                }
+            }
+        }]];
+    }
+    [choices addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Done") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:choices animated:YES completion:nil];
+}
+
+- (void)editStudios:(YTNextViewingProfile *)profile {
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Studio Preferences")
+        message:YTKACELocalized(@"Set preferences for this profile. Unsaved preferences use your global settings.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    __weak YTNextViewingProfilesController *weakSelf = self;
+    NSArray *keys = @[@"appearance", @"gestures", @"subtitles"];
+    NSArray *labels = @[@"Appearance", @"Gestures", @"Subtitles"];
+    [keys enumerateObjectsUsingBlock:^(NSString *key, NSUInteger index, __unused BOOL *stop) {
+        [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(labels[index]) style:UIAlertActionStyleDefault
+            handler:^(__unused UIAlertAction *action) {
+                BOOL (^save)(NSDictionary *) = ^BOOL(NSDictionary *value) {
+                    return [weakSelf saveOverride:value key:key identifier:profile.identifier];
+                };
+                NSDictionary *settings = profile.overrides[key];
+                UIViewController *studio = index == 0 ? YTNextMakeProfileAppearanceStudio(settings, save)
+                    : (index == 1 ? YTNextMakeProfileGestureStudio(settings, save) : YTNextMakeProfileSubtitleStudio(settings, save));
+                [weakSelf.navigationController pushViewController:studio animated:YES];
+            }]];
+    }];
+    [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Sleep Timer Preference") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) { [weakSelf editLimit:@"sleepMinutes" title:@"Sleep Timer Preference" maximum:720 profile:profile]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Local Session Limit") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) { [weakSelf editLimit:@"sessionMinutes" title:@"Local Session Limit" maximum:240 profile:profile]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Local Playback") style:UIAlertActionStyleDefault
+        handler:^(__unused UIAlertAction *action) { [weakSelf editLocalPlayback:profile]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Reset Profile Preferences") style:UIAlertActionStyleDestructive
+        handler:^(__unused UIAlertAction *action) { [weakSelf confirmReset:profile]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:menu animated:YES completion:nil];
+}
+
+- (void)confirmReset:(YTNextViewingProfile *)profile {
+    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Reset Profile Preferences")
+        message:YTKACELocalized(@"Remove this profile’s playback preferences, Home rules and Studio overrides.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    __weak YTNextViewingProfilesController *weakSelf = self;
+    [confirm addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Reset") style:UIAlertActionStyleDestructive
+        handler:^(__unused UIAlertAction *action) {
+            for (YTNextViewingProfile *current in weakSelf.store.profiles) {
+                if (![current.identifier isEqual:profile.identifier]) continue;
+                NSDictionary *rules = @{@"allowlistOnly": @NO, @"allowedChannels": @[], @"blockedChannels": @[],
+                    @"blockedTitles": @[], @"keywords": @[]};
+                YTNextViewingProfile *reset = [[current profileWithIdentifier:current.identifier name:current.name
+                    playback:@{} error:nil] profileWithOverrides:@{} error:nil];
+                reset = [reset profileWithContentRules:rules error:nil];
+                if (reset == nil || ![weakSelf.store saveProfile:reset]) YTKACEShowNotice(YTKACELocalized(@"Could Not Save Profile"));
+                [weakSelf refresh];
+                return;
+            }
+        }]];
+    [confirm addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:confirm animated:YES completion:nil];
 }
 
 - (void)editContentRules:(YTNextViewingProfile *)profile {

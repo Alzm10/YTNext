@@ -1,5 +1,8 @@
 #import "YTNextViewingProfile.h"
 #import "LocalContentRules.hpp"
+#import "YTNextAppearance.h"
+#import "YTNextLocalGestureSettings.h"
+#import "YTNextLocalSubtitleStyle.h"
 #import <CoreFoundation/CoreFoundation.h>
 #include <utility>
 #include <cmath>
@@ -64,6 +67,36 @@ static BOOL ValidPlayback(id value) {
     return YES;
 }
 
+static BOOL MatchesStudioChoices(id input, NSDictionary *normalized) {
+    if (![input isKindOfClass:NSDictionary.class] || ![input isEqual:normalized]) return NO;
+    for (id value in [input allValues]) if (IsBoolean(value)) return NO;
+    return YES;
+}
+
+static BOOL ValidOverrides(id value) {
+    if (![value isKindOfClass:NSDictionary.class] || [value count] > 7) return NO;
+    for (NSString *key in value) {
+        id choice = value[key];
+        if ([key isEqual:@"appearance"]) {
+            if (YTNextValidateAppearance(choice) == nil) return NO;
+        } else if ([key isEqual:@"gestures"]) {
+            if (!MatchesStudioChoices(choice, YTNextLocalGestureSettings(choice))) return NO;
+        } else if ([key isEqual:@"subtitles"]) {
+            if (!MatchesStudioChoices(choice, YTNextLocalSubtitleStyle(choice))) return NO;
+        } else if ([key isEqual:@"localAutoplay"] || [key isEqual:@"localRepeat"]) {
+            if (!IsBoolean(choice)) return NO;
+        } else if ([key isEqual:@"sleepMinutes"] || [key isEqual:@"sessionMinutes"]) {
+            if (![choice isKindOfClass:NSNumber.class] || IsBoolean(choice)) return NO;
+            double minutes = [choice doubleValue];
+            if (!std::isfinite(minutes) || minutes != std::floor(minutes) ||
+                minutes < 1 || minutes > ([key isEqual:@"sleepMinutes"] ? 720 : 240)) return NO;
+        } else {
+            return NO;
+        }
+    }
+    return YES;
+}
+
 static NSArray<NSString *> *ParseRules(id value, bool channel, std::vector<std::string> &output) {
     if (![value isKindOfClass:NSArray.class] || [value count] > MaximumRulesPerList) return nil;
     NSMutableArray *clean = [NSMutableArray arrayWithCapacity:[value count]];
@@ -116,6 +149,7 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
         _record = [record copy];
         _contentRules = [_record[@"rules"] copy];
         _playback = [_record[@"playback"] copy] ?: @{};
+        _overrides = [_record[@"overrides"] copy] ?: @{};
         _filters = std::move(filters);
     }
     return self;
@@ -130,8 +164,12 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
     if (raw == nil) return nil;
     id schema = [raw isKindOfClass:NSDictionary.class] ? raw[@"schema"] : nil;
     BOOL legacy = [schema isEqual:@1] && !IsBoolean(schema);
-    BOOL current = [schema isEqual:@2] && ExactKeys(raw, @[@"schema", @"id", @"name", @"rules", @"playback"])
-        && ValidPlayback(raw[@"playback"]);
+    BOOL versionTwo = [schema isEqual:@2] &&
+        ExactKeys(raw, @[@"schema", @"id", @"name", @"rules", @"playback"]);
+    BOOL versionThree = [schema isEqual:@3] &&
+        ExactKeys(raw, @[@"schema", @"id", @"name", @"rules", @"playback", @"overrides"]) &&
+        ValidOverrides(raw[@"overrides"]);
+    BOOL current = (versionTwo || versionThree) && ValidPlayback(raw[@"playback"]);
     if ((!legacy && !current) || (legacy && !ExactKeys(raw, @[@"schema", @"id", @"name", @"rules"])) ||
         !ValidText(raw[@"id"], 36) || !ValidText(raw[@"name"], 80)) {
         ProfileError(error, @"The viewing profile version or fields are invalid.");
@@ -168,6 +206,7 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
         @"rules": @{@"allowlistOnly": @(filters.allowlistOnly), @"allowedChannels": allowed,
             @"blockedChannels": blocked, @"blockedTitles": titles, @"keywords": keywords}} mutableCopy];
     if (current) record[@"playback"] = raw[@"playback"];
+    if (versionThree) record[@"overrides"] = raw[@"overrides"];
     return [[self alloc] initWithIdentifier:identifier name:name record:record filters:std::move(filters)];
 }
 
@@ -178,10 +217,23 @@ static YTNextContentDecision Decision(ytnext::FilterDecision decision) {
         return nil;
     }
     NSMutableDictionary *updated = [_record mutableCopy];
-    updated[@"schema"] = @2;
+    updated[@"schema"] = _record[@"overrides"] == nil ? @2 : @3;
     updated[@"id"] = identifier.UUIDString;
     updated[@"name"] = name;
     updated[@"playback"] = playback;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:updated options:0 error:error];
+    return data == nil ? nil : [YTNextViewingProfile profileWithJSON:data error:error];
+}
+
+- (instancetype)profileWithOverrides:(NSDictionary<NSString *, id> *)overrides error:(NSError **)error {
+    if (!ValidOverrides(overrides)) {
+        ProfileError(error, @"The viewing profile Studio settings are invalid.");
+        return nil;
+    }
+    NSMutableDictionary *updated = [_record mutableCopy];
+    updated[@"schema"] = @3;
+    updated[@"playback"] = self.playback;
+    updated[@"overrides"] = overrides;
     NSData *data = [NSJSONSerialization dataWithJSONObject:updated options:0 error:error];
     return data == nil ? nil : [YTNextViewingProfile profileWithJSON:data error:error];
 }

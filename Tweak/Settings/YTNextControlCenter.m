@@ -10,6 +10,7 @@
 #import "../Product/YTNextLocalGestureSettings.h"
 #import "../Product/YTNextChannelPlayback.h"
 #import "../Product/YTNextHomeFilters.h"
+#import "../Product/YTNextViewingProfileStore.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/StartupRecovery.h"
 #import "../Runtime/Preferences.h"
@@ -153,8 +154,7 @@ static void PresentChannelSpeed(UIViewController *source) {
 }
 
 static void PresentLocalGestureChoice(UIViewController *source, NSString *key, NSString *title,
-    NSArray<NSString *> *options) {
-    NSDictionary *settings = YTNextLocalGestureSettings(YTKACEPreferenceObject(YTNextLocalGestureSettingsKey));
+    NSArray<NSString *> *options, NSDictionary *settings, BOOL (^save)(NSDictionary *)) {
     NSUInteger selected = [settings[key] unsignedIntegerValue];
     NSString *message = [key isEqual:@"tripleTap"] ?
         YTKACELocalized(@"Triple tap takes priority over double tap, which can slightly delay the double-tap action.") : nil;
@@ -163,11 +163,12 @@ static void PresentLocalGestureChoice(UIViewController *source, NSString *key, N
     [options enumerateObjectsUsingBlock:^(NSString *option, NSUInteger index, __unused BOOL *stop) {
         UIAlertAction *action = [UIAlertAction actionWithTitle:YTKACELocalized(option) style:UIAlertActionStyleDefault
             handler:^(__unused UIAlertAction *entry) {
-                NSMutableDictionary *next = [YTNextLocalGestureSettings(
-                    YTKACEPreferenceObject(YTNextLocalGestureSettingsKey)) mutableCopy];
+                NSMutableDictionary *next = [settings mutableCopy];
                 if ([next[key] isEqual:@(index)]) return;
                 next[key] = @(index);
-                YTKACESetPreferenceObject(YTNextLocalGestureSettingsKey, YTNextLocalGestureSettings(next));
+                if (!save(YTNextLocalGestureSettings(next))) {
+                    YTKACEShowNotice(YTKACELocalized(@"Could Not Save Profile"));
+                }
             }];
         [choices addAction:action];
         if (selected == index) choices.preferredAction = action;
@@ -176,31 +177,52 @@ static void PresentLocalGestureChoice(UIViewController *source, NSString *key, N
     [source presentViewController:choices animated:YES completion:nil];
 }
 
-static UIViewController *MakeLocalGestureStudio(void) {
+static UIViewController *MakeGestureStudio(NSDictionary *initial, BOOL (^saveProfile)(NSDictionary *)) {
     NSArray *actions = @[@"Off", @"Directional Seek and Play/Pause", @"Play or Pause", @"Playback Speed",
         @"Captions", @"Player Options"];
+    __block NSDictionary *profileSettings = initial == nil ? nil : YTNextLocalGestureSettings(initial);
+    BOOL (^save)(NSDictionary *) = ^BOOL(NSDictionary *settings) {
+        if (saveProfile != nil) {
+            if (!saveProfile(settings)) return NO;
+            profileSettings = settings;
+        } else {
+            YTKACESetPreferenceObject(YTNextLocalGestureSettingsKey, settings);
+        }
+        return YES;
+    };
+    NSDictionary *(^current)(void) = ^NSDictionary *{
+        return profileSettings ?: YTNextLocalGestureSettings(YTKACEPreferenceObject(YTNextLocalGestureSettingsKey));
+    };
     YTNextCenterList *page = [[YTNextCenterList alloc] initWithStyle:UITableViewStyleInsetGrouped];
-    page.title = YTKACELocalized(@"Local Gesture Studio");
+    page.title = YTKACELocalized(saveProfile == nil ? @"Local Gesture Studio" : @"Profile Gestures");
     page.sections = @[@{@"title": @"Local Video", @"rows": @[
         CenterRow(@"Double Tap", @"Choose what happens after two taps.", @"hand.tap",
-            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"doubleTap", @"Double Tap", actions); }),
+            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"doubleTap", @"Double Tap", actions, current(), save); }),
         CenterRow(@"Triple Tap", @"Three taps can take priority over two taps.", @"hand.tap",
-            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"tripleTap", @"Triple Tap", actions); }),
+            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"tripleTap", @"Triple Tap", actions, current(), save); }),
         CenterRow(@"Long Press", @"Choose what happens when you hold on the video.", @"hand.point.up",
-            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"longPress", @"Long Press", actions); }),
+            ^(UIViewController *source) { PresentLocalGestureChoice(source, @"longPress", @"Long Press", actions, current(), save); }),
         CenterRow(@"Seek Interval", @"Choose how far directional taps seek.", @"gobackward",
             ^(UIViewController *source) { PresentLocalGestureChoice(source, @"seekInterval", @"Seek Interval",
-                @[@"5 Seconds", @"10 Seconds", @"15 Seconds", @"30 Seconds"]); }),
+                @[@"5 Seconds", @"10 Seconds", @"15 Seconds", @"30 Seconds"], current(), save); }),
         CenterRow(@"Swipe Sensitivity", @"Adjust swipe movement when player gestures are on.", @"slider.horizontal.3",
             ^(UIViewController *source) { PresentLocalGestureChoice(source, @"sensitivity", @"Swipe Sensitivity",
-                @[@"Low", @"Standard", @"High"]); }),
-        CenterRow(@"Reset Gestures", @"Restore the default tap and swipe behavior.", @"arrow.counterclockwise",
-            ^(__unused UIViewController *source) {
-                YTKACESetPreferenceObject(YTNextLocalGestureSettingsKey, nil);
-                YTKACEShowNotice(YTKACELocalized(@"Local gestures reset."));
+                @[@"Low", @"Standard", @"High"], current(), save); }),
+        CenterRow(@"Reset Gestures", saveProfile == nil ? @"Restore the default tap and swipe behavior." : @"Use global gestures.",
+            @"arrow.counterclockwise", ^(__unused UIViewController *source) {
+                NSString *message = save(nil) ? @"Local gestures reset." : @"Could Not Save Profile";
+                YTKACEShowNotice(YTKACELocalized(message));
             })
     ]}];
     return page;
+}
+
+static UIViewController *MakeLocalGestureStudio(void) {
+    return MakeGestureStudio(nil, nil);
+}
+
+UIViewController *YTNextMakeProfileGestureStudio(NSDictionary *settings, BOOL (^save)(NSDictionary *)) {
+    return MakeGestureStudio(settings, save);
 }
 
 static NSArray<NSDictionary *> *PlayerStudioSections(void) {

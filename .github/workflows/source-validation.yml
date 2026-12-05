@@ -158,9 +158,15 @@ jobs:
           "$fixture_dir/test-modules"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror -c \
             Tweak/Product/YTNextViewingProfileStore.m -o "$fixture_dir/profile-store.o"
+          for model in YTNextAppearance YTNextLocalGestureSettings YTNextLocalSubtitleStyle; do
+            xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror -c \
+              "Tweak/Product/$model.m" -o "$fixture_dir/$model.o"
+          done
           xcrun --sdk macosx clang++ -std=c++17 -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_viewing_profile.mm \
-            Tweak/Product/YTNextViewingProfile.mm "$fixture_dir/profile-store.o" -o "$fixture_dir/test-profiles"
+            Tweak/Product/YTNextViewingProfile.mm "$fixture_dir/profile-store.o" \
+            "$fixture_dir/YTNextAppearance.o" "$fixture_dir/YTNextLocalGestureSettings.o" \
+            "$fixture_dir/YTNextLocalSubtitleStyle.o" -o "$fixture_dir/test-profiles"
           "$fixture_dir/test-profiles"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tests/test_bookmark_store.m \
@@ -239,7 +245,9 @@ jobs:
             Tests/test_home_filters.m -o "$fixture_dir/home-test.o"
           xcrun --sdk macosx clang++ -std=c++17 -fobjc-arc -Wall -Wextra -Werror \
             -framework Foundation -framework CoreFoundation Tweak/Product/YTNextViewingProfile.mm \
-            "$fixture_dir/home-filters.o" "$fixture_dir/home-runtime.o" "$fixture_dir/home-profile-store.o" "$fixture_dir/home-test.o" -o "$fixture_dir/test-home-filters"
+            "$fixture_dir/home-filters.o" "$fixture_dir/home-runtime.o" "$fixture_dir/home-profile-store.o" \
+            "$fixture_dir/home-test.o" "$fixture_dir/YTNextAppearance.o" "$fixture_dir/YTNextLocalGestureSettings.o" \
+            "$fixture_dir/YTNextLocalSubtitleStyle.o" -o "$fixture_dir/test-home-filters"
           "$fixture_dir/test-home-filters"
       - name: Analyze startup, recovery, player and product code with Apple Clang
         if: ${{ !cancelled() && matrix.revision == 'candidate' }}

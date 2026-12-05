@@ -11,6 +11,7 @@ Development uses `feature/ytnext-2.0` and started on `develop` at [c526367](http
 - [a903c83](https://github.com/Alzm10/YTNext/commit/a903c8351b2b2833c6cec31995f2a3c42e1887db) adds recently modified local media and sort by name, file date, size or watch progress. It uses existing file metadata and resume records.
 - [97f8328](https://github.com/Alzm10/YTNext/commit/97f83280d8d0f42fe99ed81f7a4812175287dace) corrects the native catalog fixture’s filename comparison and makes the recovery parser reject missing Saved Study bytes before decoding. Its [five-job qualification](https://github.com/Alzm10/YTNext/actions/runs/47539273029) passed, with the advisory job retried after a timeout.
 - Audio Studio adds opt-in processing through the existing local AVPlayer item audio mix. The portable tests cover leveling, EQ, clipping, fades and channel layouts. Apple compilation and device route behavior require separate evidence.
+- Viewing profile schema 3 adds independent Appearance, Gesture, Subtitle and local playback preferences without writing global settings. The profile store resolves temporary and daily scheduled selections before the saved selection. Local playback adds a session limit separate from the sleep timer.
 - The four prior local checkpoint refs and an independent ref for `568e594` are preserved. No device result or IPA is attached to the continuation.
 
 ## Recovery and release preparation

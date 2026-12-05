@@ -3,6 +3,8 @@
 #include <math.h>
 
 NSString *const YTNextViewingProfileStateKey = @"YTKACE.Preference.ViewingProfiles";
+NSNotificationName const YTNextViewingProfileDidChangeNotification = @"YTNextViewingProfileDidChangeNotification";
+static const NSUInteger MinutesPerDay = 24 * 60;
 static const NSUInteger MaximumCustomProfiles = 16;
 static const NSUInteger MaximumSavedProfileBytes = 32 * 1024;
 
@@ -36,6 +38,24 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
     return profiles;
 }
 
+static BOOL ValidMinute(id value) {
+    if (![value isKindOfClass:NSNumber.class] ||
+        CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID()) return NO;
+    double minute = [value doubleValue];
+    return isfinite(minute) && minute >= 0 && minute < MinutesPerDay && floor(minute) == minute;
+}
+
+static NSDictionary *ValidateSchedule(id schedule, NSArray<YTNextViewingProfile *> *profiles) {
+    if (![schedule isKindOfClass:NSDictionary.class] || [schedule count] != 3 ||
+        !ValidMinute(schedule[@"start"]) || !ValidMinute(schedule[@"end"]) ||
+        [schedule[@"start"] isEqual:schedule[@"end"]] ||
+        ![schedule[@"profile"] isKindOfClass:NSString.class]) return nil;
+    for (YTNextViewingProfile *profile in profiles) {
+        if ([profile.identifier.UUIDString isEqual:schedule[@"profile"]]) return [schedule copy];
+    }
+    return nil;
+}
+
 @implementation YTNextViewingProfileStore {
     NSUserDefaults *_defaults;
     NSArray<YTNextViewingProfile *> *_customProfiles;
@@ -44,6 +64,11 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
     YTNextViewingProfile *_temporaryProfile;
     NSTimeInterval _temporaryDeadline;
     BOOL _canModify;
+    NSDictionary<NSString *, id> *_dailySchedule;
+    NSTimer *_changeTimer;
+    BOOL _changeQueued;
+    YTNextViewingProfile *_notifiedProfile;
+    BOOL _notifiedTemporary;
 }
 
 + (instancetype)sharedStore {
@@ -64,6 +89,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         _activeProfile = BuiltInProfiles().firstObject;
         id record = [defaults objectForKey:YTNextViewingProfileStateKey];
         _canModify = record == nil || [self loadRecord:record];
+        if (_dailySchedule != nil) [self queueProfileChange];
     }
     return self;
 }
@@ -84,6 +110,8 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         [profiles addObject:profile];
     }
     NSArray<YTNextViewingProfile *> *all = [BuiltInProfiles() arrayByAddingObjectsFromArray:profiles];
+    NSDictionary *schedule = ValidateSchedule(record[@"dailySchedule"], all);
+    if (record[@"dailySchedule"] != nil && schedule == nil) return NO;
     id rawFavorites = record[@"favorites"];
     NSArray *favorites = [rawFavorites isKindOfClass:NSArray.class] && [rawFavorites count] <= all.count
         ? rawFavorites : @[];
@@ -97,6 +125,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
             _activeProfile = profile;
             _customProfiles = [profiles copy];
             _favoriteIdentifiers = [eligibleFavorites copy];
+            _dailySchedule = schedule;
             return YES;
         }
     }
@@ -110,8 +139,85 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
 - (YTNextViewingProfile *)activeProfile {
     @synchronized (self) {
         [self expireTemporaryProfile];
-        return _temporaryProfile ?: _activeProfile;
+        if (_temporaryProfile != nil || _dailySchedule == nil) return _temporaryProfile ?: _activeProfile;
+        return [self activeProfileAtDate:NSDate.date calendar:NSCalendar.autoupdatingCurrentCalendar];
     }
+}
+
+- (YTNextViewingProfile *)activeProfileAtDate:(NSDate *)date calendar:(NSCalendar *)calendar {
+    @synchronized (self) {
+        [self expireTemporaryProfile];
+        if (_temporaryProfile != nil || _dailySchedule == nil) return _temporaryProfile ?: _activeProfile;
+        NSDateComponents *time = [calendar components:NSCalendarUnitHour | NSCalendarUnitMinute fromDate:date];
+        NSUInteger minute = (NSUInteger)(time.hour * 60 + time.minute);
+        NSUInteger start = [_dailySchedule[@"start"] unsignedIntegerValue];
+        NSUInteger end = [_dailySchedule[@"end"] unsignedIntegerValue];
+        BOOL inWindow = start < end ? minute >= start && minute < end : minute >= start || minute < end;
+        if (inWindow) {
+            for (YTNextViewingProfile *profile in self.profiles) {
+                if ([profile.identifier.UUIDString isEqual:_dailySchedule[@"profile"]]) return profile;
+            }
+        }
+        return _activeProfile;
+    }
+}
+
+- (NSDictionary<NSString *, id> *)dailySchedule {
+    @synchronized (self) { return _dailySchedule; }
+}
+
+// A single main run-loop timer expires temporary selections and checks the two daily boundaries.
+- (void)queueProfileChange {
+    @synchronized (self) {
+        if (_changeQueued) return;
+        _changeQueued = YES;
+    }
+    __weak YTNextViewingProfileStore *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        YTNextViewingProfileStore *store = weakSelf;
+        if (store == nil) return;
+        [store refreshChangeTimer];
+        YTNextViewingProfile *active = store.activeProfile;
+        BOOL temporary = store.hasTemporaryProfile;
+        if (store->_notifiedProfile != active || store->_notifiedTemporary != temporary) {
+            store->_notifiedProfile = active;
+            store->_notifiedTemporary = temporary;
+            [NSNotificationCenter.defaultCenter postNotificationName:YTNextViewingProfileDidChangeNotification object:store];
+        }
+    });
+}
+
+- (void)refreshChangeTimer {
+    @synchronized (self) {
+        _changeQueued = NO;
+        [_changeTimer invalidate];
+        _changeTimer = nil;
+        NSTimeInterval delay = INFINITY;
+        if (_temporaryProfile != nil) {
+            delay = _temporaryDeadline - NSProcessInfo.processInfo.systemUptime;
+        }
+        if (_dailySchedule != nil) {
+            // Recheck at minute boundaries so local clock and timezone changes are reflected.
+            NSTimeInterval now = NSDate.date.timeIntervalSinceReferenceDate;
+            delay = fmin(delay, 60.0 - fmod(now, 60.0));
+        }
+        if (!isfinite(delay)) return;
+        __weak YTNextViewingProfileStore *weakSelf = self;
+        _changeTimer = [NSTimer timerWithTimeInterval:fmax(0.02, delay) repeats:NO block:^(__unused NSTimer *timer) {
+            YTNextViewingProfileStore *store = weakSelf;
+            [store expireAndUpdateSchedule];
+        }];
+        [NSRunLoop.mainRunLoop addTimer:_changeTimer forMode:NSRunLoopCommonModes];
+    }
+}
+
+- (void)expireAndUpdateSchedule {
+    @synchronized (self) { [self expireTemporaryProfile]; }
+    [self queueProfileChange];
+}
+
+- (void)dealloc {
+    [_changeTimer invalidate];
 }
 
 - (NSSet<NSUUID *> *)favoriteIdentifiers {
@@ -123,6 +229,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
 - (void)expireTemporaryProfile {
     if (_temporaryProfile != nil && NSProcessInfo.processInfo.systemUptime >= _temporaryDeadline) {
         _temporaryProfile = nil;
+        [self queueProfileChange];
     }
 }
 
@@ -142,7 +249,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
 
 // The caller holds the store lock. One defaults record commits the list, selection and favorites together.
 - (BOOL)commitProfiles:(NSArray<YTNextViewingProfile *> *)profiles active:(YTNextViewingProfile *)active
-    favorites:(NSSet<NSUUID *> *)favorites {
+    favorites:(NSSet<NSUUID *> *)favorites schedule:(NSDictionary *)schedule {
     if (!_canModify || profiles.count > MaximumCustomProfiles) return NO;
     NSMutableArray *records = [NSMutableArray arrayWithCapacity:profiles.count];
     for (YTNextViewingProfile *profile in profiles) {
@@ -154,12 +261,14 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
     for (YTNextViewingProfile *profile in [BuiltInProfiles() arrayByAddingObjectsFromArray:profiles]) {
         if ([favorites containsObject:profile.identifier]) [favoriteIDs addObject:profile.identifier.UUIDString];
     }
-    [_defaults setObject:@{@"schema": @1, @"profiles": records, @"active": active.identifier.UUIDString,
-        @"favorites": favoriteIDs}
-                 forKey:YTNextViewingProfileStateKey];
+    NSMutableDictionary *record = [@{@"schema": @1, @"profiles": records,
+        @"active": active.identifier.UUIDString, @"favorites": favoriteIDs} mutableCopy];
+    record[@"dailySchedule"] = schedule;
+    [_defaults setObject:record forKey:YTNextViewingProfileStateKey];
     _customProfiles = [profiles copy];
     _activeProfile = active;
     _favoriteIdentifiers = [favorites copy];
+    _dailySchedule = [schedule copy];
     return YES;
 }
 
@@ -168,8 +277,11 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         for (YTNextViewingProfile *profile in self.profiles) {
             if ([profile.identifier isEqual:identifier]) {
                 BOOL applied = _canModify && (profile == _activeProfile ||
-                    [self commitProfiles:_customProfiles active:profile favorites:_favoriteIdentifiers]);
-                if (applied) _temporaryProfile = nil;
+                    [self commitProfiles:_customProfiles active:profile favorites:_favoriteIdentifiers schedule:_dailySchedule]);
+                if (applied) {
+                    _temporaryProfile = nil;
+                    [self queueProfileChange];
+                }
                 return applied;
             }
         }
@@ -184,6 +296,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
             if (![profile.identifier isEqual:identifier]) continue;
             _temporaryDeadline = NSProcessInfo.processInfo.systemUptime + seconds;
             _temporaryProfile = profile;
+            [self queueProfileChange];
             return YES;
         }
         return NO;
@@ -191,7 +304,11 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
 }
 
 - (void)endTemporaryProfile {
-    @synchronized (self) { _temporaryProfile = nil; }
+    @synchronized (self) {
+        if (_temporaryProfile == nil) return;
+        _temporaryProfile = nil;
+        [self queueProfileChange];
+    }
 }
 
 - (BOOL)saveProfile:(YTNextViewingProfile *)profile {
@@ -205,8 +322,11 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
         if (existing == NSNotFound) [profiles addObject:profile];
         else profiles[existing] = profile;
         BOOL saved = [self commitProfiles:profiles active:[_activeProfile.identifier isEqual:profile.identifier]
-            ? profile : _activeProfile favorites:_favoriteIdentifiers];
-        if (saved && [_temporaryProfile.identifier isEqual:profile.identifier]) _temporaryProfile = profile;
+            ? profile : _activeProfile favorites:_favoriteIdentifiers schedule:_dailySchedule];
+        if (saved) {
+            if ([_temporaryProfile.identifier isEqual:profile.identifier]) _temporaryProfile = profile;
+            [self queueProfileChange];
+        }
         return saved;
     }
 }
@@ -220,7 +340,7 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
             NSMutableSet *updated = [_favoriteIdentifiers mutableCopy];
             if (favorite) [updated addObject:identifier];
             else [updated removeObject:identifier];
-            return [self commitProfiles:_customProfiles active:_activeProfile favorites:updated];
+            return [self commitProfiles:_customProfiles active:_activeProfile favorites:updated schedule:_dailySchedule];
         }
         return NO;
     }
@@ -234,12 +354,36 @@ static NSArray<YTNextViewingProfile *> *BuiltInProfiles(void) {
             [profiles removeObject:profile];
             NSMutableSet *favorites = [_favoriteIdentifiers mutableCopy];
             [favorites removeObject:identifier];
+            NSDictionary *schedule = [_dailySchedule[@"profile"] isEqual:identifier.UUIDString] ? nil : _dailySchedule;
             BOOL removed = [self commitProfiles:profiles active:[_activeProfile.identifier isEqual:identifier]
-                ? BuiltInProfiles().firstObject : _activeProfile favorites:favorites];
-            if (removed && [_temporaryProfile.identifier isEqual:identifier]) _temporaryProfile = nil;
+                ? BuiltInProfiles().firstObject : _activeProfile favorites:favorites schedule:schedule];
+            if (removed) {
+                if ([_temporaryProfile.identifier isEqual:identifier]) _temporaryProfile = nil;
+                [self queueProfileChange];
+            }
             return removed;
         }
         return NO;
+    }
+}
+
+- (BOOL)setDailyScheduleForProfile:(NSUUID *)identifier startMinute:(NSUInteger)start endMinute:(NSUInteger)end {
+    if (identifier == nil) return NO;
+    @synchronized (self) {
+        NSDictionary *schedule = ValidateSchedule(@{@"profile": identifier.UUIDString, @"start": @(start), @"end": @(end)},
+            self.profiles);
+        if (schedule == nil || ![self commitProfiles:_customProfiles active:_activeProfile
+            favorites:_favoriteIdentifiers schedule:schedule]) return NO;
+        [self queueProfileChange];
+        return YES;
+    }
+}
+
+- (BOOL)clearDailySchedule {
+    @synchronized (self) {
+        if (![self commitProfiles:_customProfiles active:_activeProfile favorites:_favoriteIdentifiers schedule:nil]) return NO;
+        [self queueProfileChange];
+        return YES;
     }
 }
 

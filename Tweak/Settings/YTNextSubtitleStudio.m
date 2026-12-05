@@ -1,4 +1,6 @@
 #import "YTNextSubtitleStudio.h"
+#import "YTNextAppearanceStudio.h"
+#import "../UI/Notice.h"
 #import "../Product/YTNextLocalSubtitleStyle.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/Preferences.h"
@@ -26,6 +28,7 @@ void YTNextApplyLocalSubtitleStyle(UILabel *label, NSDictionary<NSString *, NSNu
 @interface YTNextSubtitleStudio : UITableViewController
 @property(nonatomic, copy) NSDictionary<NSString *, NSNumber *> *style;
 @property(nonatomic, strong) UILabel *preview;
+@property(nonatomic, copy) BOOL (^saveProfileStyle)(NSDictionary *);
 @end
 
 @implementation YTNextSubtitleStudio
@@ -40,8 +43,8 @@ void YTNextApplyLocalSubtitleStyle(UILabel *label, NSDictionary<NSString *, NSNu
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = YTKACELocalized(@"Subtitle Studio");
-    self.style = YTNextLocalSubtitleStyle(YTKACEPreferenceObject(YTNextLocalSubtitleStyleKey));
+    self.title = YTKACELocalized(self.saveProfileStyle != nil ? @"Profile Subtitles" : @"Subtitle Studio");
+    if (self.style == nil) self.style = YTNextLocalSubtitleStyle(YTKACEPreferenceObject(YTNextLocalSubtitleStyleKey));
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"subtitle-studio"];
     self.preview = [UILabel new];
@@ -54,14 +57,28 @@ void YTNextApplyLocalSubtitleStyle(UILabel *label, NSDictionary<NSString *, NSNu
     [self refreshPreview];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    YTNextStyleStudioTable(self.tableView);
+}
+
 - (void)refreshPreview {
     YTNextApplyLocalSubtitleStyle(self.preview, self.style);
     [self.tableView reloadData];
 }
 
 - (void)resetStyle {
-    self.style = YTNextLocalSubtitleStyle(nil);
-    YTKACESetPreferenceObject(YTNextLocalSubtitleStyleKey, nil);
+    [self saveSubtitleStyle:nil];
+}
+
+- (void)saveSubtitleStyle:(NSDictionary *)style {
+    if (self.saveProfileStyle != nil && !self.saveProfileStyle(style)) {
+        YTKACEShowNotice(YTKACELocalized(@"Could Not Save Profile"));
+        return;
+    }
+    if (self.saveProfileStyle == nil) YTKACESetPreferenceObject(YTNextLocalSubtitleStyleKey, style);
+    self.style = YTNextLocalSubtitleStyle(style ?: (self.saveProfileStyle != nil ?
+        YTKACEPreferenceObject(YTNextLocalSubtitleStyleKey) : nil));
     [self refreshPreview];
 }
 
@@ -127,9 +144,7 @@ void YTNextApplyLocalSubtitleStyle(UILabel *label, NSDictionary<NSString *, NSNu
                 if (page == nil || [page.style[row[0]] isEqual:@(index - 2)]) return;
                 NSMutableDictionary *next = [page.style mutableCopy];
                 next[row[0]] = @(index - 2);
-                page.style = YTNextLocalSubtitleStyle(next);
-                YTKACESetPreferenceObject(YTNextLocalSubtitleStyleKey, page.style);
-                [page refreshPreview];
+                [page saveSubtitleStyle:YTNextLocalSubtitleStyle(next)];
             }]];
     }
     [choices addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
@@ -140,4 +155,11 @@ void YTNextApplyLocalSubtitleStyle(UILabel *label, NSDictionary<NSString *, NSNu
 
 UIViewController *YTNextMakeSubtitleStudio(void) {
     return [[YTNextSubtitleStudio alloc] initWithStyle:UITableViewStyleInsetGrouped];
+}
+
+UIViewController *YTNextMakeProfileSubtitleStudio(NSDictionary *style, BOOL (^save)(NSDictionary *)) {
+    YTNextSubtitleStudio *studio = [[YTNextSubtitleStudio alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    studio.style = YTNextLocalSubtitleStyle(style ?: YTKACEPreferenceObject(YTNextLocalSubtitleStyleKey));
+    studio.saveProfileStyle = save;
+    return studio;
 }

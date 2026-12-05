@@ -1,5 +1,8 @@
 #import "../Tweak/Product/YTNextViewingProfile.h"
 #import "../Tweak/Product/YTNextViewingProfileStore.h"
+#import "../Tweak/Product/YTNextAppearance.h"
+#import "../Tweak/Product/YTNextLocalGestureSettings.h"
+#import "../Tweak/Product/YTNextLocalSubtitleStyle.h"
 #include <cassert>
 #include <cstdio>
 
@@ -74,6 +77,76 @@ static void testPlaybackStore(YTNextViewingProfile *legacy) {
     [defaults removePersistentDomainForName:domain];
 }
 
+static NSDate *timeOfDay(NSCalendar *calendar, NSInteger hour, NSInteger minute) {
+    NSDateComponents *time = [NSDateComponents new];
+    time.year = 2026;
+    time.month = 12;
+    time.day = 5;
+    time.hour = hour;
+    time.minute = minute;
+    return [calendar dateFromComponents:time];
+}
+
+static void testStudioOverrides(YTNextViewingProfile *legacy) {
+    NSDictionary *overrides = @{@"appearance": YTNextDefaultAppearance(),
+        @"gestures": YTNextLocalGestureSettings(nil), @"subtitles": YTNextLocalSubtitleStyle(nil),
+        @"localAutoplay": @NO, @"localRepeat": @YES, @"sleepMinutes": @720, @"sessionMinutes": @30};
+    YTNextViewingProfile *profile = [legacy profileWithOverrides:overrides error:nil];
+    assert(profile != nil && [profile.overrides isEqual:overrides] && profile.hasContentRules);
+    assert(legacy.overrides.count == 0 && legacy.playback.count == 0);
+    NSData *data = [profile JSONDataWithError:nil];
+    YTNextViewingProfile *copy = [YTNextViewingProfile profileWithJSON:data error:nil];
+    assert([copy.overrides isEqual:overrides]);
+    copy = [copy profileWithIdentifier:NSUUID.UUID name:@"Copy" playback:@{@"speed": @1.25} error:nil];
+    assert([copy.overrides isEqual:overrides] && [copy.playback[@"speed"] isEqual:@1.25]);
+    assert([profile profileWithOverrides:@{@"sessionMinutes": @241} error:nil] == nil);
+    assert([profile profileWithOverrides:@{@"sleepMinutes": @YES} error:nil] == nil);
+    assert([profile profileWithOverrides:@{@"appearance": @{@"mode": @"dark"}} error:nil] == nil);
+    assert([profile profileWithOverrides:@{@"gestures": @{@"seekInterval": @7}} error:nil] == nil);
+    NSMutableDictionary *bad = [YTNextLocalSubtitleStyle(nil) mutableCopy];
+    bad[@"size"] = @YES;
+    assert([profile profileWithOverrides:@{@"subtitles": bad} error:nil] == nil);
+    assert([profile profileWithOverrides:@{@"token": @"ignored"} error:nil] == nil);
+
+    NSString *domain = [@"org.ytnext.profile.schedule-fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:domain];
+    NSDictionary *global = @{@"mode": @"dark", @"accent": @"orange", @"density": @"compact", @"navigation": @"inline"};
+    [defaults setObject:global forKey:YTNextAppearancePreferenceKey];
+    YTNextViewingProfileStore *store = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
+    YTNextViewingProfile *baseline = store.profiles.firstObject;
+    YTNextViewingProfile *temporary = store.profiles[1];
+    assert([store saveProfile:profile]);
+    assert(![store setDailyScheduleForProfile:NSUUID.UUID startMinute:60 endMinute:120]);
+    assert(![store setDailyScheduleForProfile:profile.identifier startMinute:60 endMinute:60]);
+    assert(![store setDailyScheduleForProfile:profile.identifier startMinute:1440 endMinute:60]);
+    assert([store setDailyScheduleForProfile:profile.identifier startMinute:22 * 60 endMinute:6 * 60]);
+    NSCalendar *calendar = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
+    calendar.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
+    NSDate *before = timeOfDay(calendar, 21, 59);
+    NSDate *start = timeOfDay(calendar, 22, 0);
+    NSDate *overnight = timeOfDay(calendar, 5, 59);
+    NSDate *end = timeOfDay(calendar, 6, 0);
+    assert([store activeProfileAtDate:before calendar:calendar] == baseline);
+    assert([store activeProfileAtDate:start calendar:calendar] == profile);
+    assert([store activeProfileAtDate:overnight calendar:calendar] == profile);
+    assert([store activeProfileAtDate:end calendar:calendar] == baseline);
+    assert([store activateTemporaryProfile:temporary.identifier duration:60]);
+    assert([store activeProfileAtDate:start calendar:calendar] == temporary);
+    YTNextViewingProfileStore *reopened = [[YTNextViewingProfileStore alloc] initWithDefaults:defaults];
+    assert(!reopened.hasTemporaryProfile);
+    assert([[reopened activeProfileAtDate:start calendar:calendar].identifier isEqual:profile.identifier]);
+    [store endTemporaryProfile];
+    assert([store activeProfileAtDate:start calendar:calendar] == profile);
+    assert([store activateTemporaryProfile:temporary.identifier duration:0.001]);
+    [NSThread sleepForTimeInterval:0.03];
+    assert([store activeProfileAtDate:start calendar:calendar] == profile);
+    assert(!store.hasTemporaryProfile);
+    assert([[defaults objectForKey:YTNextAppearancePreferenceKey] isEqual:global]);
+    assert([store removeProfile:profile.identifier] && store.dailySchedule == nil);
+    assert([store activeProfileAtDate:start calendar:calendar] == baseline);
+    [defaults removePersistentDomainForName:domain];
+}
+
 int main() {
     @autoreleasepool {
         YTNextViewingProfile *profile = read(example());
@@ -92,6 +165,7 @@ int main() {
         assert([copy.identifier isEqual:profile.identifier]);
         assert([[copy JSONDataWithError:nil] isEqual:data]);
         testPlaybackStore(profile);
+        testStudioOverrides(profile);
 
         NSMutableDictionary *invalid = example();
         invalid[@"schema"] = @YES;

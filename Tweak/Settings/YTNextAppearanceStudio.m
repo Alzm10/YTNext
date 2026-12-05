@@ -1,14 +1,19 @@
 #import "YTNextAppearanceStudio.h"
 #import "YTKACERootOptionsController.h"
 #import "../Product/YTNextAppearance.h"
+#import "../Product/YTNextViewingProfileStore.h"
 #import "../Runtime/Localization.h"
 #import "../Runtime/Preferences.h"
 #import "../UI/Notice.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "../Runtime/YTNextConfigurationFile.h"
 
-static NSDictionary<NSString *, NSString *> *CurrentAppearance(void) {
+static NSDictionary<NSString *, NSString *> *GlobalAppearance(void) {
     return YTNextValidateAppearance(YTKACEPreferenceObject(YTNextAppearancePreferenceKey)) ?: YTNextDefaultAppearance();
+}
+
+static NSDictionary<NSString *, NSString *> *CurrentAppearance(void) {
+    return YTNextViewingProfileStore.sharedStore.activeProfile.overrides[@"appearance"] ?: GlobalAppearance();
 }
 
 static UIColor *Accent(NSString *accent) {
@@ -18,9 +23,8 @@ static UIColor *Accent(NSString *accent) {
     return UIColor.systemBlueColor;
 }
 
-void YTNextApplySettingsTheme(UINavigationController *navigation) {
+static void ApplySettingsTheme(UINavigationController *navigation, NSDictionary *theme) {
     if (!YTKACEOwnsNavigationController(navigation)) return;
-    NSDictionary *theme = CurrentAppearance();
     NSString *mode = theme[@"mode"];
     UIUserInterfaceStyle style = UIUserInterfaceStyleUnspecified;
     if ([mode isEqual:@"light"]) style = UIUserInterfaceStyleLight;
@@ -30,13 +34,20 @@ void YTNextApplySettingsTheme(UINavigationController *navigation) {
     navigation.navigationBar.prefersLargeTitles = [theme[@"navigation"] isEqual:@"large"];
 }
 
-void YTNextStyleStudioTable(UITableView *tableView) {
-    NSDictionary *theme = CurrentAppearance();
+void YTNextApplySettingsTheme(UINavigationController *navigation) {
+    ApplySettingsTheme(navigation, CurrentAppearance());
+}
+
+static void StyleStudioTable(UITableView *tableView, NSDictionary *theme) {
     BOOL compact = [theme[@"density"] isEqual:@"compact"];
     tableView.rowHeight = UITableViewAutomaticDimension;
     tableView.estimatedRowHeight = compact ? 54 : 66;
     tableView.sectionHeaderTopPadding = compact ? 6 : 18;
     tableView.backgroundColor = [theme[@"mode"] isEqual:@"oled"] ? UIColor.blackColor : UIColor.systemGroupedBackgroundColor;
+}
+
+void YTNextStyleStudioTable(UITableView *tableView) {
+    StyleStudioTable(tableView, CurrentAppearance());
 }
 
 UIListContentConfiguration *YTNextStudioRow(NSString *title, NSString *detail, NSString *symbol) {
@@ -76,20 +87,35 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *ThemePresets(void) {
 @interface YTNextAppearanceStudio : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic, strong) NSURL *exportFolder;
 @property(nonatomic) BOOL importing;
+@property(nonatomic, copy) NSDictionary *editedTheme;
+@property(nonatomic, copy) BOOL (^saveProfileTheme)(NSDictionary *theme);
 @end
 
 @implementation YTNextAppearanceStudio
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = YTKACELocalized(@"Appearance Studio");
+    self.title = YTKACELocalized(self.saveProfileTheme != nil ? @"Profile Appearance" : @"Appearance Studio");
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"theme"];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    [self applyPreviewTheme];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
     YTNextApplySettingsTheme(self.navigationController);
-    YTNextStyleStudioTable(self.tableView);
+}
+
+- (NSDictionary *)selectedTheme {
+    return self.saveProfileTheme != nil ? self.editedTheme : GlobalAppearance();
+}
+
+- (void)applyPreviewTheme {
+    ApplySettingsTheme(self.navigationController, self.selectedTheme);
+    StyleStudioTable(self.tableView, self.selectedTheme);
 }
 
 - (void)dealloc {
@@ -98,7 +124,7 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *ThemePresets(void) {
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     (void)tableView;
-    return 6;
+    return self.saveProfileTheme != nil ? 5 : 6;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -127,7 +153,7 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *ThemePresets(void) {
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     cell.backgroundView = nil;
     cell.accessibilityTraits = UIAccessibilityTraitButton;
-    NSDictionary *selected = CurrentAppearance();
+    NSDictionary *selected = self.selectedTheme;
     NSUInteger row = (NSUInteger)path.row;
     if (path.section == 0 && row == 0) {
         cell.contentConfiguration = YTNextStudioRow(@"Studio Preview", @"Example title and supporting text", @"play.rectangle.fill");
@@ -184,7 +210,7 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *ThemePresets(void) {
         }
         if (row == 2) [self applyTheme:YTNextDefaultAppearance()];
     } else {
-        NSMutableDictionary *next = [CurrentAppearance() mutableCopy];
+        NSMutableDictionary *next = [self.selectedTheme mutableCopy];
         NSString *key = (@[@"mode", @"accent", @"density", @"navigation"])[(NSUInteger)path.section - 1];
         next[key] = Choices((NSUInteger)path.section)[row][@"value"];
         [self applyTheme:next];
@@ -192,9 +218,16 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *ThemePresets(void) {
 }
 
 - (void)applyTheme:(NSDictionary<NSString *, NSString *> *)theme {
-    YTKACESetPreferenceObject(YTNextAppearancePreferenceKey, theme);
-    YTNextApplySettingsTheme(self.navigationController);
-    YTNextStyleStudioTable(self.tableView);
+    if (self.saveProfileTheme != nil) {
+        if (!self.saveProfileTheme(theme)) {
+            YTKACEShowNotice(YTKACELocalized(@"Could Not Save Profile"));
+            return;
+        }
+        self.editedTheme = theme;
+    } else {
+        YTKACESetPreferenceObject(YTNextAppearancePreferenceKey, theme);
+    }
+    [self applyPreviewTheme];
     [self.tableView reloadData];
 }
 
@@ -202,7 +235,7 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *ThemePresets(void) {
     NSFileManager *files = NSFileManager.defaultManager;
     NSURL *folder = [files.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
     NSURL *file = [folder URLByAppendingPathComponent:@"YTNext-Theme.json"];
-    NSData *data = YTNextExportAppearance(CurrentAppearance());
+    NSData *data = YTNextExportAppearance(self.selectedTheme);
     if (data == nil || ![files createDirectoryAtURL:folder withIntermediateDirectories:NO attributes:nil error:nil] ||
         ![data writeToURL:file options:NSDataWritingAtomic error:nil]) {
         [files removeItemAtURL:folder error:nil];
@@ -246,4 +279,11 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *ThemePresets(void) {
 
 UIViewController *YTNextMakeAppearanceStudio(void) {
     return [[YTNextAppearanceStudio alloc] initWithStyle:UITableViewStyleInsetGrouped];
+}
+
+UIViewController *YTNextMakeProfileAppearanceStudio(NSDictionary *theme, BOOL (^save)(NSDictionary *)) {
+    YTNextAppearanceStudio *studio = [[YTNextAppearanceStudio alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    studio.editedTheme = YTNextValidateAppearance(theme) ?: GlobalAppearance();
+    studio.saveProfileTheme = save;
+    return studio;
 }
