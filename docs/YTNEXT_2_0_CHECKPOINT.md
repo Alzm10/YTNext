@@ -4,10 +4,10 @@ The published checkpoint is a development candidate. Record physical results aga
 
 | Gate | Evidence and status |
 | --- | --- |
-| Checkpoint source | [`91d3b3afed3d7fade49558f39edb93f11d61706c`](https://github.com/Alzm10/YTNext/commit/91d3b3afed3d7fade49558f39edb93f11d61706c) passed iPhoneOS compilation and linking, Theos, and the new owned rollback-pair packaging check in [run 47480520936](https://github.com/Alzm10/YTNext/actions/runs/47480520936). Its app sources, resources and native build inputs match [`422eec9`](https://github.com/Alzm10/YTNext/commit/422eec97d704dac16390d7ae61c04799e4552e7a), which passed the [FFmpeg 8.1.4 candidate iPhoneOS job](https://github.com/Alzm10/YTNext/actions/runs/47478886124/job/145544818049). The later bulk collection change is outside this checkpoint. |
+| Checkpoint source | [`568e594b45028dd6ba792547cd25304d90509dbe`](https://github.com/Alzm10/YTNext/commit/568e594b45028dd6ba792547cd25304d90509dbe) includes the paired rollback exporter, bulk collections and Library Recovery retry. [Run 47527145771](https://github.com/Alzm10/YTNext/actions/runs/47527145771) passed iPhoneOS compilation and linking, Theos, the FFmpeg 8.1.4 iPhoneOS rebuild and generated-media tests, and the owned rollback-pair and backup recovery fixtures. |
 | Toolchain | Xcode 26.5 build `17F42`, iPhoneOS SDK build `23F73`, Theos `8167f59de02fd32cf45b16bfcb1330dfa5c9974c`, arm64 enhancement, and a Theos minimum of iOS 15. The baseline host and synthetic iPhoneOS fixture target iOS 17. |
-| Dependency provenance | Routine source builds use the checked-in FFmpeg 8.1.2 archives. A release-equivalent checkpoint uses the pinned FFmpeg 8.1.4 source and matching build scope, corresponding source and relink material. See the [dependency review](FFMPEG_REVIEW.md) and the [matching native qualification and media tests](https://github.com/Alzm10/YTNext/actions/runs/47478886124). |
-| Owned artifact | The [owned iPhoneOS link fixture for `91d3b3a`](https://github.com/Alzm10/YTNext/actions/runs/47480520936/artifacts/15916695004) passed ZIP integrity and SHA-256 verification. Its manifest hashes match the three binaries. The ZIP SHA-256 is `9407b8a4aed46984589b12af729f6faba2c42bbcb6561b449591b156c683cf41`. The host and enhancement are arm64, and the support dylib has arm64 and arm64e slices. |
+| Dependency provenance | Routine source builds use the checked-in FFmpeg 8.1.2 archives. A release-equivalent checkpoint uses the pinned FFmpeg 8.1.4 source and matching build scope, corresponding source and relink material. See the [dependency review](FFMPEG_REVIEW.md) and the [matching native qualification and media tests](https://github.com/Alzm10/YTNext/actions/runs/47527145771). |
+| Owned artifact | The [owned iPhoneOS link fixture for `568e594`](https://github.com/Alzm10/YTNext/actions/runs/47527145771/artifacts/15935184396) passed ZIP integrity and SHA-256 verification. Its manifest hashes match all three binaries. The ZIP SHA-256 is `9b369307c3145f60090b159fa38abad3a368493ab0636e4f9a72f70cb8a0fbe1`. The host and enhancement are arm64. The support dylib has arm64 and arm64e slices. |
 | Backup and rollback | Native regressions cover legacy and current Library Backup archives, merge conflicts, interrupted recovery and rejected Files input. A read-only check of the private RC1 ZIP verified its recorded digest, archive CRCs, host version 21.47.6, SideStore identity `org.ytnext.beta1` and six extensions. Use the same effective bundle ID and SideStore signing team. Keep the rollback archive and pre-update exports outside the app container. |
 | Private device IPA | Pending documented permission for the exact host build, its integrations and private signing and installation, plus an authorized Mac and the target phone. The owned fixture is ready for source and linkage qualification. Keep host files, credentials and signing data out of public CI. |
 
@@ -18,7 +18,9 @@ Use the exact authorized, prelinked iPhoneOS 21.47.6 app and its existing compat
 Use a clean, disposable checkout on the pinned toolchain. Verify the checked-in inputs before replacing the FFmpeg archives with the RC1-equivalent build. Set `YTNEXT_FFMPEG_SOURCE_ARCHIVE` to the pinned FFmpeg 8.1.4 release tarball and `YTNEXT_THEOS` to the pinned checkout from [Local Beta](LOCAL_BETA.md). Set `YTNEXT_AUTHORIZED_APP` to the approved prelinked app and `YTNEXT_RC1_IPA` to the verified private rollback archive. Keep these inputs outside the checkout.
 
 ```bash
-YTNEXT_CANDIDATE_SHA=91d3b3afed3d7fade49558f39edb93f11d61706c
+(
+set -euo pipefail
+YTNEXT_CANDIDATE_SHA=568e594b45028dd6ba792547cd25304d90509dbe
 git checkout --detach "$YTNEXT_CANDIDATE_SHA"
 export DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer
 test "$(xcodebuild -version)" = $'Xcode 26.5\nBuild version 17F42'
@@ -54,6 +56,7 @@ python3 Tools/package_local_beta.py --authorized \
   --rollback-ipa "$YTNEXT_RC1_IPA" \
   --rollback-sha256 13b96a2822fe90c6f477d633612ce5a40e758d88d06c3131e9311ecffed7eeaf
 (cd "$private_dir" && shasum -a 256 -c "$(basename "$checkpoint").sha256")
+)
 ```
 
 Before writing the candidate and its checksum, the exporter compares the staged host identity, versions, deployment target and extension identities with the checksum-verified rollback. Confirm the effective SideStore identity and signing team on the phone during installation and rollback.
@@ -64,7 +67,7 @@ The synthetic owned link fixture from CI can be used to inspect the device archi
 
 Before an update, open the legacy settings and media ZIP, the bookmark JSON and the Library Backup from Files on a separate copy. Confirm each export is readable and check the expected record counts. Keep Saved Study in its own Library Backup as well if it contains data you want to retain. Keep the checksum-matched RC1 archive available separately.
 
-If a restore is interrupted, relaunch and let recovery reach a terminal state before attempting another import. Check System Health and save the redacted diagnostic if recovery is still pending. Retain the pre-update exports and recovery workspace for review. For rollback, install the verified RC1 copy using the same effective bundle ID and signing team if SideStore accepts the downgrade. If SideStore requests app removal or a different signer, stop and verify an authorized recovery install and the backups before touching the current container.
+If a restore is interrupted, relaunch and let recovery reach a terminal state before attempting another import. If Library Backup shows a pending recovery, choose **Retry Library Recovery**. Check System Health and save the redacted diagnostic if recovery still needs attention. Retain the pre-update exports and recovery workspace for review. For rollback, install the verified RC1 copy using the same effective bundle ID and signing team if SideStore accepts the downgrade. If SideStore requests app removal or a different signer, stop and verify an authorized recovery install and the backups before touching the current container.
 
 ## Acceptance on the iPhone
 

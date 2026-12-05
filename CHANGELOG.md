@@ -23,6 +23,7 @@
 - Compare a phrase across two saved transcripts offline. View matching cue counts and each transcript's original quotes and timestamps.
 - Assign or clear a collection for multiple bookmarks and local media items in one update while preserving their tags and favorites.
 - Verify an approved rollback archive's checksum and compare its app and extension identities with the staged SideStore checkpoint before exporting.
+- Retry an interrupted Library Backup restore from the backup screen.
 - Consolidated privacy controls and a source artifact check.
 
 ## Unreleased
