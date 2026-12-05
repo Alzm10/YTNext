@@ -379,11 +379,12 @@ static void CopyStudyReaderText(NSString *text) {
 @property(nonatomic, strong, nullable) NSProgress *searchTask;
 @property(nonatomic) NSUInteger catalogRevision;
 @property(nonatomic) YTNextLibraryScope scope;
+@property(nonatomic) YTNextLibrarySortOrder sortOrder;
 @end
 
 static NSArray<NSString *> *LibraryScopeTitles(void) {
     return @[@"All Items", @"Favorites", @"Continue Watching", @"Bookmarks and Study Notes", @"Saved Media",
-        @"Unfiled"];
+        @"Unfiled", @"Recently Modified Media"];
 }
 
 @implementation YTNextPersonalLibrary
@@ -464,6 +465,7 @@ static NSArray<NSString *> *LibraryScopeTitles(void) {
     NSString *query = [searchController.searchBar.text
         stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
     YTNextLibraryScope scope = self.scope;
+    YTNextLibrarySortOrder order = self.sortOrder;
     NSString *collection = self.collection;
     NSArray *study = self.studyRecords ?: @[];
     BOOL studyOnly = self.studyOnly;
@@ -471,7 +473,8 @@ static NSArray<NSString *> *LibraryScopeTitles(void) {
     BOOL searchStudy = studyOnly || (scope == YTNextLibraryAll && collection == nil);
     __weak YTNextPersonalLibrary *weakSelf = self;
     dispatch_async(self.worker, ^{
-        NSArray *matches = studyOnly ? @[] : YTNextSearchLibraryCatalog(catalog, metadata, query, scope, collection, work);
+        NSArray *matches = studyOnly ? @[] : YTNextQueryLibraryCatalog(catalog, metadata, query, scope, collection,
+            order, NSDate.date, work);
         NSArray *studyMatches = searchStudy ? YTNextFindStudyRecords(study, query, studyKind, work) : @[];
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextPersonalLibrary *controller = weakSelf;
@@ -498,6 +501,7 @@ static NSArray<NSString *> *LibraryScopeTitles(void) {
 
 - (void)setLibraryScope:(YTNextLibraryScope)scope collection:(NSString *)collection {
     self.scope = scope;
+    if (scope == YTNextLibraryRecentMedia) self.sortOrder = YTNextLibrarySortByNewestFile;
     self.studyOnly = NO;
     self.collection = collection;
     [self updateMenu];
@@ -584,6 +588,23 @@ static NSArray<NSString *> *LibraryScopeTitles(void) {
         }
         [actions addObject:[UIMenu menuWithTitle:YTKACELocalized(@"Collections") children:groups]];
     }
+    if (!self.studyOnly) {
+        NSMutableArray<UIAction *> *orderActions = [NSMutableArray array];
+        NSArray *orders = @[@"Name", @"Newest Media File", @"Largest Media File", @"Watch Progress"];
+        [orders enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, __unused BOOL *stop) {
+            UIAction *order = [UIAction actionWithTitle:YTKACELocalized(title) image:nil identifier:nil
+                handler:^(__unused UIAction *selection) {
+                    YTNextPersonalLibrary *page = weakSelf;
+                    page.sortOrder = (YTNextLibrarySortOrder)index;
+                    [page updateMenu];
+                    [page updateSearchResultsForSearchController:page.navigationItem.searchController];
+                }];
+            order.state = (NSUInteger)self.sortOrder == index ? UIMenuElementStateOn : UIMenuElementStateOff;
+            [orderActions addObject:order];
+        }];
+        [actions addObject:[UIMenu menuWithTitle:YTKACELocalized(@"Sort Library")
+            image:[UIImage systemImageNamed:@"arrow.up.arrow.down"] identifier:nil options:0 children:orderActions]];
+    }
     [actions addObject:[UIAction actionWithTitle:YTKACELocalized(@"Manage Bookmarks") image:[UIImage systemImageNamed:@"bookmark"] identifier:nil
         handler:^(__unused UIAction *selection) { [weakSelf openSettingsPage:@"bookmarks-manager"]; }]];
     [actions addObject:[UIAction actionWithTitle:YTKACELocalized(@"Manage Media") image:[UIImage systemImageNamed:@"externaldrive"] identifier:nil
@@ -632,6 +653,10 @@ static NSArray<NSString *> *LibraryScopeTitles(void) {
     (void)tableView;
     if (section == 2 && self.studyOnly && self.visibleStudy.count == 0) {
         return YTKACELocalized(@"No saved study items match this view.");
+    }
+    if (section == 0 && !self.studyOnly && self.scope == YTNextLibraryRecentMedia) {
+        return YTKACELocalized(self.visible.count > 0 ? @"Local media files modified in the last 30 days."
+            : @"No matching media files were modified in the last 30 days.");
     }
     return section == 0 && !self.studyOnly && self.catalog != nil && self.visible.count == 0 &&
         self.settingsMatches.count == 0 && self.visibleStudy.count == 0

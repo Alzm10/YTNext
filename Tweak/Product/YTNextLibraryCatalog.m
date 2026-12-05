@@ -11,13 +11,14 @@ static const NSUInteger MaximumMetadataEntries = 3000;
 @interface YTNextLibraryEntry ()
 - (instancetype)initWithIdentifier:(NSString *)identifier title:(NSString *)title
     bookmark:(nullable YTNextBookmark *)bookmark fileURL:(nullable NSURL *)URL size:(unsigned long long)size
-    progress:(double)progress;
+    fileDate:(nullable NSDate *)date progress:(double)progress;
 @end
 
 @implementation YTNextLibraryEntry
 
 - (instancetype)initWithIdentifier:(NSString *)identifier title:(NSString *)title
-    bookmark:(YTNextBookmark *)bookmark fileURL:(NSURL *)URL size:(unsigned long long)size progress:(double)progress {
+    bookmark:(YTNextBookmark *)bookmark fileURL:(NSURL *)URL size:(unsigned long long)size
+    fileDate:(NSDate *)date progress:(double)progress {
     self = [super init];
     if (self) {
         _identifier = [identifier copy];
@@ -25,6 +26,7 @@ static const NSUInteger MaximumMetadataEntries = 3000;
         _bookmark = bookmark;
         _fileURL = [URL copy];
         _fileSize = size;
+        _fileDate = [date copy];
         _progress = progress;
     }
     return self;
@@ -51,14 +53,14 @@ NSArray<YTNextLibraryEntry *> *YTNextBuildLibraryCatalog(NSURL *downloads,
     for (YTNextBookmark *bookmark in bookmarks) {
         NSString *identifier = [@"bookmark:" stringByAppendingString:bookmark.identifier.UUIDString];
         [entries addObject:[[YTNextLibraryEntry alloc] initWithIdentifier:identifier title:bookmark.title
-            bookmark:bookmark fileURL:nil size:0 progress:0]];
+            bookmark:bookmark fileURL:nil size:0 fileDate:nil progress:0]];
     }
     if (!downloads.isFileURL) return [entries copy];
     NSFileManager *files = NSFileManager.defaultManager;
     NSURL *parent = downloads.URLByDeletingLastPathComponent.URLByResolvingSymlinksInPath;
     NSURL *root = [parent URLByAppendingPathComponent:downloads.lastPathComponent isDirectory:YES].URLByStandardizingPath;
     if (![root.path isEqualToString:root.URLByResolvingSymlinksInPath.path]) return [entries copy];
-    NSArray *properties = @[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey, NSURLFileSizeKey];
+    NSArray *properties = @[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey, NSURLFileSizeKey, NSURLContentModificationDateKey];
     NSSet *extensions = [NSSet setWithArray:@[@"mp4", @"m4v", @"mov", @"m4a", @"mp3", @"aac", @"webm"]];
     NSUInteger count = 0;
     for (NSString *category in @[@"Video", @"Audio", @"Shorts"]) {
@@ -74,7 +76,7 @@ NSArray<YTNextLibraryEntry *> *YTNextBuildLibraryCatalog(NSURL *downloads,
             NSString *title = URL.lastPathComponent.stringByDeletingPathExtension;
             [entries addObject:[[YTNextLibraryEntry alloc] initWithIdentifier:[@"media:" stringByAppendingString:relative]
                 title:title bookmark:nil fileURL:URL size:[values[NSURLFileSizeKey] unsignedLongLongValue]
-                progress:CatalogMediaProgress(resumeRecords, relative)]];
+                fileDate:values[NSURLContentModificationDateKey] progress:CatalogMediaProgress(resumeRecords, relative)]];
             count++;
         }
     }
@@ -211,6 +213,13 @@ NSNumber *YTNextMergeLibraryOrganization(NSUserDefaults *defaults, NSDictionary 
 
 NSArray<YTNextLibraryEntry *> *YTNextSearchLibraryCatalog(NSArray<YTNextLibraryEntry *> *entries,
     NSDictionary *metadata, NSString *query, YTNextLibraryScope scope, NSString *collection, NSProgress *progress) {
+    return YTNextQueryLibraryCatalog(entries, metadata, query, scope, collection, YTNextLibrarySortByTitle, NSDate.date, progress);
+}
+
+NSArray<YTNextLibraryEntry *> *YTNextQueryLibraryCatalog(NSArray<YTNextLibraryEntry *> *entries,
+    NSDictionary *metadata, NSString *query, YTNextLibraryScope scope, NSString *collection, YTNextLibrarySortOrder order,
+    NSDate *now, NSProgress *progress) {
+    NSDate *recentCutoff = scope == YTNextLibraryRecentMedia ? [now dateByAddingTimeInterval:-30 * 86400] : nil;
     NSString *term = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (term.length > 256) return @[];
     NSMutableArray *matches = [NSMutableArray array];
@@ -226,6 +235,8 @@ NSArray<YTNextLibraryEntry *> *YTNextSearchLibraryCatalog(NSArray<YTNextLibraryE
         if (scope == YTNextLibraryInProgress && entry.progress <= 0) continue;
         if (scope == YTNextLibraryBookmarks && entry.bookmark == nil) continue;
         if (scope == YTNextLibraryMedia && entry.fileURL == nil) continue;
+        if (recentCutoff != nil && (entry.fileDate == nil || [entry.fileDate compare:recentCutoff] == NSOrderedAscending ||
+            [entry.fileDate compare:now] == NSOrderedDescending)) continue;
         BOOL found = term.length == 0 || [entry.title localizedStandardContainsString:term] ||
             [entry.bookmark.note localizedStandardContainsString:term] || [group localizedStandardContainsString:term];
         if (!found && [info[@"tags"] isKindOfClass:NSArray.class]) {
@@ -241,6 +252,20 @@ NSArray<YTNextLibraryEntry *> *YTNextSearchLibraryCatalog(NSArray<YTNextLibraryE
         if (found) [matches addObject:entry];
     }
     return [matches sortedArrayUsingComparator:^NSComparisonResult(YTNextLibraryEntry *left, YTNextLibraryEntry *right) {
+        if (order == YTNextLibrarySortByNewestFile) {
+            if (left.fileDate != nil && right.fileDate == nil) return NSOrderedAscending;
+            if (right.fileDate != nil && left.fileDate == nil) return NSOrderedDescending;
+            if (left.fileDate != nil) {
+                NSComparisonResult timestamp = [right.fileDate compare:left.fileDate];
+                if (timestamp != NSOrderedSame) return timestamp;
+            }
+        }
+        if (order == YTNextLibrarySortByLargestFile && left.fileSize != right.fileSize) {
+            return left.fileSize > right.fileSize ? NSOrderedAscending : NSOrderedDescending;
+        }
+        if (order == YTNextLibrarySortByWatchProgress && left.progress != right.progress) {
+            return left.progress > right.progress ? NSOrderedAscending : NSOrderedDescending;
+        }
         NSComparisonResult title = [left.title localizedStandardCompare:right.title];
         return title == NSOrderedSame ? [left.identifier compare:right.identifier] : title;
     }];

@@ -22,6 +22,28 @@ int main(void) {
         NSArray<YTNextLibraryEntry *> *inProgress = YTNextSearchLibraryCatalog(catalog, @{}, @"", YTNextLibraryInProgress, nil, nil);
         assert(inProgress.count == 1 && fabs(inProgress.firstObject.progress - 0.2) < 0.0001);
 
+        NSDate *now = [NSDate dateWithTimeIntervalSince1970:1750000000];
+        NSDate *yesterday = [now dateByAddingTimeInterval:-86400];
+        NSURL *older = [video URLByAppendingPathComponent:@"Alpha.mp4"];
+        NSURL *futureFile = [video URLByAppendingPathComponent:@"Future.m4v"];
+        assert([[NSMutableData dataWithLength:100] writeToURL:older atomically:YES]);
+        assert([[NSMutableData dataWithLength:1] writeToURL:futureFile atomically:YES]);
+        assert([files setAttributes:@{NSFileModificationDate: yesterday} ofItemAtPath:owned.path error:nil]);
+        assert([files setAttributes:@{NSFileModificationDate: [now dateByAddingTimeInterval:-31 * 86400]}
+            ofItemAtPath:older.path error:nil]);
+        assert([files setAttributes:@{NSFileModificationDate: [now dateByAddingTimeInterval:1]}
+            ofItemAtPath:futureFile.path error:nil]);
+        NSArray *dated = YTNextBuildLibraryCatalog(root, @[bookmark], resume);
+        NSArray<YTNextLibraryEntry *> *recent = YTNextQueryLibraryCatalog(dated, @{}, @"", YTNextLibraryRecentMedia, nil,
+            YTNextLibrarySortByNewestFile, now, nil);
+        assert(recent.count == 1 && [recent.firstObject.title isEqual:@"Café demo"]);
+        NSArray<YTNextLibraryEntry *> *largest = YTNextQueryLibraryCatalog(dated, @{}, @"", YTNextLibraryMedia, nil,
+            YTNextLibrarySortByLargestFile, now, nil);
+        assert(largest.count == 3 && [largest.firstObject.title isEqual:@"Alpha"]);
+        NSArray<YTNextLibraryEntry *> *byProgress = YTNextQueryLibraryCatalog(dated, @{}, @"", YTNextLibraryAll, nil,
+            YTNextLibrarySortByWatchProgress, now, nil);
+        assert(byProgress.count == 4 && [byProgress.firstObject.title isEqual:@"Café demo"]);
+
         NSString *suite = [@"org.ytnext.library.fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
         NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
         NSString *ID = [@"bookmark:" stringByAppendingString:bookmark.identifier.UUIDString];

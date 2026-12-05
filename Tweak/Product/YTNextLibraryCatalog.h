@@ -12,6 +12,14 @@ typedef NS_ENUM(NSInteger, YTNextLibraryScope) {
     YTNextLibraryBookmarks,
     YTNextLibraryMedia,
     YTNextLibraryUnfiled,
+    YTNextLibraryRecentMedia,
+};
+
+typedef NS_ENUM(NSInteger, YTNextLibrarySortOrder) {
+    YTNextLibrarySortByTitle,
+    YTNextLibrarySortByNewestFile,
+    YTNextLibrarySortByLargestFile,
+    YTNextLibrarySortByWatchProgress,
 };
 
 @interface YTNextLibraryEntry : NSObject
@@ -20,6 +28,7 @@ typedef NS_ENUM(NSInteger, YTNextLibraryScope) {
 @property(nonatomic, readonly, nullable) YTNextBookmark *bookmark;
 @property(nonatomic, readonly, copy, nullable) NSURL *fileURL;
 @property(nonatomic, readonly) unsigned long long fileSize;
+@property(nonatomic, readonly, copy, nullable) NSDate *fileDate;
 @property(nonatomic, readonly) double progress;
 - (instancetype)init NS_UNAVAILABLE;
 @end
@@ -29,6 +38,9 @@ FOUNDATION_EXPORT NSArray<YTNextLibraryEntry *> *YTNextBuildLibraryCatalog(
 FOUNDATION_EXPORT NSArray<YTNextLibraryEntry *> *_Nullable YTNextSearchLibraryCatalog(
     NSArray<YTNextLibraryEntry *> *entries, NSDictionary *metadata, NSString *query, YTNextLibraryScope scope,
     NSString *_Nullable collection, NSProgress *_Nullable progress);
+FOUNDATION_EXPORT NSArray<YTNextLibraryEntry *> *_Nullable YTNextQueryLibraryCatalog(
+    NSArray<YTNextLibraryEntry *> *entries, NSDictionary *metadata, NSString *query, YTNextLibraryScope scope,
+    NSString *_Nullable collection, YTNextLibrarySortOrder order, NSDate *now, NSProgress *_Nullable progress);
 FOUNDATION_EXPORT NSDictionary *_Nullable YTNextLibraryMetadataEntries(NSUserDefaults *defaults);
 FOUNDATION_EXPORT BOOL YTNextSetLibraryMetadata(NSUserDefaults *defaults, NSString *identifier, BOOL favorite,
     NSString *collection, NSArray<NSString *> *tags);
