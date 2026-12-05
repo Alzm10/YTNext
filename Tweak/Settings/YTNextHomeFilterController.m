@@ -3,6 +3,7 @@
 #import "../Runtime/Localization.h"
 #import "../Runtime/Preferences.h"
 #import "../UI/Notice.h"
+#include <math.h>
 
 static NSNumber *MinutesToSeconds(NSString *value) {
     NSString *text = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
@@ -131,7 +132,12 @@ static NSNumber *MinutesToSeconds(NSString *value) {
     } else if (path.section == 0) {
         if (path.row == 6) {
             content.text = YTKACELocalized(@"Temporary Topic Mute");
-            content.secondaryText = YTNextHomeMutedTopic();
+            NSTimeInterval remaining = 0;
+            NSString *topic = YTNextHomeMutedTopicWithRemaining(&remaining);
+            if (topic != nil) {
+                content.secondaryText = [NSString localizedStringWithFormat:YTKACELocalized(@"%@ · %lu min left"),
+                    topic, (unsigned long)ceil(remaining / 60.0)];
+            }
             content.secondaryTextProperties.numberOfLines = 0;
         } else {
             content.text = YTKACELocalized(path.row == 4 ? @"Video Duration" : path.row == 2 ? @"Preview Rules" :
@@ -205,19 +211,32 @@ static NSNumber *MinutesToSeconds(NSString *value) {
 
 - (void)editTemporaryTopic {
     UIAlertController *editor = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Temporary Topic Mute")
-        message:YTKACELocalized(@"Hide matching Home titles for 30 minutes while Home Filters are on. Refresh Home to apply.")
+        message:YTKACELocalized(@"Hide matching Home titles for 1 to 240 minutes while Home Filters are on. Refresh Home to apply.")
         preferredStyle:UIAlertControllerStyleAlert];
-    NSString *current = YTNextHomeMutedTopic();
+    NSTimeInterval remaining = 0;
+    NSString *current = YTNextHomeMutedTopicWithRemaining(&remaining);
     [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.text = current;
         field.placeholder = YTKACELocalized(@"Keyword or phrase");
         field.accessibilityLabel = field.placeholder;
     }];
+    [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        unsigned long minutes = current != nil ? (unsigned long)ceil(remaining / 60.0) : 30;
+        field.text = [NSString stringWithFormat:@"%lu", minutes];
+        field.placeholder = YTKACELocalized(@"Minutes");
+        field.accessibilityLabel = field.placeholder;
+        field.keyboardType = UIKeyboardTypeNumberPad;
+    }];
     __weak UIAlertController *weakEditor = editor;
     __weak YTNextHomeFilterController *weakSelf = self;
-    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Mute for 30 Minutes")
+    [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Mute Topic")
         style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
-            if (!YTNextSetHomeMutedTopic(weakEditor.textFields.firstObject.text ?: @"")) {
+            NSTimeInterval seconds = [MinutesToSeconds(weakEditor.textFields.lastObject.text) doubleValue];
+            if (seconds < 60 || seconds > 4 * 3600) {
+                YTKACEShowNotice(YTKACELocalized(@"Enter a duration from 1 to 240 minutes."));
+                return;
+            }
+            if (!YTNextSetHomeMutedTopic(weakEditor.textFields.firstObject.text ?: @"", seconds)) {
                 YTKACEShowNotice(YTKACELocalized(@"Enter a topic phrase from 1 to 100 characters."));
                 return;
             }
@@ -226,7 +245,7 @@ static NSNumber *MinutesToSeconds(NSString *value) {
     if (current != nil) {
         [editor addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"End Topic Mute") style:UIAlertActionStyleDefault
             handler:^(__unused UIAlertAction *action) {
-                YTNextSetHomeMutedTopic(nil);
+                YTNextSetHomeMutedTopic(nil, 0);
                 [weakSelf.tableView reloadData];
             }]];
     }

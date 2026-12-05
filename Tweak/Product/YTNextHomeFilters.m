@@ -350,21 +350,27 @@ static NSString *mutedTopic;
 static NSTimeInterval muteUntil;
 
 NSString *YTNextHomeMutedTopic(void) {
+    return YTNextHomeMutedTopicWithRemaining(NULL);
+}
+
+NSString *YTNextHomeMutedTopicWithRemaining(NSTimeInterval *seconds) {
     @synchronized (YTNextHomeFilterPolicy.class) {
-        if (mutedTopic != nil && muteUntil <= NSProcessInfo.processInfo.systemUptime) {
+        NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+        if (mutedTopic != nil && muteUntil <= now) {
             mutedTopic = nil;
             muteUntil = 0;
         }
+        if (seconds != NULL) *seconds = mutedTopic != nil ? muteUntil - now : 0;
         return mutedTopic;
     }
 }
 
-BOOL YTNextSetHomeMutedTopic(NSString *phrase) {
+BOOL YTNextSetHomeMutedTopic(NSString *phrase, NSTimeInterval seconds) {
     NSString *clean = CleanMutedTopic(phrase);
-    if (phrase != nil && clean == nil) return NO;
+    if (phrase != nil && (clean == nil || !isfinite(seconds) || seconds < 60 || seconds > 4 * 3600)) return NO;
     @synchronized (YTNextHomeFilterPolicy.class) {
         mutedTopic = [clean copy];
-        muteUntil = clean == nil ? 0 : NSProcessInfo.processInfo.systemUptime + 1800;
+        muteUntil = clean == nil ? 0 : NSProcessInfo.processInfo.systemUptime + seconds;
         lastCount = 0;
     }
     return YES;

@@ -113,10 +113,17 @@ int main(void) {
         assert([profile profileWithContentRules:legacyRules error:nil] == nil);
         assert(!YTNextValidateHomeFilters(@{@"useProfileRules": @1}, nil));
         assert(YTNextHomeMutedTopic() == nil);
-        assert(!YTNextSetHomeMutedTopic(@"café\nnotes"));
-        assert(!YTNextSetHomeMutedTopic(@"     "));
-        assert(YTNextSetHomeMutedTopic(@"  café notes  "));
+        assert(!YTNextSetHomeMutedTopic(@"café\nnotes", 60));
+        assert(!YTNextSetHomeMutedTopic(@"     ", 60));
+        assert(YTNextSetHomeMutedTopic(@"  café notes  ", 600));
+        NSTimeInterval remaining = 0;
+        assert([YTNextHomeMutedTopicWithRemaining(&remaining) isEqual:@"café notes"]);
+        assert(remaining > 590 && remaining <= 600);
+        assert(!YTNextSetHomeMutedTopic(@"new topic", 59));
+        assert(!YTNextSetHomeMutedTopic(@"new topic", 14401));
         assert([YTNextHomeMutedTopic() isEqual:@"café notes"]);
+        assert(YTNextSetHomeMutedTopic(@"café notes", 14400));
+        assert([YTNextHomeMutedTopicWithRemaining(&remaining) isEqual:@"café notes"] && remaining > 14390);
         YTNextHomeFilterPolicy *mute = [[YTNextHomeFilterPolicy alloc] initWithConfiguration:durationRules
             viewingProfile:nil temporaryTopic:YTNextHomeMutedTopic() error:nil];
         assert([mute decisionForTitle:@"CAFE NOTES and updates" channel:nil] == YTNextContentMutedTopic);
@@ -127,8 +134,8 @@ int main(void) {
         assert([mute filterSections:topicCards browseID:@"FEwhat_to_watch" removed:&mutedCount].count == 1);
         assert(mutedCount == 1);
         assert([mute filterSections:topicCards browseID:@"FEsubscriptions" removed:&mutedCount] == topicCards);
-        assert(YTNextSetHomeMutedTopic(nil));
-        assert(YTNextHomeMutedTopic() == nil);
+        assert(YTNextSetHomeMutedTopic(nil, 0));
+        assert(YTNextHomeMutedTopicWithRemaining(&remaining) == nil && remaining == 0);
         assert(!YTNextHomeFiltersTemporarilyRevealed());
         YTNextSetHomeFiltersTemporarilyRevealed(YES);
         assert(YTNextHomeFiltersTemporarilyRevealed());

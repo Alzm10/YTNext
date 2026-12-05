@@ -13,7 +13,8 @@ FOUNDATION_EXPORT NSUInteger YTNextLastHomeFilterCount(void);
 FOUNDATION_EXPORT void YTNextResetHomeFilterCount(void);
 FOUNDATION_EXPORT BOOL YTNextHomeFiltersTemporarilyRevealed(void);
 FOUNDATION_EXPORT NSString *_Nullable YTNextHomeMutedTopic(void);
-FOUNDATION_EXPORT BOOL YTNextSetHomeMutedTopic(NSString *_Nullable phrase);
+FOUNDATION_EXPORT NSString *_Nullable YTNextHomeMutedTopicWithRemaining(NSTimeInterval *_Nullable seconds);
+FOUNDATION_EXPORT BOOL YTNextSetHomeMutedTopic(NSString *_Nullable phrase, NSTimeInterval seconds);
 FOUNDATION_EXPORT void YTNextSetHomeFiltersTemporarilyRevealed(BOOL reveal);
 
 // Exposed to owned fixtures so they can exercise the same typed renderer adapter as the app.
