@@ -26,7 +26,7 @@ static const NSUInteger MaximumMetadataEntries = 3000;
         _bookmark = bookmark;
         _fileURL = [URL copy];
         _fileSize = size;
-        _fileDate = [date copy];
+        _fileDate = [date isKindOfClass:NSDate.class] ? [date copy] : nil;
         _progress = progress;
     }
     return self;

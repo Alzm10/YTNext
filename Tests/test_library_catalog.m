@@ -36,13 +36,16 @@ int main(void) {
         NSArray *dated = YTNextBuildLibraryCatalog(root, @[bookmark], resume);
         NSArray<YTNextLibraryEntry *> *recent = YTNextQueryLibraryCatalog(dated, @{}, @"", YTNextLibraryRecentMedia, nil,
             YTNextLibrarySortByNewestFile, now, nil);
-        assert(recent.count == 1 && [recent.firstObject.title isEqual:@"Café demo"]);
+        assert(recent.count == 1);
+        assert([recent.firstObject.fileDate isEqualToDate:yesterday]);
+        assert([recent.firstObject.title.precomposedStringWithCanonicalMapping isEqual:@"Café demo"]);
         NSArray<YTNextLibraryEntry *> *largest = YTNextQueryLibraryCatalog(dated, @{}, @"", YTNextLibraryMedia, nil,
             YTNextLibrarySortByLargestFile, now, nil);
         assert(largest.count == 3 && [largest.firstObject.title isEqual:@"Alpha"]);
         NSArray<YTNextLibraryEntry *> *byProgress = YTNextQueryLibraryCatalog(dated, @{}, @"", YTNextLibraryAll, nil,
             YTNextLibrarySortByWatchProgress, now, nil);
-        assert(byProgress.count == 4 && [byProgress.firstObject.title isEqual:@"Café demo"]);
+        assert(byProgress.count == 4);
+        assert([byProgress.firstObject.title.precomposedStringWithCanonicalMapping isEqual:@"Café demo"]);
 
         NSString *suite = [@"org.ytnext.library.fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
         NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];

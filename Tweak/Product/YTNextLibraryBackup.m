@@ -243,7 +243,7 @@ static BOOL RecoverLibrarySnapshot(YTNextBookmarkStore *store, NSUserDefaults *d
     NSData *studyData = hasStudy && [snapshot[@"study"] isKindOfClass:NSData.class] ? snapshot[@"study"] : nil;
     if (organizationJSON == nil || (!hadOrganization && items.count != 0) ||
         YTNextBookmarkBackupCount(bookmarks, nil) == nil ||
-        (hasStudy && (study == nil || YTNextDecodeStudyBackup(studyData, nil) == nil ||
+        (hasStudy && (study == nil || studyData == nil || YTNextDecodeStudyBackup(studyData, nil) == nil ||
             ![BackupDigest(studyData) isEqual:snapshot[@"studyHash"]])) ||
         ![BackupDigest(organizationJSON) isEqual:snapshot[@"organizationHash"]] ||
         ![BackupDigest(bookmarks) isEqual:snapshot[@"bookmarkHash"]]) {

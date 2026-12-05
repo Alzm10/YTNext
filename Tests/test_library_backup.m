@@ -271,6 +271,12 @@ int main(void) {
         interruptedStudyJournal[@"studyHash"] = SHA256(originalStudy);
         NSData *interrupted = [NSPropertyListSerialization dataWithPropertyList:interruptedStudyJournal
             format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+        interruptedStudyJournal[@"study"] = @"Invalid fixture type";
+        NSData *invalidStudy = [NSPropertyListSerialization dataWithPropertyList:interruptedStudyJournal
+            format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+        assert([invalidStudy writeToURL:combined.restoreJournalURL options:NSDataWritingAtomic error:nil]);
+        assert(!YTNextRecoverLibraryRestoreWithStudy(combined, defaults, study, nil));
+        assert([[NSData dataWithContentsOfURL:combined.restoreJournalURL] isEqual:invalidStudy]);
         assert([interrupted writeToURL:combined.restoreJournalURL options:NSDataWritingAtomic error:nil]);
         assert([study recordsWithError:nil] == nil);
         assert(![study saveKind:@"insight" mediaID:@"ABCDEFGHIJK" title:@"Uncommitted" rows:unique error:nil]);
