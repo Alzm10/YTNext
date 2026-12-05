@@ -89,3 +89,14 @@ Use an owned captioned clip on the authorized checkpoint and a restricted API ke
 5. Reopen the saved insight offline. Check that its result and source quote display separately, and confirm the source timestamp and copied text match the clip.
 
 A successful mock fixture qualifies request handling and deterministic response validation. A live pass records actual model output under the conditions above.
+
+### Password-protected Library Backup
+
+An optional encrypted Library Backup wraps the same bounded archive used for unencrypted exports. The app asks for a passphrase on each export and import and does not persist it. The encrypted export can include bookmarks, notes, collection and tag organization, favorites, and optionally Saved Study. The separate legacy settings and media ZIP retains its existing format and restore path.
+
+The version 1 envelope authenticates a seven-byte file identifier, one-byte version and 16-byte random salt as associated data. CommonCrypto derives two 32-byte subkeys with fixed PBKDF2-HMAC-SHA256 and 600,000 iterations. It encrypts with RFC 7518 A256CBC-HS512 using a fresh 16-byte IV and a 32-byte authentication tag. Restore authenticates before decrypting, then checks the inner format and checksums before showing a preview. Input is bounded to 32 MiB plus at most 88 bytes of overhead, with fixed KDF work and at most 1,024 UTF-8 bytes of password input. Password loss makes a protected copy unrecoverable. The app asks the user to keep the passphrase separately.
+
+The owned regression fixture covers a reference vector produced with Python and OpenSSL, randomized output, wrong passwords, damaged metadata and payloads, truncated files, size limits and backward compatibility with a plain archive. Verify Files import and export on iPhone, including an incorrect passphrase followed by a successful unlock, a damaged archive, a cancelled import and a selective merge. Repeat with a Files provider and verify VoiceOver announces each password field and action. Device results are pending.
+
+- [RFC 7518 section 5.2.5](https://www.rfc-editor.org/rfc/rfc7518.html#section-5.2.5)
+- [Apple CommonCrypto headers](https://github.com/apple-oss-distributions/CommonCrypto/tree/main/include)

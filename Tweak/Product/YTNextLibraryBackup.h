@@ -4,6 +4,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT const NSUInteger YTNextMaximumLibraryBackupBytes;
+FOUNDATION_EXPORT NSData *_Nullable YTNextReadLibraryBackupDocument(NSURL *url, NSError **error);
 
 @interface YTNextLibraryBackup : NSObject
 @property(nonatomic, readonly, copy) NSData *bookmarkData;

@@ -175,8 +175,8 @@ jobs:
             Tweak/Product/YTNextLibraryCatalog.m Tweak/Product/YTNextBookmarkStore.m -o "$fixture_dir/test-library-catalog"
           "$fixture_dir/test-library-catalog"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
-            -framework Foundation -framework CoreFoundation Tests/test_library_backup.m \
-            Tweak/Product/YTNextLibraryCatalog.m Tweak/Product/YTNextLibraryBackup.m \
+            -framework Foundation -framework CoreFoundation -framework Security Tests/test_library_backup.m \
+            Tweak/Product/YTNextLibraryCatalog.m Tweak/Product/YTNextLibraryBackup.m Tweak/Product/YTNextSealedBackup.m \
             Tweak/Product/YTNextBookmarkStore.m Tweak/Product/YTNextStudyLibrary.m -o "$fixture_dir/test-library-backup"
           "$fixture_dir/test-library-backup"
           xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror \
@@ -256,4 +256,5 @@ jobs:
             Tweak/Settings/YTNextSubtitleStudio.m Tweak/Product/YTNextHomeFilters.m \
             Tweak/Product/YTNextViewingProfileStore.m Tweak/Product/YTNextTranscriptProcessing.m \
             Tweak/Product/YTNextIntelligence.m Tweak/Product/YTNextOpenAIProvider.m Tweak/Settings/YTNextIntelligenceController.m \
-            Tweak/Product/YTNextLibraryBackup.m Tweak/Product/YTNextLibraryCatalog.m
+            Tweak/Product/YTNextLibraryBackup.m Tweak/Product/YTNextLibraryCatalog.m \
+            Tweak/Product/YTNextSealedBackup.m Tweak/Settings/YTNextLibraryBackupController.m

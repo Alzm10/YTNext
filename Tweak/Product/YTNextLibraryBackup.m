@@ -1,4 +1,5 @@
 #import "YTNextLibraryBackup.h"
+#import "YTNextSealedBackup.h"
 #import "YTNextLibraryCatalog.h"
 #import "YTNextBookmarkStore.h"
 #import <CommonCrypto/CommonDigest.h>
@@ -38,7 +39,7 @@ static NSData *VerifySection(id section) {
     return data;
 }
 
-static NSData *ReadLibraryFile(NSURL *url, NSError **error) {
+static NSData *ReadLibraryFile(NSURL *url, NSUInteger maximumBytes, NSError **error) {
     const char *path = url.isFileURL ? url.fileSystemRepresentation : NULL;
     if (path == NULL) {
         BackupError(error, @"Select a local library file.");
@@ -51,7 +52,7 @@ static NSData *ReadLibraryFile(NSURL *url, NSError **error) {
     }
     struct stat status;
     if (fstat(descriptor, &status) != 0 || !S_ISREG(status.st_mode) || status.st_size <= 0 ||
-        (uint64_t)status.st_size > YTNextMaximumLibraryBackupBytes) {
+        (uint64_t)status.st_size > maximumBytes) {
         close(descriptor);
         BackupError(error, @"The library file has an invalid type or size.");
         return nil;
@@ -65,6 +66,10 @@ static NSData *ReadLibraryFile(NSURL *url, NSError **error) {
         return nil;
     }
     return data;
+}
+
+NSData *YTNextReadLibraryBackupDocument(NSURL *url, NSError **error) {
+    return ReadLibraryFile(url, YTNextMaximumLibraryBackupBytes + YTNextSealedBackupOverhead, error);
 }
 
 @implementation YTNextLibraryBackup
@@ -108,7 +113,7 @@ static NSData *ReadLibraryFile(NSURL *url, NSError **error) {
 }
 
 + (instancetype)inspectFileAtURL:(NSURL *)url error:(NSError **)error {
-    NSData *data = ReadLibraryFile(url, error);
+    NSData *data = ReadLibraryFile(url, YTNextMaximumLibraryBackupBytes, error);
     return data != nil ? [self inspectData:data error:error] : nil;
 }
 
@@ -216,7 +221,7 @@ static BOOL RecoverLibrarySnapshot(YTNextBookmarkStore *store, NSUserDefaults *d
     NSError **error) {
     if (!YTNextLibraryRestorePending(store)) return YES;
     NSURL *journalURL = store.restoreJournalURL;
-    NSData *raw = ReadLibraryFile(journalURL, error);
+    NSData *raw = ReadLibraryFile(journalURL, YTNextMaximumLibraryBackupBytes, error);
     if (raw == nil) return NO;
     id snapshot = [NSPropertyListSerialization propertyListWithData:raw options:NSPropertyListImmutable
         format:NULL error:error];

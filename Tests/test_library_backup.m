@@ -1,5 +1,6 @@
 #import "../Tweak/Product/YTNextLibraryBackup.h"
 #import "../Tweak/Product/YTNextLibraryCatalog.h"
+#import "../Tweak/Product/YTNextSealedBackup.h"
 #import <CommonCrypto/CommonDigest.h>
 #include <assert.h>
 #include <unistd.h>
@@ -39,6 +40,45 @@ static NSString *SHA256(NSData *data) {
 }
 @end
 
+static void CheckSealedBackup(NSData *archive, NSURL *folder) {
+    NSString *password = @"fixture-password";
+    NSUInteger limit = YTNextMaximumLibraryBackupBytes;
+    NSData *sealed = YTNextSealBackup(archive, password, limit);
+    assert(YTNextIsSealedBackup(sealed));
+    assert(![sealed isEqualToData:YTNextSealBackup(archive, password, limit)]);
+    assert([YTNextUnsealBackup(sealed, password, limit) isEqualToData:archive]);
+    assert(YTNextUnsealBackup(sealed, @"wrong-password", limit) == nil);
+    assert(YTNextSealBackup(archive, @"short", limit) == nil);
+    assert(YTNextSealBackup(archive, password, archive.length - 1) == nil);
+    assert(YTNextUnsealBackup(sealed, password, archive.length - 1) == nil);
+    assert(YTNextUnsealBackup(sealed, password, 0) == nil);
+    assert(YTNextUnsealBackup(archive, password, limit) == nil);
+    assert(YTNextSealBackup([NSData data], password, limit) == nil);
+    assert(YTNextSealBackup(archive, [@"" stringByPaddingToLength:1025 withString:@"x" startingAtIndex:0], limit) == nil);
+
+    // Vector generated independently using Python hashlib/hmac and OpenSSL AES-256-CBC.
+    NSData *vector = [[NSData alloc] initWithBase64EncodedString:
+        @"WVROTEJLUAEAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eH7OpzSA1j+2cbuOEGZyvvFXI7sF8RiXqPYPQ/xb+SFj+UXQZFywZUL1x/3LMa3Ryb6wGZkWVgl1JGhb6P1Ieet4="
+        options:0];
+    NSData *expected = [@"0123456789abcdef" dataUsingEncoding:NSUTF8StringEncoding];
+    assert([YTNextUnsealBackup(vector, password, expected.length) isEqualToData:expected]);
+    size_t changedOffsets[] = {0, 7, 8, 24, 40, vector.length - 1};
+    for (size_t index = 0; index < sizeof(changedOffsets) / sizeof(*changedOffsets); index++) {
+        NSMutableData *changed = [vector mutableCopy];
+        ((uint8_t *)changed.mutableBytes)[changedOffsets[index]] ^= 1;
+        assert(YTNextUnsealBackup(changed, password, expected.length) == nil);
+    }
+    assert(YTNextUnsealBackup([vector subdataWithRange:NSMakeRange(0, vector.length - 1)],
+        password, expected.length) == nil);
+
+    NSURL *file = [folder URLByAppendingPathComponent:@"library.ytnbackup"];
+    assert([sealed writeToURL:file atomically:YES]);
+    assert([YTNextReadLibraryBackupDocument(file, nil) isEqualToData:sealed]);
+    assert([YTNextLibraryBackup inspectFileAtURL:file error:nil] == nil);
+    assert(truncate(file.fileSystemRepresentation, (off_t)(limit + YTNextSealedBackupOverhead) + 1) == 0);
+    assert(YTNextReadLibraryBackupDocument(file, nil) == nil);
+}
+
 int main(void) {
     @autoreleasepool {
         NSFileManager *files = NSFileManager.defaultManager;
@@ -57,6 +97,7 @@ int main(void) {
         assert(backup.bookmarkCount == 1);
         assert([backup.bookmarkData isEqualToData:original]);
         assert([backup.organization isEqualToDictionary:organization]);
+        CheckSealedBackup(archive, folder);
 
         NSURL *archiveFile = [folder URLByAppendingPathComponent:@"library.json"];
         assert([archive writeToURL:archiveFile options:NSDataWritingAtomic error:nil]);

@@ -24,6 +24,7 @@ YTKACE_FILES = \
 	Tweak/Settings/YTNextPersonalLibrary.m \
 	Tweak/Settings/YTNextLibraryBackupController.m \
 	Tweak/Product/YTNextLibraryCatalog.m \
+	Tweak/Product/YTNextSealedBackup.m \
 	Tweak/Product/YTNextLibraryBackup.m \
 	Tweak/Product/YTNextAppearance.m \
 	Tweak/Settings/YTNextAppearanceStudio.m \

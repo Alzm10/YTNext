@@ -1,4 +1,6 @@
 #import "YTNextLibraryBackupController.h"
+#import "YTNextAppearanceStudio.h"
+#import "../Product/YTNextSealedBackup.h"
 #import "../Product/YTNextLibraryBackup.h"
 #import "../Product/YTNextLibraryCatalog.h"
 #import "../Runtime/Localization.h"
@@ -20,7 +22,6 @@
     [super viewDidLoad];
     self.title = YTKACELocalized(@"Library Backup");
     self.worker = dispatch_queue_create("org.ytnext.library.backup", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
-    self.tableView.rowHeight = UITableViewAutomaticDimension;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"library-backup"];
 }
 
@@ -30,6 +31,7 @@
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    YTNextStyleStudioTable(self.tableView);
     [self updateBusy:self.busy];
 }
 
@@ -53,7 +55,7 @@
     (void)tableView;
     if (self.busy) return YTKACELocalized(@"Working…");
     if (self.recoveryPending) return YTKACELocalized(@"Finish the interrupted restore before exporting or merging library data.");
-    return section == 0 ? YTKACELocalized(@"Files you export can be read by anyone with access to the copy.")
+    return section == 0 ? YTKACELocalized(@"Use password protection for private backups. Keep the password separately so you can restore later.")
         : YTKACELocalized(@"Restore all available sections or select one. Existing records win conflicts.");
 }
 
@@ -84,8 +86,9 @@
         content.secondaryText = [NSString localizedStringWithFormat:YTKACELocalized(@"%lu saved study records"),
             (unsigned long)self.preview.studyRecords.count];
     }
-    content.textProperties.numberOfLines = 0;
-    cell.contentConfiguration = content;
+    NSString *symbol = self.recoveryPending ? @"arrow.clockwise" :
+        (indexPath.section == 0 ? (indexPath.row == 2 ? @"folder" : @"square.and.arrow.up") : @"square.and.arrow.down");
+    cell.contentConfiguration = YTNextStudioRow(content.text, content.secondaryText ?: @"", symbol);
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     cell.userInteractionEnabled = !self.busy;
     return cell;
@@ -102,12 +105,14 @@
         [self restoreBookmarks:indexPath.row <= 1 organization:indexPath.row == 0 || indexPath.row == 2
             includeStudy:self.preview.studyRecords != nil && (indexPath.row == 0 || indexPath.row == 3)];
     } else if (indexPath.row == 2) {
+        UTType *sealed = [UTType typeWithFilenameExtension:@"ytnbackup" conformingToType:UTTypeData];
+        NSArray *types = sealed != nil ? @[UTTypeJSON, sealed] : @[UTTypeData];
         UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
-            initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
+            initForOpeningContentTypes:types asCopy:YES];
         picker.delegate = self;
         [self presentViewController:picker animated:YES completion:nil];
     } else {
-        [self exportBackupWithStudy:indexPath.row == 1];
+        [self chooseExportProtectionWithStudy:indexPath.row == 1];
     }
 }
 
@@ -139,7 +144,71 @@
     });
 }
 
-- (void)exportBackupWithStudy:(BOOL)includeStudy {
+- (void)chooseExportProtectionWithStudy:(BOOL)includeStudy {
+    UIAlertController *picker = [UIAlertController alertControllerWithTitle:YTKACELocalized(@"Back Up Your Library")
+        message:YTKACELocalized(@"Password protection encrypts your library. Anyone with an unencrypted copy can read it.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    __weak YTNextLibraryBackupController *weakSelf = self;
+    [picker addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Password-Protected Backup")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            [weakSelf promptForBackupPassword:nil includeStudy:includeStudy message:nil];
+        }]];
+    [picker addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Unencrypted Backup")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            [weakSelf exportBackupWithStudy:includeStudy password:nil];
+        }]];
+    [picker addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)promptForBackupPassword:(NSData *)document includeStudy:(BOOL)includeStudy message:(NSString *)message {
+    BOOL exporting = document == nil;
+    NSString *instructions = exporting ? @"Use a passphrase with at least 12 characters. YTNext cannot recover it."
+        : @"Enter the password used when this backup was exported.";
+    UIAlertController *prompt = [UIAlertController
+        alertControllerWithTitle:YTKACELocalized(exporting ? @"Create Backup Password" : @"Unlock Library Backup")
+        message:YTKACELocalized(message ?: instructions) preferredStyle:UIAlertControllerStyleAlert];
+    [prompt addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.secureTextEntry = YES;
+        field.placeholder = YTKACELocalized(@"Backup Password");
+        field.accessibilityLabel = field.placeholder;
+        field.textContentType = exporting ? UITextContentTypeNewPassword : UITextContentTypePassword;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+    }];
+    if (exporting) {
+        [prompt addTextFieldWithConfigurationHandler:^(UITextField *field) {
+            field.secureTextEntry = YES;
+            field.placeholder = YTKACELocalized(@"Confirm Backup Password");
+            field.accessibilityLabel = field.placeholder;
+            field.textContentType = UITextContentTypeNewPassword;
+            field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+            field.autocorrectionType = UITextAutocorrectionTypeNo;
+        }];
+    }
+    __weak YTNextLibraryBackupController *weakSelf = self;
+    __weak UIAlertController *weakPrompt = prompt;
+    [prompt addAction:[UIAlertAction actionWithTitle:YTKACELocalized(exporting ? @"Export" : @"Unlock")
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            NSArray<UITextField *> *fields = weakPrompt.textFields;
+            NSString *password = fields.firstObject.text;
+            BOOL valid = password != nil && YTNextBackupPasswordIsValid(password) &&
+                (!exporting || [password isEqualToString:fields.lastObject.text]);
+            for (UITextField *field in fields) field.text = nil;
+            if (!valid) {
+                [weakSelf promptForBackupPassword:document includeStudy:includeStudy
+                    message:exporting ? @"Enter a matching passphrase of at least 12 characters and up to 1,024 UTF-8 bytes."
+                        : @"Enter a password of at least 12 characters and up to 1,024 UTF-8 bytes."];
+                return;
+            }
+            if (exporting) [weakSelf exportBackupWithStudy:includeStudy password:password];
+            else [weakSelf unlockBackup:document password:password];
+        }]];
+    [prompt addAction:[UIAlertAction actionWithTitle:YTKACELocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:prompt animated:YES completion:nil];
+}
+
+- (void)exportBackupWithStudy:(BOOL)includeStudy password:(NSString *)password {
     [self updateBusy:YES];
     __weak YTNextLibraryBackupController *weakSelf = self;
     dispatch_async(self.worker, ^{
@@ -148,9 +217,11 @@
         YTNextStudyLibrary *study = includeStudy ? YTNextLocalStudyLibrary() : nil;
         NSData *data = store == nil || (includeStudy && study == nil) ? nil
             : YTNextExportLibraryBackup(store, NSUserDefaults.standardUserDefaults, study, &error);
+        if (data != nil && password != nil) data = YTNextSealBackup(data, password, YTNextMaximumLibraryBackupBytes);
         NSFileManager *files = NSFileManager.defaultManager;
         NSURL *folder = [files.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
-        NSURL *file = [folder URLByAppendingPathComponent:@"YTNext-Library-Backup.json"];
+        NSString *filename = password != nil ? @"YTNext-Library-Backup.ytnbackup" : @"YTNext-Library-Backup.json";
+        NSURL *file = [folder URLByAppendingPathComponent:filename];
         BOOL written = data != nil && [files createDirectoryAtURL:folder withIntermediateDirectories:NO attributes:nil error:&error] &&
             [data writeToURL:file options:NSDataWritingAtomic | NSDataWritingFileProtectionComplete error:&error];
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -188,21 +259,48 @@
     }
     NSURL *URL = URLs.firstObject;
     if (!URL.isFileURL) return;
+    self.preview = nil;
     [self updateBusy:YES];
     __weak YTNextLibraryBackupController *weakSelf = self;
     dispatch_async(self.worker, ^{
         BOOL scoped = [URL startAccessingSecurityScopedResource];
         NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
-        __block YTNextLibraryBackup *preview = nil;
+        __block NSData *document = nil;
         [coordinator coordinateReadingItemAtURL:URL options:0 error:nil byAccessor:^(NSURL *copy) {
-            preview = [YTNextLibraryBackup inspectFileAtURL:copy error:nil];
+            document = YTNextReadLibraryBackupDocument(copy, nil);
         }];
+        BOOL encrypted = document != nil && YTNextIsSealedBackup(document);
+        YTNextLibraryBackup *preview = encrypted || document == nil ? nil : [YTNextLibraryBackup inspectData:document error:nil];
         if (scoped) [URL stopAccessingSecurityScopedResource];
         dispatch_async(dispatch_get_main_queue(), ^{
             YTNextLibraryBackupController *current = weakSelf;
             current.preview = preview;
             [current updateBusy:NO];
-            if (current != nil && preview == nil) YTKACEShowNotice(YTKACELocalized(@"Library backup could not be verified."));
+            if (current.viewIfLoaded.window == nil || current.recoveryPending) return;
+            if (encrypted) [current promptForBackupPassword:document includeStudy:NO message:nil];
+            else if (preview == nil) YTKACEShowNotice(YTKACELocalized(@"Library backup could not be verified."));
+        });
+    });
+}
+
+- (void)unlockBackup:(NSData *)document password:(NSString *)password {
+    [self updateBusy:YES];
+    __weak YTNextLibraryBackupController *weakSelf = self;
+    dispatch_async(self.worker, ^{
+        NSData *plain = YTNextUnsealBackup(document, password, YTNextMaximumLibraryBackupBytes);
+        BOOL authenticated = plain != nil;
+        YTNextLibraryBackup *preview = authenticated ? [YTNextLibraryBackup inspectData:plain error:nil] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextLibraryBackupController *page = weakSelf;
+            page.preview = preview;
+            [page updateBusy:NO];
+            if (page.viewIfLoaded.window == nil || page.recoveryPending || preview != nil) return;
+            if (authenticated) {
+                YTKACEShowNotice(YTKACELocalized(@"Library backup could not be verified."));
+                return;
+            }
+            [page promptForBackupPassword:document includeStudy:NO
+                message:@"The backup could not be unlocked. Check the password or try another copy."];
         });
     });
 }
