@@ -29,4 +29,7 @@ FOUNDATION_EXPORT YTNextStudyLibrary *_Nullable YTNextLocalStudyLibrary(void);
 FOUNDATION_EXPORT NSArray<NSDictionary *> *_Nullable YTNextFindStudyRecords(
     NSArray<NSDictionary *> *records, NSString *query, YTNextStudyKindFilter filter, NSProgress *_Nullable progress);
 
+FOUNDATION_EXPORT NSArray<NSDictionary *> *_Nullable YTNextFindStudyCues(
+    NSArray<NSDictionary *> *cues, NSString *query, NSProgress *_Nullable progress);
+
 NS_ASSUME_NONNULL_END

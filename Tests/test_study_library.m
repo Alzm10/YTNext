@@ -21,6 +21,15 @@ int main(void) {
         NSProgress *cancelled = [NSProgress progressWithTotalUnitCount:0];
         [cancelled cancel];
         assert(YTNextFindStudyRecords(records, @"", YTNextStudyAnyKind, cancelled) == nil);
+        NSArray *captionRows = @[@{@"text": @"Café hours", @"start": @3.5},
+            @{@"text": @"The daily schedule", @"start": @52}, @{@"text": @"CAFE closes", @"start": @3700.2}];
+        NSArray *matches = YTNextFindStudyCues(captionRows, @"  cafe  ", nil);
+        assert(matches.count == 2 && [matches[0][@"start"] isEqual:@3.5] && [matches[1][@"start"] isEqual:@3700.2]);
+        assert([YTNextFindStudyCues(captionRows, @" ", nil) isEqual:captionRows]);
+        assert(YTNextFindStudyCues(captionRows, @"cafe", cancelled) == nil);
+        assert(YTNextFindStudyCues(captionRows, @"absent", nil).count == 0);
+        NSString *longQuery = [@"" stringByPaddingToLength:257 withString:@"x" startingAtIndex:0];
+        assert(YTNextFindStudyCues(captionRows, longQuery, nil).count == 0);
         assert(![store saveKind:@"insight" mediaID:@"invalid/id!" title:@"Owned" rows:cues error:nil]);
         assert([store saveKind:@"insight" mediaID:@"AbcD_123-xy" title:@"Fixture insight" rows:cues error:nil]);
         NSString *identifier = records[0][@"id"];

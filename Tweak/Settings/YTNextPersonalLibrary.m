@@ -11,34 +11,139 @@
 #import "../UI/Notice.h"
 #include <limits.h>
 
-@interface YTNextSavedStudyReader : UITableViewController
-@property(nonatomic, copy) NSArray<NSDictionary *> *rows;
+@interface YTNextSavedStudyReader : UITableViewController <UISearchResultsUpdating>
+@property(nonatomic, copy, nullable) NSString *resultText;
+@property(nonatomic, copy) NSArray<NSDictionary *> *cues;
+@property(nonatomic, copy) NSArray<NSDictionary *> *visibleCues;
+@property(nonatomic, strong) dispatch_queue_t worker;
+@property(nonatomic, strong, nullable) NSProgress *searchTask;
 @end
 
+static NSString *StudyReaderTimestamp(NSDictionary *cue) {
+    NSUInteger seconds = (NSUInteger)[cue[@"start"] doubleValue];
+    if (seconds >= 3600) {
+        return [NSString stringWithFormat:@"%lu:%02lu:%02lu", (unsigned long)(seconds / 3600),
+            (unsigned long)((seconds / 60) % 60), (unsigned long)(seconds % 60)];
+    }
+    return [NSString stringWithFormat:@"%lu:%02lu", (unsigned long)(seconds / 60), (unsigned long)(seconds % 60)];
+}
+
+static void CopyStudyReaderText(NSString *text) {
+    [UIPasteboard.generalPasteboard setItems:@[@{@"public.utf8-plain-text": text}]
+        options:@{UIPasteboardOptionLocalOnly: @YES}];
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, YTKACELocalized(@"Copied"));
+}
+
 @implementation YTNextSavedStudyReader
+
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.visibleCues = self.cues;
+    self.worker = dispatch_queue_create("org.ytnext.library.caption-search", DISPATCH_QUEUE_SERIAL_WITH_AUTORELEASE_POOL);
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 54;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"study-cue"];
+    if (self.cues.count == 0) return;
+    UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
+    search.searchResultsUpdater = self;
+    search.obscuresBackgroundDuringPresentation = NO;
+    search.searchBar.placeholder = YTKACELocalized(@"Search Saved Captions");
+    self.definesPresentationContext = YES;
+    self.navigationItem.searchController = search;
+    self.navigationItem.hidesSearchBarWhenScrolling = NO;
 }
+
+- (void)dealloc {
+    [_searchTask cancel];
+}
+
+- (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
+    [self.searchTask cancel];
+    NSProgress *task = [NSProgress progressWithTotalUnitCount:0];
+    self.searchTask = task;
+    NSString *query = searchController.searchBar.text ?: @"";
+    NSArray *cues = self.cues;
+    __weak YTNextSavedStudyReader *weakSelf = self;
+    dispatch_async(self.worker, ^{
+        NSArray *results = YTNextFindStudyCues(cues, query, task);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            YTNextSavedStudyReader *reader = weakSelf;
+            if (reader == nil || reader.searchTask != task || task.isCancelled) return;
+            reader.searchTask = nil;
+            reader.visibleCues = results ?: @[];
+            [reader.tableView reloadData];
+        });
+    });
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    (void)tableView;
+    if (self.resultText == nil) return 1;
+    return self.cues.count == 0 ? 1 : 2;
+}
+
+- (BOOL)isResultSection:(NSInteger)section {
+    return self.resultText != nil && section == 0;
+}
+
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    (void)tableView; (void)section;
-    return (NSInteger)self.rows.count;
+    (void)tableView;
+    return [self isResultSection:section] ? 1 : (NSInteger)self.visibleCues.count;
 }
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    (void)tableView;
+    if ([self isResultSection:section]) return YTKACELocalized(@"Saved Result");
+    return self.resultText != nil ? YTKACELocalized(@"Caption Evidence") : nil;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    (void)tableView;
+    return ![self isResultSection:section] && self.visibleCues.count == 0
+        ? YTKACELocalized(@"No matching captions") : nil;
+}
+
+- (NSString *)copyTextAtIndexPath:(NSIndexPath *)path {
+    if ([self isResultSection:path.section]) return self.resultText;
+    NSDictionary *cue = self.visibleCues[(NSUInteger)path.row];
+    return [NSString stringWithFormat:@"%@  %@", StudyReaderTimestamp(cue), cue[@"text"]];
+}
+
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
-    NSDictionary *row = self.rows[(NSUInteger)path.row];
-    NSUInteger seconds = (NSUInteger)[row[@"start"] doubleValue];
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"study-cue" forIndexPath:path];
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
-    content.text = row[@"text"];
-    content.secondaryText = [NSString stringWithFormat:@"%lu:%02lu", (unsigned long)(seconds / 60),
-        (unsigned long)(seconds % 60)];
+    if ([self isResultSection:path.section]) {
+        content.text = self.resultText;
+    } else {
+        NSDictionary *cue = self.visibleCues[(NSUInteger)path.row];
+        content.text = cue[@"text"];
+        content.secondaryText = StudyReaderTimestamp(cue);
+    }
     content.textProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    NSString *text = [self copyTextAtIndexPath:path];
+    UIAccessibilityCustomAction *copy = [[UIAccessibilityCustomAction alloc] initWithName:YTKACELocalized(@"Copy")
+        actionHandler:^BOOL(__unused UIAccessibilityCustomAction *action) {
+            CopyStudyReaderText(text);
+            return YES;
+        }];
+    cell.accessibilityCustomActions = @[copy];
     return cell;
 }
+
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tableView
+    contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)path point:(CGPoint)point {
+    (void)tableView; (void)point;
+    NSString *text = [self copyTextAtIndexPath:path];
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu *(__unused NSArray<UIMenuElement *> *suggested) {
+            UIAction *copy = [UIAction actionWithTitle:YTKACELocalized(@"Copy") image:[UIImage systemImageNamed:@"doc.on.doc"]
+                identifier:nil handler:^(__unused UIAction *action) { CopyStudyReaderText(text); }];
+            return [UIMenu menuWithTitle:@"" children:@[copy]];
+        }];
+}
+
 @end
 
 @interface YTNextPersonalLibrary : UITableViewController <UISearchResultsUpdating>
@@ -350,7 +455,15 @@
         YTNextSavedStudyReader *reader = [[YTNextSavedStudyReader alloc] initWithStyle:UITableViewStyleInsetGrouped];
         reader.title = [record[@"title"] length] != 0 ? record[@"title"]
             : YTKACELocalized([record[@"kind"] isEqual:@"insight"] ? @"Saved AI Insight" : @"Saved Transcript");
-        reader.rows = record[@"rows"];
+        NSArray<NSDictionary *> *rows = record[@"rows"];
+        if (rows.count == 0) return;
+        if ([record[@"kind"] isEqual:@"insight"]) {
+            // The saved-insight format places the generated text before the original caption cues.
+            reader.resultText = rows.firstObject[@"text"];
+            reader.cues = [rows subarrayWithRange:NSMakeRange(1, rows.count - 1)];
+        } else {
+            reader.cues = rows;
+        }
         [self.navigationController pushViewController:reader animated:YES];
         return;
     }

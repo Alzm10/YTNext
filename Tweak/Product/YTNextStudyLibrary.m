@@ -271,3 +271,16 @@ NSArray<NSDictionary *> *YTNextFindStudyRecords(NSArray<NSDictionary *> *records
     [matches addObjectsFromArray:contents];
     return [matches copy];
 }
+
+NSArray<NSDictionary *> *YTNextFindStudyCues(NSArray<NSDictionary *> *cues, NSString *query, NSProgress *progress) {
+    if (progress.isCancelled) return nil;
+    NSString *term = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (term.length == 0) return cues;
+    if (term.length > 256) return @[];
+    NSMutableArray *matches = [NSMutableArray array];
+    for (NSDictionary *cue in cues) {
+        if (progress.isCancelled) return nil;
+        if ([cue[@"text"] localizedStandardContainsString:term]) [matches addObject:cue];
+    }
+    return [matches copy];
+}
