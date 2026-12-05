@@ -91,7 +91,9 @@ typedef void (^YTNextTransportCompletion)(NSData *_Nullable, NSError *_Nullable,
 @property(nonatomic) NSTimeInterval nextRequestUptime;
 @end
 
-@implementation YTNextOpenAIProvider
+@implementation YTNextOpenAIProvider {
+    NSUInteger _sessionRequestLimit;
+}
 + (instancetype)sharedProvider {
     static YTNextOpenAIProvider *instance;
     static dispatch_once_t once;
@@ -107,6 +109,7 @@ typedef void (^YTNextTransportCompletion)(NSData *_Nullable, NSError *_Nullable,
     self = [super init];
     if (self != nil) {
         _sessionConfiguration = [configuration copy];
+        _sessionRequestLimit = MaximumSessionRequests;
         _consentProvider = [[YTNextTranscriptProvider alloc] initWithIdentifier:NSUUID.UUID endpoint:YTNextOpenAIEndpoint()];
     }
     return self;
@@ -115,6 +118,21 @@ typedef void (^YTNextTransportCompletion)(NSData *_Nullable, NSError *_Nullable,
 - (NSURL *)endpoint { return YTNextOpenAIEndpoint(); }
 - (NSString *)model { return YTNextOpenAIModel; }
 - (NSIndexSet *)capabilities { return YTNextOpenAICapabilities(); }
+- (NSUInteger)responseTokenLimit { return MaximumOutputTokens; }
+
+- (NSUInteger)requestLimit {
+    @synchronized (self) { return _sessionRequestLimit; }
+}
+
+- (NSUInteger)requestsRemaining {
+    @synchronized (self) { return _usedRequests < _sessionRequestLimit ? _sessionRequestLimit - _usedRequests : 0; }
+}
+
+- (BOOL)setSessionRequestLimit:(NSUInteger)limit {
+    if (limit == 0 || limit > MaximumSessionRequests) return NO;
+    @synchronized (self) { _sessionRequestLimit = limit; }
+    return YES;
+}
 
 - (YTNextTranscriptConsent *)confirmRequest:(YTNextIntelligenceRequest *)request {
     return [YTNextTranscriptConsent consentForConfirmedRequest:request.consentRequest provider:self.consentProvider];
@@ -158,7 +176,7 @@ static NSData *OpenAIBody(NSString *preview) {
     } else {
         @synchronized (self) {
             NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
-            if (self.usedRequests >= MaximumSessionRequests) {
+            if (self.usedRequests >= _sessionRequestLimit) {
                 preflight = YTNextIntelligenceError(YTNextIntelligenceBudgetReached);
             } else if (self.pending || now < self.nextRequestUptime) {
                 preflight = YTNextIntelligenceError(YTNextIntelligenceRateLimited);

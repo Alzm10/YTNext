@@ -18,3 +18,6 @@ The transcript browser has two study paths. Study Excerpts, Study Cards and Find
 The separate iOS 26 Swift bridge uses Apple’s on-device `SystemLanguageModel`, reports the eligibility and readiness states and produces source cue IDs through guided generation. It does not change the product’s Theos dependencies or minimum deployment target. The pinned Xcode workflow checks its arm64 link and Objective-C entry class. Runtime execution, suitable language support and packaging in the authorized host require hardware validation before integration.
 
 [Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel) · [Guided generation](https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation)
+
+
+The OpenAI screen offers a session request limit of 1, 3, 6 or 12 requests. The default is 12. The preview shows how many requests remain and the maximum output-token count before consent. Changing the limit preserves the number already submitted. A cancellation after submission can still be billed. The app holds the limit and count only for the current process.

@@ -56,7 +56,14 @@ FOUNDATION_EXPORT YTNextIntelligenceResponse *_Nullable YTNextDecodeOpenAIRespon
     credential:(NSString *)credential completion:(void (^)(YTNextIntelligenceResponse *_Nullable, NSError *_Nullable))completion;
 @end
 
-@interface YTNextOpenAIProvider : NSObject <YTNextIntelligenceProvider>
+@protocol YTNextIntelligenceUsageBudget <NSObject>
+@property(nonatomic, readonly) NSUInteger requestLimit;
+@property(nonatomic, readonly) NSUInteger requestsRemaining;
+@property(nonatomic, readonly) NSUInteger responseTokenLimit;
+- (BOOL)setSessionRequestLimit:(NSUInteger)limit;
+@end
+
+@interface YTNextOpenAIProvider : NSObject <YTNextIntelligenceProvider, YTNextIntelligenceUsageBudget>
 + (instancetype)sharedProvider;
 @end
 

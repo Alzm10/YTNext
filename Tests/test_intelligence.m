@@ -104,6 +104,9 @@ int main(void) {
         fixtureResponse = Envelope(Output(@"c2"));
         statusCode = 200;
         YTNextOpenAIProvider *provider = FixtureProvider();
+        assert(provider.requestLimit == 12 && provider.requestsRemaining == 12 && provider.responseTokenLimit == 1800);
+        assert(![provider setSessionRequestLimit:0] && ![provider setSessionRequestLimit:13]);
+        assert([provider setSessionRequestLimit:1] && provider.requestsRemaining == 1);
         __block BOOL done = NO;
         [provider runRequest:request consent:nil credential:fixtureCredential
             completion:^(YTNextIntelligenceResponse *response, NSError *error) {
@@ -111,7 +114,7 @@ int main(void) {
                 done = YES;
             }];
         Await(^BOOL { return done; });
-        assert(!Started());
+        assert(!Started() && provider.requestsRemaining == 1);
 
         done = NO;
         [provider runRequest:request consent:[provider confirmRequest:request] credential:fixtureCredential
@@ -120,7 +123,18 @@ int main(void) {
                 done = YES;
             }];
         Await(^BOOL { return done; });
-        assert(Started());
+        assert(Started() && provider.requestsRemaining == 0);
+        @synchronized (YTNextIntelligenceProtocol.class) { networkStarted = NO; }
+        done = NO;
+        [provider runRequest:request consent:[provider confirmRequest:request] credential:fixtureCredential
+            completion:^(YTNextIntelligenceResponse *response, NSError *error) {
+                assert(response == nil && error.code == YTNextIntelligenceBudgetReached);
+                done = YES;
+            }];
+        Await(^BOOL { return done; });
+        assert(!Started());
+        assert([provider setSessionRequestLimit:3] && provider.requestsRemaining == 2);
+        assert([provider setSessionRequestLimit:1] && provider.requestsRemaining == 0);
 
         done = NO;
         statusCode = 429;
@@ -143,6 +157,7 @@ int main(void) {
         Await(^BOOL { return Started(); });
         [progress cancel];
         Await(^BOOL { return done; });
+        assert(provider.requestsRemaining == 11);
     }
     return 0;
 }

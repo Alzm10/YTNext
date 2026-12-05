@@ -10,7 +10,7 @@ static NSString *Timestamp(NSDictionary *cue) {
 static NSString *FailureMessage(NSError *error) {
     switch (error.code) {
         case YTNextIntelligenceRateLimited: return @"The service is busy or rate limited. Wait before starting another request.";
-        case YTNextIntelligenceBudgetReached: return @"The 12-request application session limit has been reached.";
+        case YTNextIntelligenceBudgetReached: return @"The request limit for this app session has been reached.";
         case YTNextIntelligenceUnauthorized: return @"The API key is invalid or lacks Responses access.";
         case YTNextIntelligenceConsentRequired: return @"Review the excerpt and confirm before sending.";
         case YTNextIntelligenceTimeout: return @"The request timed out. It may have been billed.";
@@ -72,6 +72,7 @@ static NSString *FailureMessage(NSError *error) {
     [super viewDidLoad];
     self.title = YTKACELocalized(@"AI Intelligence");
     [self refreshExcerpt];
+    [self updateRequestLimitMenu];
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 56;
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"intelligence"];
@@ -82,6 +83,41 @@ static NSString *FailureMessage(NSError *error) {
     if (self.isMovingFromParentViewController || self.navigationController.isBeingDismissed) [self.work cancel];
 }
 - (void)dealloc { [_work cancel]; }
+
+- (id<YTNextIntelligenceUsageBudget>)usageBudget {
+    if (![self.provider conformsToProtocol:@protocol(YTNextIntelligenceUsageBudget)]) return nil;
+    return (id<YTNextIntelligenceUsageBudget>)self.provider;
+}
+
+- (NSString *)remainingRequestsLabel {
+    id<YTNextIntelligenceUsageBudget> budget = self.usageBudget;
+    return [NSString localizedStringWithFormat:YTKACELocalized(@"Requests remaining this app session · %lu"),
+        (unsigned long)budget.requestsRemaining];
+}
+
+- (void)updateRequestLimitMenu {
+    id<YTNextIntelligenceUsageBudget> budget = self.usageBudget;
+    if (budget == nil) return;
+    __weak YTNextIntelligenceController *weakSelf = self;
+    NSMutableArray<UIAction *> *choices = [NSMutableArray array];
+    for (NSNumber *value in @[@1, @3, @6, @12]) {
+        NSUInteger limit = value.unsignedIntegerValue;
+        NSString *choice = [NSNumberFormatter localizedStringFromNumber:value numberStyle:NSNumberFormatterDecimalStyle];
+        UIAction *action = [UIAction actionWithTitle:choice image:nil identifier:nil handler:^(__unused UIAction *selected) {
+            YTNextIntelligenceController *controller = weakSelf;
+            if (![controller.usageBudget setSessionRequestLimit:limit]) return;
+            [controller updateRequestLimitMenu];
+            [controller.tableView reloadData];
+        }];
+        action.state = budget.requestLimit == limit ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [choices addObject:action];
+    }
+    NSString *title = YTKACELocalized(@"Session Request Limit");
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gauge"]
+        menu:[UIMenu menuWithTitle:title children:choices]];
+    self.navigationItem.rightBarButtonItem.accessibilityLabel = title;
+    self.navigationItem.rightBarButtonItem.accessibilityValue = [self remainingRequestsLabel];
+}
 
 - (void)refreshExcerpt {
     self.excerpt = [YTNextIntelligenceRequest requestWithCues:self.cues startIndex:self.startIndex
@@ -104,7 +140,9 @@ static NSString *FailureMessage(NSError *error) {
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     (void)tableView;
     if (section == 1) return nil;
-    return self.status ?: YTKACELocalized(@"Choose a task for this excerpt. The offline Study tools remain available in the transcript.");
+    if (self.status != nil) return self.status;
+    NSString *hint = YTKACELocalized(@"Choose a task for this excerpt. The offline Study tools remain available in the transcript.");
+    return self.usageBudget != nil ? [NSString stringWithFormat:@"%@\n%@", hint, [self remainingRequestsLabel]] : hint;
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"intelligence" forIndexPath:path];
@@ -192,13 +230,21 @@ static NSString *FailureMessage(NSError *error) {
 
 - (void)showPreviewForOperation:(YTNextIntelligenceOperation)operation detail:(NSString *)detail {
     if (!self.isCurrent()) { YTKACEShowNotice(YTKACELocalized(@"The current video has changed.")); return; }
+    id<YTNextIntelligenceUsageBudget> budget = self.usageBudget;
+    if (budget != nil && budget.requestsRemaining == 0) {
+        YTKACEShowNotice(YTKACELocalized(FailureMessage(YTNextIntelligenceError(YTNextIntelligenceBudgetReached))));
+        return;
+    }
     YTNextIntelligenceRequest *request = [YTNextIntelligenceRequest requestWithCues:self.cues startIndex:self.startIndex
         operation:operation detail:detail];
     if (request == nil) { YTKACEShowNotice(YTKACELocalized(@"Check the excerpt, question or API key.")); return; }
     YTNextIntelligencePreview *preview = [YTNextIntelligencePreview new];
-    NSString *disclosure = YTKACELocalized(@"Only the excerpt and task below are sent, with fixed grounding instructions. OpenAI applies its data policy and may bill your API project. The app limits this session to 12 requests and 1,800 output tokens per request.");
-    preview.previewText = [NSString stringWithFormat:@"%@\n%@\n\n%@\n\n%@", self.provider.endpoint.absoluteString,
-        self.provider.model, disclosure, request.preview];
+    NSString *disclosure = YTKACELocalized(@"Only the excerpt and task below are sent, with fixed grounding instructions. OpenAI applies its data policy and may bill your API project.");
+    NSString *usage = budget != nil ? [NSString localizedStringWithFormat:
+        YTKACELocalized(@"%@. The app allows up to %lu output tokens per request."),
+        [self remainingRequestsLabel], (unsigned long)budget.responseTokenLimit] : @"";
+    preview.previewText = [NSString stringWithFormat:@"%@\n%@\n\n%@\n%@\n\n%@", self.provider.endpoint.absoluteString,
+        self.provider.model, disclosure, usage, request.preview];
     __weak YTNextIntelligenceController *weakSelf = self;
     __weak YTNextIntelligencePreview *weakPreview = preview;
     preview.confirm = ^{ [weakSelf confirmRequest:request from:weakPreview]; };
@@ -255,8 +301,10 @@ static NSString *FailureMessage(NSError *error) {
                 page.status = response.answerable ? YTKACELocalized(@"Check the quoted captions before relying on an AI result.")
                     : YTKACELocalized(@"This excerpt does not contain enough evidence.");
             }
+            [page updateRequestLimitMenu];
             [page.tableView reloadData];
         }];
+    [self updateRequestLimitMenu];
     [self.navigationController popViewControllerAnimated:YES];
     [self.tableView reloadData];
 }
