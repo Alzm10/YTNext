@@ -38,7 +38,8 @@ static void Await(BOOL (^ready)(void)) {
 static NSInteger statusCode;
 static NSData *fixtureResponse;
 static BOOL holdResponse;
-static BOOL networkStarted;
+static NSUInteger networkStarts;
+static NSInteger fixtureTransportError;
 
 @interface YTNextIntelligenceProtocol : NSURLProtocol @end
 @implementation YTNextIntelligenceProtocol
@@ -49,8 +50,13 @@ static BOOL networkStarted;
     assert([self.request.URL isEqual:YTNextOpenAIEndpoint()]);
     assert([self.request.HTTPMethod isEqual:@"POST"]);
     assert([self.request valueForHTTPHeaderField:@"Authorization"].length != 0);
-    @synchronized (YTNextIntelligenceProtocol.class) { networkStarted = YES; }
+    @synchronized (YTNextIntelligenceProtocol.class) { networkStarts++; }
     if (holdResponse) return;
+    if (fixtureTransportError != 0) {
+        NSError *error = [NSError errorWithDomain:NSURLErrorDomain code:fixtureTransportError userInfo:nil];
+        [self.client URLProtocol:self didFailWithError:error];
+        return;
+    }
     NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc] initWithURL:self.request.URL
         statusCode:statusCode HTTPVersion:@"HTTP/1.1" headerFields:@{
             @"Content-Type": @"application/json", @"Retry-After": @"60"
@@ -65,11 +71,11 @@ static BOOL networkStarted;
 static YTNextOpenAIProvider *FixtureProvider(void) {
     NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     config.protocolClasses = @[YTNextIntelligenceProtocol.class];
-    @synchronized (YTNextIntelligenceProtocol.class) { networkStarted = NO; }
+    @synchronized (YTNextIntelligenceProtocol.class) { networkStarts = 0; }
     return [[YTNextOpenAIProvider alloc] initWithConfiguration:config];
 }
-static BOOL Started(void) {
-    @synchronized (YTNextIntelligenceProtocol.class) { return networkStarted; }
+static NSUInteger NetworkStarts(void) {
+    @synchronized (YTNextIntelligenceProtocol.class) { return networkStarts; }
 }
 
 int main(void) {
@@ -84,6 +90,9 @@ int main(void) {
         assert([YTNextIntelligenceRequest requestWithCues:cues startIndex:0 operation:YTNextIntelligenceQuestion detail:@" "] == nil);
         assert([YTNextIntelligenceRequest requestWithCues:cues startIndex:3 operation:YTNextIntelligenceSummary detail:nil] == nil);
         assert(YTNextValidateIntelligenceResponse(request, JSON(Output(@"c1"))) == nil);
+        NSDictionary *duplicateReference = @{@"answerable": @YES,
+            @"sections": @[@{@"text": @"Duplicate citation", @"cue_ids": @[@"c2", @"c2"]}]};
+        assert(YTNextValidateIntelligenceResponse(request, JSON(duplicateReference)) == nil);
         assert(YTNextValidateIntelligenceResponse(request, JSON(@{@"answerable": @YES, @"sections": @[]})) == nil);
         assert(!YTNextValidateIntelligenceResponse(request, JSON(@{@"answerable": @NO, @"sections": @[]})).answerable);
         assert(YTNextValidateIntelligenceResponse(request, JSON(@{@"answerable": @1, @"sections": @[]})) == nil);
@@ -114,7 +123,7 @@ int main(void) {
                 done = YES;
             }];
         Await(^BOOL { return done; });
-        assert(!Started() && provider.requestsRemaining == 1);
+        assert(!NetworkStarts() && provider.requestsRemaining == 1);
 
         done = NO;
         [provider runRequest:request consent:[provider confirmRequest:request] credential:fixtureCredential
@@ -123,8 +132,8 @@ int main(void) {
                 done = YES;
             }];
         Await(^BOOL { return done; });
-        assert(Started() && provider.requestsRemaining == 0);
-        @synchronized (YTNextIntelligenceProtocol.class) { networkStarted = NO; }
+        assert(NetworkStarts() && provider.requestsRemaining == 0);
+        @synchronized (YTNextIntelligenceProtocol.class) { networkStarts = 0; }
         done = NO;
         [provider runRequest:request consent:[provider confirmRequest:request] credential:fixtureCredential
             completion:^(YTNextIntelligenceResponse *response, NSError *error) {
@@ -132,7 +141,7 @@ int main(void) {
                 done = YES;
             }];
         Await(^BOOL { return done; });
-        assert(!Started());
+        assert(!NetworkStarts());
         assert([provider setSessionRequestLimit:3] && provider.requestsRemaining == 2);
         assert([provider setSessionRequestLimit:1] && provider.requestsRemaining == 0);
 
@@ -145,8 +154,30 @@ int main(void) {
                 done = YES;
             }];
         Await(^BOOL { return done; });
+        assert(NetworkStarts() == 1 && provider.requestsRemaining == 11);
+        done = NO;
+        [provider runRequest:request consent:[provider confirmRequest:request] credential:fixtureCredential
+            completion:^(YTNextIntelligenceResponse *response, NSError *error) {
+                assert(response == nil && error.code == YTNextIntelligenceRateLimited);
+                done = YES;
+            }];
+        Await(^BOOL { return done; });
+        assert(NetworkStarts() == 1 && provider.requestsRemaining == 11);
 
         done = NO;
+        fixtureTransportError = NSURLErrorTimedOut;
+        provider = FixtureProvider();
+        [provider runRequest:request consent:[provider confirmRequest:request] credential:fixtureCredential
+            completion:^(YTNextIntelligenceResponse *response, NSError *error) {
+                assert(response == nil && error.code == YTNextIntelligenceTimeout);
+                done = YES;
+            }];
+        Await(^BOOL { return done; });
+        assert(NetworkStarts() == 1 && provider.requestsRemaining == 11);
+        fixtureTransportError = 0;
+
+        done = NO;
+        statusCode = 200;
         holdResponse = YES;
         provider = FixtureProvider();
         NSProgress *progress = [provider runRequest:request consent:[provider confirmRequest:request] credential:fixtureCredential
@@ -154,7 +185,15 @@ int main(void) {
                 assert(response == nil && error.code == YTNextIntelligenceCancelled);
                 done = YES;
             }];
-        Await(^BOOL { return Started(); });
+        Await(^BOOL { return NetworkStarts() == 1; });
+        __block BOOL concurrentRejected = NO;
+        [provider runRequest:request consent:[provider confirmRequest:request] credential:fixtureCredential
+            completion:^(YTNextIntelligenceResponse *response, NSError *error) {
+                assert(response == nil && error.code == YTNextIntelligenceRateLimited);
+                concurrentRejected = YES;
+            }];
+        Await(^BOOL { return concurrentRejected; });
+        assert(NetworkStarts() == 1 && provider.requestsRemaining == 11 && !done);
         [progress cancel];
         Await(^BOOL { return done; });
         assert(provider.requestsRemaining == 11);
