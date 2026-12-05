@@ -24,6 +24,8 @@
 - Assign or clear a collection for multiple bookmarks and local media items in one update while preserving their tags and favorites.
 - Verify an approved rollback archive's checksum and compare its app and extension identities with the staged SideStore checkpoint before exporting.
 - Retry an interrupted Library Backup restore from the backup screen.
+- Show Intelligence cancellation immediately and announce completion with VoiceOver when the result screen is visible.
+- Find bookmarks and local media with no assigned collection in the Unfiled smart view.
 - Consolidated privacy controls and a source artifact check.
 
 ## Unreleased

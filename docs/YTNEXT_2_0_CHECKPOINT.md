@@ -11,6 +11,13 @@ The published checkpoint is a development candidate. Record physical results aga
 | Backup and rollback | Native regressions cover legacy and current Library Backup archives, merge conflicts, interrupted recovery and rejected Files input. A read-only check of the private RC1 ZIP verified its recorded digest, archive CRCs, host version 21.47.6, SideStore identity `org.ytnext.beta1` and six extensions. Use the same effective bundle ID and SideStore signing team. Keep the rollback archive and pre-update exports outside the app container. |
 | Private device IPA | Pending documented permission for the exact host build, its integrations and private signing and installation, plus an authorized Mac and the target phone. The owned fixture is ready for source and linkage qualification. Keep host files, credentials and signing data out of public CI. |
 
+## Private packaging prerequisites
+
+- Available. The exact enhancement source, five passing CI jobs and owned linkage evidence. The private RC1 rollback archive is checksum-verified. Record the checksum of any new IPA only after a successful authorized export.
+- Required from the owner. Make an approved prelinked 21.47.6 iPhoneOS app and written authorization for the exact host, integrations and private signing and installation available on a private Mac. Confirm that the approved app can retain the six extension identities and that SideStore uses the existing account and signing team. The approved app must pass the current extension and entitlement checks. Keep the host, authorization record and signing material off GitHub.
+- Required on the Mac. Xcode 26.5 build 17F42, iPhoneOS SDK 23F73, pinned Theos, Python 3.11 or later and the checksum-pinned FFmpeg 8.1.4 release source. Build the arm64 enhancement and keep its hashes and matching FFmpeg source and relink materials beside the private output. The current Linux workspace has no Apple build or signing tools.
+- Authorization review. Match permitted use against the inherited controls, host assets and service/data terms in the [feature matrix](../FEATURE_MATRIX.md) and [notices](../THIRD_PARTY_NOTICES.md). Preserve the four unpublished branches until the affected changes receive a reviewed resolution.
+
 ## Build locally on an authorized Mac
 
 Use the exact authorized, prelinked iPhoneOS 21.47.6 app and its existing compatible extensions. Follow the rights-holder, dependency and signing gates in [Local Beta](LOCAL_BETA.md) and the [release process](../RELEASE_PROCESS.md). Only use a locally available host with documented permission for the chosen integration and private installation. Complete any pending library and media restore before upgrading or downgrading.
@@ -71,19 +78,37 @@ If a restore is interrupted, relaunch and let recovery reach a terminal state be
 
 ## Acceptance on the iPhone
 
-Record the candidate SHA, host build, iOS version, SideStore signer and package checksum privately. Record each result as Pass, Fail or Blocked. Prioritize rows 1 and 10 before exploratory checks.
+Record the candidate SHA, IPA SHA-256, host build, iOS version and effective SideStore identity privately. Record **Pass**, **Fail** or **Blocked** with evidence for each item. Every item below awaits a 2.0 device run.
 
-| Order | Area | Evidence to capture |
-| ---: | --- | --- |
-| 1 | Upgrade and continuity | Export settings and media, bookmark JSON, and Library Backup to Files. Update in place with the same SideStore account. Check cold launch, relaunch, Google sign-in, settings, bookmark counts and owned media. Confirm the original YTKACE opens independently. |
-| 2 | Control Center and recovery | Use the gear, all three dashboard modes, search and Player Studio. Verify System Health reports the candidate revision, host build and linked FFmpeg. Disable an optional module next launch, then exercise Safe Mode and normal recovery. |
-| 3 | Host playback | Change a verified channel starting rate and switch videos rapidly. Check that stale callbacks cannot change a replacement video. Verify Shorts, channel, profile and global precedence. |
-| 4 | Owned local video | Use A–B repeat, precision scrubbing, embedded chapters, paused frame stepping, gesture reset and an SRT or VTT sidecar. Switch tracks and verify old captions and commands cannot affect the new item. |
-| 5 | Audio, timers and routes | Check interruption, manual pause, headphones, local audio and video, lock-screen metadata, queue, seek, countdown, end of track and end of chapter. Include screen lock, pause, remapping and cancel. |
-| 6 | Profiles and Home | Favorite, duplicate and switch profiles. Test temporary profiles, channel exceptions, durations, rule previews, temporary topic mute and reveal. Unknown or unrelated content should remain outside rule application. |
-| 7 | Personal Library and offline study | Search notes, settings and owned files. Exercise collections, tags, favorites, Continue Watching, Study Cards and caption evidence. Verify each timestamp and saved note. |
-| 8 | Optional Intelligence | Use an owned transcript and a separately authorized restricted API key. Review the disclosed destination and full request, cancel once before sending, then verify a live result, missing-evidence handling, citation accuracy and save. Keep the key and response out of reports. |
-| 9 | Backup and usability | Import an owned Library Backup, compare duplicate and relation handling, then test interruption and concrete recovery. Exercise VoiceOver, large Dynamic Type, landscape and light/dark appearance. |
-| 10 | Rollback | Close and reopen after any pending recovery. Restore the verified RC1 through the same SideStore identity. Recheck sign-in, settings, bookmarks, media and coexistence. |
+### Essential upgrade gates
 
-See the [full continuation device checks](YTNEXT_2_0_VALIDATION.md) for additional regression cases.
+1. **Installation continuity.** Before installing, verify the RC1 SHA-256 and readable exports outside the app container for settings/media, bookmark JSON and Library Backup with Saved Study. Record baseline counts. Update in place with the same SideStore signing team and effective app identity. Verify host 21.47.6 and the six compatible extensions. Stop if SideStore asks to delete the app or change the signer or identity.
+2. **Cold launch and relaunch.** Open after installation, then force-close and reopen. Play an authorized video.
+3. **Google account.** Verify the original session survives the update and relaunch.
+4. **Settings and bookmarks.** Compare prior settings, bookmark counts, notes and timestamps with the baseline.
+5. **Local media.** Compare the owned media inventory and open representative files.
+
+### Feature acceptance
+
+6. **Control Center and System Health.** Test the gear and settings search. Verify revision, host, FFmpeg, startup status and Safe Mode recovery.
+7. **Viewing Profiles.** Activate and duplicate a profile. Exercise temporary activation and confirm the prior selection returns.
+8. **Content Control.** Preview a rule and channel exception. Check Home-only scope and temporary reveal after refreshing.
+9. **Player Studio.** Check local speed, A–B repeat, scrubbing, chapters and paused frame stepping on supported media.
+10. **Gestures and captions.** Test a remapped local gesture and owned sidecar captions. Switch items and check for stale effects.
+11. **Sleep timers.** Test countdown, cancellation, screen lock and end-of-track or chapter on owned media.
+12. **Personal Library.** Search existing notes and files, then verify favorites, tags and Continue Watching.
+13. **Bulk collections.** Assign and clear a collection for multiple items. Confirm each keeps its tags and favorite status.
+14. **Offline comparison.** In airplane mode, compare a phrase across two owned saved transcripts. Check each side's cue count and timestamps.
+15. **Saved Study.** Reopen saved captions and an existing insight offline. Check source quotes, times and copy behavior.
+16. **Optional live Intelligence.** With separate authorization and a restricted key entered on the iPhone, use owned captions to test consent, a grounded answer and a missing-evidence result. Keep the key and response out of the report.
+17. **Library Backup.** Export and validate in Files, preview a selective merge and repeat the import to check duplicate handling.
+18. **Interrupted recovery.** Use owned fixture data and verified exports. Exercise Retry Library Recovery and verify the restored snapshot before another merge.
+19. **Lock-screen and audio.** Check artwork, scrubber, queue, an audio route change and interruption recovery across track switches.
+20. **Accessibility.** Check VoiceOver, largest Dynamic Type, Reduce Motion, light and dark appearance, and landscape where supported.
+
+### Essential coexistence and rollback gates
+
+21. **YTKACE coexistence.** Verify the original YTKACE opens independently before updating, after the update and after rollback.
+22. **RC1 rollback.** On the same effective SideStore identity and team, reinstall the checksum-matched 1.0 RC1 if SideStore accepts the downgrade in place. Check launch, Google session, settings, bookmarks, owned media and YTKACE again. Keep exports and the installed container intact if the downgrade is rejected. Stop and record the error.
+
+Run gates 1–5 and 21–22 first. After passing the rollback rehearsal, reinstall the checkpoint in place before the remaining feature checks. Optional exploratory coverage includes additional iPad layouts and audio accessories. See the [full continuation device checks](YTNEXT_2_0_VALIDATION.md) for detail.

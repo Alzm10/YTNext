@@ -66,6 +66,7 @@ The exact RC1 source remains in the branch history. The owner reported successfu
 
 - Open a saved transcript and an insight from Personal Library in airplane mode. Confirm an insight displays the AI result separately from its caption quotes. Search captions, clear the query, and type rapidly to check stale results. Copy a quote using a long press and VoiceOver. Confirm the copied time is the cue time and the result text has no added time.
 - Test bulk organization on `311f9f0` or later. Filter the library, open **Organize Multiple Items**, and select a bookmark and an owned local file. Assign a collection, then check both items in the collection and their prior tags and favorites. Clear the collection with a blank name, cancel another edit, and verify both results after relaunch and a Library Backup round trip. Repeat selection with VoiceOver and large Dynamic Type.
+- On `a50f60a` or later, open **Unfiled**, search for an owned media item, then assign and clear a collection for it. Verify that it leaves and rejoins Unfiled and that its existing tags and favorite status survive both edits.
 - On `568e594` or later, use an owned restore fixture with a pending recovery journal. Open **Library Backup**, verify it offers **Retry Library Recovery**, then resolve the interruption and retry. Check that the prior bookmarks, labels and saved study are available and that exports and imports resume. If recovery still fails, confirm the journal remains available for the next retry.
 - With owned captions, choose a low OpenAI session request limit. Confirm the preview shows remaining requests before consent. Cancel the preview, then complete an authorized live request and check the count. Confirm the limit is process-local and approve each send separately.
 - Open standard and Saved Study backups from Apple Files. Check valid imports, interrupted provider reads, and invalid files. After preview, edit a local record and confirm restore asks for a fresh review. Keep the pre-upgrade backup and verify the existing SideStore identity during upgrade and RC1 rollback.
@@ -76,6 +77,8 @@ The exact RC1 source remains in the branch history. The owner reported successfu
 Open one of two owned saved transcripts and choose Compare. Select the other transcript, then enter a phrase present in only one source and another present in both. Verify each side counts matching caption cues separately and shows its original quotes and timestamps. Copy a match, clear the query, type rapidly and navigate back during a search. Repeat with VoiceOver, large Dynamic Type and airplane mode. Verify both stored records remain readable afterward.
 
 ### Live Intelligence acceptance
+
+On development revisions with the later accessibility changes, cancel at key entry and reopen the prompt to verify it is empty. With VoiceOver active, cancel after an authorized send and confirm the screen shows cancellation in progress followed by the outcome. Check that leaving the screen for another page prevents announcements there.
 
 Use an owned captioned clip on the authorized checkpoint and a restricted API key entered on the iPhone. Obtain separate authorization for two billable sends. Record the build, operation, consent, success or failure category, cue times and save behavior. Keep the API key, raw response and account details out of the report.
 
