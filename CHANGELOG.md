@@ -17,6 +17,9 @@
 - Local Gesture Studio with configurable double tap, triple tap, long press, seek intervals and swipe sensitivity.
 - Minimum and maximum duration rules, opt-in rules for the active viewing profile, temporary topic muting and previews for supported Home items.
 - Versioned Library Backup through Apple Files, with integrity checks, previews and selection of sections to merge.
+- Search saved captions offline, read AI results separately from their timestamped source quotes, and copy text using the context menu or VoiceOver.
+- Set an OpenAI request limit for the current app session and see the remaining count before approving a send.
+- Validate Files backups and recovery journals against the open local file before reading, with size limits and symbolic-link rejection.
 - Consolidated privacy controls and a source artifact check.
 
 ## Unreleased

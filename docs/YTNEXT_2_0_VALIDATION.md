@@ -60,3 +60,10 @@ The exact RC1 source remains in the branch history. The owner reported successfu
 - Start, cancel and replace a local sleep timer across full player and mini-player transitions. Switch items before expiry and test countdown through backgrounding, end of track, mid-chapter seek, the last chapter, and an item without embedded chapters.
 - Preview and reset Subtitle Studio styles, play an owned local video with UTF-8 SRT or VTT, and switch items rapidly including reopening the same asset. Confirm embedded captions still use AVFoundation styling. Check oversized sidecars and large text in portrait and landscape.
 - In Local Gesture Studio, verify legacy defaults, all editable actions, triple-tap priority, long-press cancellation during swipes, seek boundaries, the existing swipe opt-in, reset and VoiceOver. Confirm all native player buttons remain accessible.
+
+
+### Saved study and backup import checks
+
+- Open a saved transcript and an insight from Personal Library in airplane mode. Confirm an insight displays the AI result separately from its caption quotes. Search captions, clear the query, and type rapidly to check stale results. Copy a quote using a long press and VoiceOver. Confirm the copied time is the cue time and the result text has no added time.
+- With owned captions, choose a low OpenAI session request limit. Confirm the preview shows remaining requests before consent. Cancel the preview, then complete an authorized live request and check the count. Confirm the limit is process-local and approve each send separately.
+- Open standard and Saved Study backups from Apple Files. Check valid imports, interrupted provider reads, and invalid files. After preview, edit a local record and confirm restore asks for a fresh review. Keep the pre-upgrade backup and verify the existing SideStore identity during upgrade and RC1 rollback.
