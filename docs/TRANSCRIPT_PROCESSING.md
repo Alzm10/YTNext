@@ -21,3 +21,6 @@ The separate iOS 26 Swift bridge uses Apple’s on-device `SystemLanguageModel`,
 
 
 The OpenAI screen offers a session request limit of 1, 3, 6 or 12 requests. The default is 12. The preview shows how many requests remain and the maximum output-token count before consent. Changing the limit preserves the number already submitted. A cancellation after submission can still be billed. The app holds the limit and count only for the current process.
+
+
+Compare from an open saved transcript to match a phrase against two local records. Each section shows how many cues match and the source timestamps for those cues. This comparison runs on the device and uses the existing caption and copy paths.

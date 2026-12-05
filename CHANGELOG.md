@@ -20,6 +20,7 @@
 - Search saved captions offline, read AI results separately from their timestamped source quotes, and copy text using the context menu or VoiceOver.
 - Set an OpenAI request limit for the current app session and see the remaining count before approving a send.
 - Validate Files backups and recovery journals against the open local file before reading, with size limits and symbolic-link rejection.
+- Compare a phrase across two saved transcripts offline. View matching cue counts and each transcript's original quotes and timestamps.
 - Consolidated privacy controls and a source artifact check.
 
 ## Unreleased

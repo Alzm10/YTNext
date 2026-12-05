@@ -55,6 +55,24 @@ Development uses `feature/ytnext-2.0` and started on `develop` at [c526367](http
 
 The [authorized Mac and SideStore procedure](YTNEXT_2_0_CHECKPOINT.md) describes the pinned host, backup and rollback checks. On-device work still includes Apple Files provider behavior, reading saved insights with VoiceOver, live requests using owned captions and a user-entered key, upgrade continuity, and RC1 rollback.
 
+## Device checkpoint stabilization
+
+- Verified that the published branch at `370bd4e` contains exactly 15 additional commits after `9b26a34`. Its code matches the successful `6fd6d79` build. The RC1 archive and synthetic owned fixture were inspected read-only. The [checkpoint record](YTNEXT_2_0_CHECKPOINT.md) tracks the build, provenance and device gates.
+- [`e482637`](https://github.com/Alzm10/YTNext/commit/e48263780963c27fc82abe0bc2d1428cfdc725c4) adds mocked transport regressions. They cover an in-flight concurrent send, a second send during a 429 cooldown, timeout classification, duplicate source references and cancellation. [Source run 47478705488](https://github.com/Alzm10/YTNext/actions/runs/47478705488) passed. The provider's request and storage behavior are unchanged.
+- [`422eec9`](https://github.com/Alzm10/YTNext/commit/422eec97d704dac16390d7ae61c04799e4552e7a) adds offline comparison by phrase across two explicitly selected saved transcripts. Each result keeps its own source text and timestamp. The study format, consent flow and provider are unchanged. [Source run 47478886124](https://github.com/Alzm10/YTNext/actions/runs/47478886124) includes the RC1 FFmpeg configuration check.
+- The older ZIP restore handles settings and media with its own transaction. Library Backup coordinates bookmarks, organization and saved study. Unified recovery across those two transactions, encrypted archives, retention, opt-in history and bulk organization remain open. On-device failed-write and low-storage coverage is pending.
+
+### Unpublished checkpoint inventory
+
+| Revision and local branch | Implementation and validation |
+| --- | --- |
+| `ba2dc40` on `checkpoint/ytnext-apple-provider` | Adds the optional Apple provider, bridge and provider selection. The earlier isolated bridge compile/link passed. The full local integration has portable source checks and still needs native and device validation. Upload review rejected the changed English resource file because it contains inherited paid-service controls. |
+| `7d96e76` on `checkpoint/ytnext-local-gesture` | Corrects recognizer ownership across two local player layers. Portable checks ran. The full native build and device gesture behavior remain unverified. Upload review rejected the changed player file for inherited controls. |
+| `38a222f` on `checkpoint/ytnext-media-rename` | Adds a safer rename that checks sidecars, conflicts, metadata and resume position, with local regression cases. Native proof remains pending. Upload review rejected the changed Downloads controller for inherited controls. |
+| `d39e3d8` on `checkpoint/ytnext-interrupted-ledger` | Documentation draft. The upload returned no final status and did not enter the published branch. Later ledger entries independently record the completed milestones. |
+
+Keep the above checkpoints local. A separately approved review should inventory the inherited host controls, assess authorization for each one, and remove or disable unsupported behavior through the normal source review before reconsidering the affected integrations. Source and fixture results do not establish host modification rights.
+
 ## Audit and integration boundaries
 
 - **Core and Compatibility.** `Tweak/Entry.mm` still installs inherited modules in RC1 order. `Tweak/Runtime/ModuleRegistry.m` describes managed modules without unloading hooks. `Hooking.mm` still uses private runtime metadata for legacy class enumeration. That path remains a compatibility risk with a future host or OS. Each new private timer hook requires an exact ABI shape. Per-player controls verify live selectors or relationships at use.

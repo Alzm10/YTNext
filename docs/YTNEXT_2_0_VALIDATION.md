@@ -67,3 +67,20 @@ The exact RC1 source remains in the branch history. The owner reported successfu
 - Open a saved transcript and an insight from Personal Library in airplane mode. Confirm an insight displays the AI result separately from its caption quotes. Search captions, clear the query, and type rapidly to check stale results. Copy a quote using a long press and VoiceOver. Confirm the copied time is the cue time and the result text has no added time.
 - With owned captions, choose a low OpenAI session request limit. Confirm the preview shows remaining requests before consent. Cancel the preview, then complete an authorized live request and check the count. Confirm the limit is process-local and approve each send separately.
 - Open standard and Saved Study backups from Apple Files. Check valid imports, interrupted provider reads, and invalid files. After preview, edit a local record and confirm restore asks for a fresh review. Keep the pre-upgrade backup and verify the existing SideStore identity during upgrade and RC1 rollback.
+
+
+### Offline comparison acceptance
+
+Open one of two owned saved transcripts and choose Compare. Select the other transcript, then enter a phrase present in only one source and another present in both. Verify each side counts matching caption cues separately and shows its original quotes and timestamps. Copy a match, clear the query, type rapidly and navigate back during a search. Repeat with VoiceOver, large Dynamic Type and airplane mode. Verify both stored records remain readable afterward.
+
+### Live Intelligence acceptance
+
+Use an owned captioned clip on the authorized checkpoint and a restricted API key entered on the iPhone. Obtain separate authorization for two billable sends. Record the build, operation, consent, success or failure category, cue times and save behavior. Keep the API key, raw response and account details out of the report.
+
+1. Use an owned caption track with a verifiable statement at a known timestamp, such as “The classroom sample weighs two grams” at 0:08. Set the app session limit to three.
+2. Ask “How much does the classroom sample weigh?” Review the exact preview and destination, then dismiss it. The request count should remain the same.
+3. Repeat and explicitly approve one send. Verify the answer against the original caption, open its quoted cue, seek to the original timestamp, save the result and confirm the count drops once.
+4. Ask for a fact omitted from the clip, such as the sample's temperature. Approve the second send and confirm the result reports insufficient evidence. Record refusals or rate limits distinctly.
+5. Reopen the saved insight offline. Check that its result and source quote display separately, and confirm the source timestamp and copied text match the clip.
+
+A successful mock fixture qualifies request handling and deterministic response validation. A live pass records actual model output under the conditions above.
